@@ -2,622 +2,550 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\QuickQuizChapter{chp:Locking}{Locking}{qqzlocking}
+\QuickQuizChapter{chp:Locking}{加锁}{qqzlocking}
 %
-\Epigraph{Locking is the worst general-purpose synchronization mechanism
-	  except for all those other mechanisms that
-	  have been tried from time to time.}{With apologies
-	  to the memory of Winston Churchill and to whoever he was
-	  quoting}
+\Epigraph{加锁是最差的通用同步机制，
+	  除了所有其他曾经被尝试过的机制。}{向Winston Churchill的记忆
+	  以及他所引用的那个人致歉}
 
-In recent concurrency research, locking often plays the role of villain.
-\IX{Locking} stands accused of inciting deadlocks, convoying, \IX{starvation},
-\IX{unfairness}, \IXpl{data race}, and all manner of other concurrency sins.
-Interestingly enough, the role of workhorse in production-quality
-shared-memory parallel software is also played by locking.
-This chapter will look into this dichotomy between villain and
-hero, as fancifully depicted in
+在近来对并行编程的研究中，加锁总是扮演着反派角色。
+\IX{加锁}背负着诸多指控，包括引发死锁、护送效应（convoy）、\IX{starvation}饥饿、
+\IX{unfairness}不公平、\IXpl{data race}数据竞争以及其他各种并发"罪过"。
+有趣的是，在生产级共享内存并行软件中
+真正承担重任的角色同样是加锁。
+本章将着眼于加锁的这种二元身份——是英雄还是反派，
+如
 \cref{fig:locking:Locking: Villain or Slob?,%
-fig:locking:Locking: Workhorse or Hero?}.
+fig:locking:Locking: Workhorse or Hero?}
+所示。
 
-There are a number of reasons behind this Jekyll-and-Hyde dichotomy:
+这种杰基尔-海德（Jekyll-and-Hyde）式的二元对立源于以下几个原因：
 
 \begin{enumerate}
-\item	Many of locking's sins have pragmatic design solutions that
-	work well in most cases, for example:
+\item	很多因加锁产生的问题都有务实的设计解决方案，
+	而且在大多数情况下效果良好，例如：
 	\begin{enumerate}
-	\item	Use of lock hierarchies to avoid deadlock.
-	\item	Deadlock-detection tools, for example, the Linux kernel's
-		lockdep facility~\cite{JonathanCorbet2006lockdep}.
-	\item	Locking-friendly data structures, such as
-		arrays, hash tables, and radix trees, which will
-		be covered in \cref{chp:Data Structures}.
+	\item	使用锁层次结构来避免死锁。
+	\item	死锁检测工具，例如Linux内核的
+		lockdep工具~\cite{JonathanCorbet2006lockdep}。
+	\item	对加锁友好的数据结构，例如
+		数组、哈希表和基数树，这些将在
+		\cref{chp:Data Structures}中介绍。
 	\end{enumerate}
-\item	Some of locking's sins are problems only at high levels of
-	contention, levels reached only by poorly designed programs.
-\item	Some of locking's sins are avoided by using other synchronization
-	mechanisms in concert with locking.
-	These other mechanisms include
-	statistical counters
-	(see \cref{chp:Counting}),
-	reference counters
-	(see \cref{sec:defer:Reference Counting}),
+\item	加锁的某些问题只在竞争程度很高时才会出现，
+	而一般只有不良的设计才会让竞争如此激烈。
+\item	加锁的某些问题可以通过将其他同步机制
+	与加锁配合使用来避免。
+	这些其他机制包括
+	统计计数器（statistical counter）
+	（参见\cref{chp:Counting}），
+	引用计数（reference counting）
+	（参见\cref{sec:defer:Reference Counting}），
 	hazard pointers
-	(see \cref{sec:defer:Hazard Pointers}),
-	sequence-locking readers
-	(see \cref{sec:defer:Sequence Locks}),
+	（参见\cref{sec:defer:Hazard Pointers}），
+	顺序锁读者
+	（参见\cref{sec:defer:Sequence Locks}），
 	RCU
-	(see \cref{sec:defer:Read-Copy Update (RCU)}),
-	and simple non-blocking data structures
-	(see \cref{sec:advsync:Non-Blocking Synchronization}).
-\item	Until quite recently, almost all large shared-memory parallel
-	programs were developed in secret, so that it was not easy
-	to learn of these pragmatic solutions.
-\item	Locking works extremely well for some software artifacts
-	and extremely poorly for others.
-	Developers who have worked on artifacts for which locking
-	works well can be expected to have a much more positive
-	opinion of locking than those who have worked on artifacts
-	for which locking works poorly, as will be discussed in
-	\cref{sec:locking:Locking: Hero or Villain?}.
-\item	All good stories need a villain, and locking has a long and
-	honorable history serving as a research-paper whipping boy.
+	（参见\cref{sec:defer:Read-Copy Update (RCU)}），
+	以及简单的无锁数据结构
+	（参见\cref{sec:advsync:Non-Blocking Synchronization}）。
+\item	直到不久之前，几乎所有的大型共享内存并行程序
+	都是在保密状态下开发的，因此外界很难
+	了解到这些务实的解决方案。
+\item	加锁在某些软件制品上效果极佳，
+	在另一些上又极差。
+	那些在加锁效果良好的制品上工作的开发者，
+	对加锁的态度往往比那些在效果不佳的制品上工作的开发者
+	更加正面，
+	这一点将在\cref{sec:locking:Locking: Hero or Villain?}中讨论。
+\item	所有好的故事都需要一个反派，而加锁在研究论文中
+	充当出气筒（whipping boy）的历史确实悠久而"光荣"。
 \end{enumerate}
 
 \QuickQuiz{
-	Just how can serving as a whipping boy be considered to be
-	in any way honorable???
+	为什么当一个出气筒还能被认为是
+	"光荣"的事情？
 }\QuickQuizAnswer{
-	The reason locking serves as a research-paper whipping boy is
-	because it is heavily used in practice.
-	In contrast, if no one used or cared about locking, most research
-	papers would not bother even mentioning it.
+	加锁之所以成为研究论文的出气筒，是因为
+	它在实践中被大量使用。
+	相比之下，如果没有人使用或关心加锁，大多数研究
+	论文甚至不会费心提及它。
 }\QuickQuizEnd
 
-This chapter will give an overview of a number of ways to avoid locking's
-more serious sins.
+本章将概览避免加锁各种严重问题的多种方法。
 
 \begin{figure}
 \centering
 \resizebox{2in}{!}{\includegraphics{cartoons/r-2014-Locking-the-Slob}}
-\caption{Locking:
-		  Villain or Slob?}
+\caption{加锁：
+		  反派还是懒汉？}
 \ContributedBy{fig:locking:Locking: Villain or Slob?}{Melissa Broussard}
 \end{figure}
 
 \begin{figure}
 \centering
 \resizebox{2in}{!}{\includegraphics{cartoons/r-2014-Locking-the-Hero}}
-\caption{Locking:
-		  Workhorse or Hero?}
+\caption{加锁：
+		  主力军还是英雄？}
 \ContributedBy{fig:locking:Locking: Workhorse or Hero?}{Melissa Broussard}
 \end{figure}
 
-\section{Staying Alive}
+\section{保持存活}
 \label{sec:locking:Staying Alive}
 %
-\epigraph{I work to stay alive.}{Bette Davis}
+\epigraph{我工作是为了活下去。}{Bette Davis}
 
-Given that locking stands accused of deadlock and starvation,
-one important concern for shared-memory parallel developers is
-simply staying alive.
-The following sections therefore cover deadlock, \IX{livelock}, starvation,
-unfairness, and inefficiency.
+既然加锁背负着死锁和饥饿的指控，
+共享内存并行程序开发者最关心的事情之一就是保持程序的存活。
+因此，以下各节将介绍死锁、\IX{livelock}活锁、饥饿、
+不公平和低效率。
 
-\subsection{Deadlock}
+\subsection{死锁（deadlock）}
 \label{sec:locking:Deadlock}
 
-\IXB{Deadlock} occurs when each member of a group of threads is holding at
-least one lock while at the same time waiting on a lock held by a member
-of that same group.
-This happens even in groups containing a single thread when that thread
-attempts to acquire a non-recursive lock that it already holds.
-Deadlock can therefore occur even given but one thread and one lock!
+当一组线程中的每个线程都持有至少一个锁，同时又在等待
+该组中另一个成员持有的另一个锁时，就会发生\IXB{Deadlock}。
+即使在只包含单个线程的组中，当该线程试图获取它已经持有的
+非递归锁时，这种情况也会发生。
+因此，即使只有一个线程和一个锁，也可能发生死锁！
 
-Without some sort of external intervention, deadlock is forever.
-No thread can acquire the lock it is waiting on until that
-lock is released by the thread holding it, but the thread holding
-it cannot release it until the holding thread acquires the lock that
-it is in turn waiting on.
+如果没有外界干预，死锁将永远持续。
+没有线程能获取到它正在等待的锁，因为该锁被另一个线程持有，
+而持有该锁的线程又在等待获取另一个锁，
+在等待的线程释放那个锁之前，它无法释放自己持有的锁。
 
 \begin{figure}
 \centering
 \resizebox{1.5in}{!}{\includegraphics{locking/DeadlockCycle}}
-\caption{Deadlock Cycle}
+\caption{死锁循环}
 \label{fig:locking:Deadlock Cycle}
 \end{figure}
 
-We can create a directed-graph representation of a deadlock scenario
-with nodes for threads and locks, as shown in
-\cref{fig:locking:Deadlock Cycle}.
-An arrow from a lock to a thread indicates that the thread holds
-the lock, for example, Thread~B holds Locks~2 and~4.
-An arrow from a thread to a lock indicates that the thread is waiting
-on the lock, for example, Thread~B is waiting on Lock~3.
+我们可以用有向图来表示死锁场景，节点代表线程和锁，
+如\cref{fig:locking:Deadlock Cycle}所示。
+从锁指向线程的箭头表示该线程持有该锁，
+例如，线程~B持有Lock~2和Lock~4。
+从线程指向锁的箭头表示该线程在等待该锁，
+例如，线程~B在等待Lock~3。
 
-A deadlock scenario will always contain at least one deadlock cycle.
-In \cref{fig:locking:Deadlock Cycle}, this cycle is
-Thread~B, Lock~3, Thread~C, Lock~4, and back to Thread~B.
+死锁场景必然包含至少一个死锁循环。
+在\cref{fig:locking:Deadlock Cycle}中，这个循环是
+线程~B、Lock~3、线程~C、Lock~4，然后回到线程~B。
 
 \QuickQuiz{
-	But the definition of lock-based deadlock only said that each
-	thread was holding at least one lock and waiting on another lock
-	that was held by some thread.
-	How do you know that there is a cycle?
+	但基于锁的死锁的定义只是说每个线程都持有
+	至少一个锁并等待另一个被某个线程持有的锁。
+	你怎么知道其中一定存在循环？
 }\QuickQuizAnswer{
-	Suppose that there is no cycle in the graph.
-	We would then have a directed acyclic graph (DAG), which would
-	have at least one leaf node.
+	假设图中没有循环。
+	那么我们将得到一个有向无环图（DAG），它至少有一个叶节点。
 
-	If this leaf node was a lock, then we would have a thread
-	that was waiting on a lock that wasn't held by any thread,
-	counter to the definition.
-	In this case the thread would immediately acquire the lock.
+	如果这个叶节点是一个锁，那么就意味着有一个线程在等待
+	一个没有被任何线程持有的锁，这与定义矛盾。
+	在这种情况下，线程将立即获取该锁。
 
-	On the other hand, if this leaf node was a thread, then
-	we would have a thread that was not waiting on any lock,
-	again counter to the definition.
-	And in this case, the thread would either be running or
-	be blocked on something that is not a lock.
-	In the first case, in the absence of infinite-loop bugs,
-	the thread will eventually release the lock.
-	In the second case, in the absence of a failure-to-wake bug,
-	the thread will eventually wake up and release the lock.\footnote{
-		Of course, one type of failure-to-wake bug is a
-		deadlock that involves not only locks, but also non-lock
-		resources.
-		But the question really did say ``lock-based deadlock''!}
+	另一方面，如果这个叶节点是一个线程，那么就意味着
+	有一个线程没有在等待任何锁，同样与定义矛盾。
+	在这种情况下，线程要么正在运行，
+	要么被阻塞在非锁的某物上。
+	在第一种情况下，如果没有无限循环bug，
+	线程最终会释放锁。
+	在第二种情况下，如果没有唤醒失败的bug，
+	线程最终会被唤醒并释放锁。\footnote{
+		当然，一种唤醒失败的bug是涉及不仅是锁，
+		还有非锁资源的死锁。
+		但问题确实说的是"基于锁的死锁"！}
 
-	Therefore, given this definition of lock-based deadlock, there
-	must be a cycle in the corresponding graph.
+	因此，根据基于锁的死锁的定义，
+	对应的图中必定存在一个循环。
 }\QuickQuizEnd
 
-Although there are some software environments such as database systems
-that can recover from an existing deadlock, this approach requires either
-that one of the threads be killed or that a lock be forcibly stolen from
-one of the threads.
-This killing and forcible stealing works well for transactions,
-but is often problematic for kernel and application-level use of locking:
-Dealing with the resulting partially updated structures can be extremely
-complex, hazardous, and error-prone.
+虽然有一些软件环境（如数据库系统）可以从已有的死锁中恢复，
+但这种方法要么需要杀掉其中一个线程，要么强制从某个线程中夺取锁。
+杀线程和强制夺取对于事务来说是可以的，
+但是对内核和应用程序层面的加锁来说问题多多：
+处理部分更新的数据结构极其复杂、危险且容易出错。
 
-Therefore, kernels and applications should instead avoid deadlocks.
-Deadlock-avoidance strategies include locking hierarchies
-(\cref{sec:locking:Locking Hierarchies}),
-local locking hierarchies
-(\cref{sec:locking:Local Locking Hierarchies}),
-layered locking hierarchies
-(\cref{sec:locking:Layered Locking Hierarchies}),
-temporal locking hierarchies
-(\cref{sec:locking:Temporal Locking Hierarchies}),
-strategies for dealing with APIs containing pointers to locks
-(\cref{sec:locking:Locking Hierarchies and Pointers to Locks}),
-conditional locking
-(\cref{sec:locking:Conditional Locking}),
-acquiring all needed locks first
-(\cref{sec:locking:Acquire Needed Locks First}),
-single-lock-at-a-time designs
-(\cref{sec:locking:Single-Lock-at-a-Time Designs}),
-and strategies for signal/interrupt handlers
-(\cref{sec:locking:Signal/Interrupt Handlers}).
-Although there is no deadlock-avoidance strategy that works perfectly
-for all situations, there is a good selection of tools to choose from.
+因此，内核和应用程序应该避免死锁，而非从死锁中恢复。
+避免死锁的策略包括锁层次结构
+（\cref{sec:locking:Locking Hierarchies}）、
+局部锁层次结构
+（\cref{sec:locking:Local Locking Hierarchies}）、
+分层锁层次结构
+（\cref{sec:locking:Layered Locking Hierarchies}）、
+时序锁层次结构
+（\cref{sec:locking:Temporal Locking Hierarchies}）、
+处理包含锁指针的API的策略
+（\cref{sec:locking:Locking Hierarchies and Pointers to Locks}）、
+条件加锁
+（\cref{sec:locking:Conditional Locking}）、
+先获取所有需要的锁
+（\cref{sec:locking:Acquire Needed Locks First}）、
+一次一个锁的设计
+（\cref{sec:locking:Single-Lock-at-a-Time Designs}）、
+以及信号/中断处理程序的策略
+（\cref{sec:locking:Signal/Interrupt Handlers}）。
+虽然没有任何一种避免死锁的策略可以适用于所有情况，
+但有很多工具可供选择。
 
-\subsubsection{Locking Hierarchies}
+\subsubsection{锁层次结构}
 \label{sec:locking:Locking Hierarchies}
 
-Locking hierarchies order the locks and prohibit acquiring locks out
-of order.
-In \cref{fig:locking:Deadlock Cycle},
-we might order the locks numerically, thus forbidding a thread
-from acquiring a given lock if it already holds a lock
-with the same or a higher number.
-Thread~B has violated this hierarchy because it is attempting to
-acquire Lock~3 while holding Lock~4.
-This violation permitted the deadlock to occur.
+锁层次结构为锁逐个编号，禁止不按顺序获取锁。
+在\cref{fig:locking:Deadlock Cycle}中，
+我们可以用数字为锁编号，这样如果线程已经持有编号相同或者更高的锁，
+就不允许再获取编号相同或者更低的锁。
+线程~B违反了这个层次结构，因为它在持有Lock~4时
+又试图获取Lock~3，因此导致了死锁的发生。
 
-Again, to apply a locking hierarchy, order the locks and prohibit
-out-of-order lock acquisition.
-For different types of locks, it is helpful to have a
-carefully considered hierarchy from one type to the next.
-For many instances of the same type of lock, for example, a per-node
-lock in a search tree, the traditional approach is to carry out lock
-acquisition in order of the addresses of the locks to be acquired.
-Either way, in large program, it is wise to use tools such as the Linux-kernel
+再次强调，应用锁层次结构时要为锁编号，严禁不按顺序获取锁。
+对于不同类型的锁，仔细考虑从一种类型到下一种类型的层次结构
+是很有帮助的。
+对于同一类型锁的多个实例，例如搜索树中的每节点锁，
+传统方法是按要获取的锁的地址顺序进行锁获取。
+无论哪种方式，在大型程序中，使用Linux内核
 \co{lockdep}~\cite{JonathanCorbet2006lockdep}
-to enforce your locking hierarchy.
+等工具来强制执行你的锁层次结构是明智的。
 
-\subsubsection{Local Locking Hierarchies}
+\subsubsection{局部锁层次结构}
 \label{sec:locking:Local Locking Hierarchies}
 
-However, the global nature of locking hierarchies makes them difficult to
-apply to library functions.
-After all, when a program using a given library function has not yet
-been written, how can the poor library-function implementor possibly
-follow the yet-to-be-defined locking hierarchy?
+然而，锁层次结构的全局性使得它很难应用于库函数。
+毕竟，当使用某个库函数的应用程序还没有编写时，
+可怜的库函数实现者又怎么才能遵循一个尚不存在的锁层次结构呢？
 
-One special (but common) case is when the library function does not
-invoke any of the caller's code.
-In this case, the caller's locks will never be acquired while holding
-any of the library's locks, so that there cannot be a deadlock cycle
-containing locks from both the library and the caller.
+一种特殊情况——幸运的是这也是常见情况——是库函数并不调用任何调用者的代码。
+这时，库函数持有的锁永远不会与调用者的锁同时被持有，
+因此不可能出现同时包含库和调用者的锁的死锁循环。
 
 \QuickQuiz{
-	Are there any exceptions to this rule, so that there really could be
-	a deadlock cycle containing locks from both the library and
-	the caller, even given that the library code never invokes
-	any of the caller's functions?
+	这条规则有没有例外情况？即使库代码从不调用
+	调用者的任何函数，是否真的可能存在同时包含
+	库和调用者的锁的死锁循环？
 }\QuickQuizAnswer{
-	Indeed there are!
-	Here are a few of them:
+	确实有！
+	以下是其中一些：
 	\begin{enumerate}
-	\item	If one of the library function's arguments is a pointer
-		to a lock that this library function acquires, and if
-		the library function holds one of its locks while
-		acquiring the caller's lock, then we could have a
-		deadlock cycle involving both caller and library locks.
-	\item	If one of the library functions returns a pointer to
-		a lock that is acquired by the caller, and if the
-		caller acquires one of its locks while holding the
-		library's lock, we could again have a deadlock
-		cycle involving both caller and library locks.
-	\item	If one of the library functions acquires a lock and
-		then returns while still holding it, and if the caller
-		acquires one of its locks, we have yet another way
-		to create a deadlock cycle involving both caller
-		and library locks.
-	\item	If the caller has a signal handler that acquires
-		locks, then the deadlock cycle can involve both
-		caller and library locks.
-		In this case, however, the library's locks are
-		innocent bystanders in the deadlock cycle.
-		That said, please note that acquiring a lock from
-		within a signal handler is a no-no in many
-		environments---it is not just a bad idea, it
-		is unsupported.
-		But if you absolutely must acquire a lock in a signal
-		handler, be sure to block that signal while holding that
-		same lock in thread context, and also while holding any
-		other locks acquired while that same lock is held.
+	\item	如果库函数的参数之一是指向锁的指针，
+		且该库函数在持有其自身锁时获取调用者的锁，
+		那么就可能出现涉及调用者和库锁的
+		死锁循环。
+	\item	如果某个库函数返回指向锁的指针，
+		调用者获取该锁，并且调用者在持有库的锁时
+		获取其自身的锁，同样可能出现涉及
+		调用者和库锁的死锁循环。
+	\item	如果某个库函数获取了一个锁然后在仍然持有
+		该锁的情况下返回，而调用者获取其自身的锁，
+		又多了一种创建涉及调用者和库锁的
+		死锁循环的方式。
+	\item	如果调用者有一个获取锁的信号处理程序，
+		那么死锁循环可以涉及调用者和库的锁。
+		然而在这种情况下，库的锁是死锁循环中的
+		无辜旁观者。
+		话虽如此，请注意在信号处理程序中获取锁
+		在许多环境中是不允许的——这不仅仅是一个坏主意，
+		而是根本不被支持。
+		但如果你确实必须在信号处理程序中获取锁，
+		请确保在线程上下文中持有该锁时阻塞该信号，
+		并且在持有由该锁保护期间获取的任何其他锁时也要阻塞。
 	\end{enumerate}
 }\QuickQuizEnd
 
-But suppose that a library function does invoke the caller's code.
-For example, \co{qsort()} invokes a caller-provided comparison function.
-Now, normally this comparison function will operate on unchanging local
-data, so that it need not acquire locks, as shown in
-\cref{fig:locking:No qsort() Compare-Function Locking}.
-But maybe someone is crazy enough to sort a collection whose keys
-are changing, thus requiring that the comparison function acquire locks,
-which might result in deadlock, as shown in
-\cref{fig:locking:Without qsort() Local Locking Hierarchy}.
-How can the library function avoid this deadlock?
+不过假设某个库函数确实调用了调用者的代码。
+例如，\co{qsort()}函数调用调用者提供的比较函数。
+通常，这个比较函数操作的是不变的局部数据，因此不需要获取锁，
+如\cref{fig:locking:No qsort() Compare-Function Locking}所示。
+但如果有人疯狂到要对一个键值正在变化的集合排序，
+那么比较函数就需要获取锁，这可能导致死锁，
+如\cref{fig:locking:Without qsort() Local Locking Hierarchy}所示。
+库函数该如何避免这种死锁？
 
-The golden rule in this case is ``Release all locks before invoking
-unknown code.''
-To follow this rule, the \co{qsort()} function must release all of its
-locks before invoking the comparison function.
-Thus \co{qsort()} will not be holding any of its locks while the comparison
-function acquires any of the caller's locks, thus avoiding deadlock.
+这种情况下的黄金规则是"在调用未知代码之前释放所有锁"。
+为了遵守这条规则，\co{qsort()}函数必须在调用比较函数之前
+释放它持有的全部锁。
 
 \QuickQuiz{
-	But if \co{qsort()} releases all its locks before invoking
-	the comparison function, how can it protect against races
-	with other \co{qsort()} threads?
+	但如果\co{qsort()}在调用比较函数之前释放了其所有锁，
+	它如何防止与其他\co{qsort()}线程的竞争？
 }\QuickQuizAnswer{
-	By privatizing the data elements being compared
-	(as discussed in \cref{chp:Data Ownership})
-	or through use of deferral mechanisms such as
-	reference counting (as discussed in
-	\cref{chp:Deferred Processing}).
-	Or through use of layered locking hierarchies, as described
-	in \cref{sec:locking:Layered Locking Hierarchies}.
+	通过私有化正在比较的数据元素
+	（如\cref{chp:Data Ownership}中所讨论的），
+	或者通过使用延迟机制，如引用计数
+	（如\cref{chp:Deferred Processing}中所讨论的）。
+	或者通过使用分层锁层次结构，如
+	\cref{sec:locking:Layered Locking Hierarchies}中所描述的。
 
-	On the other hand, changing a key in a list that is
-	currently being sorted is at best rather brave.
+	另一方面，在一个正在排序的列表中更改键值
+至少是相当大胆的行为。
 }\QuickQuizEnd
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{locking/NoLockHierarchy}}
-\caption{No \tco{qsort()} Compare-Function Locking}
+\caption{无\tco{qsort()}比较函数加锁}
 \label{fig:locking:No qsort() Compare-Function Locking}
 \end{figure}
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{locking/NonLocalLockHierarchy}}
-\caption{Without \tco{qsort()} Local Locking Hierarchy}
+\caption{无\tco{qsort()}局部Locking Hierarchy}
 \label{fig:locking:Without qsort() Local Locking Hierarchy}
 \end{figure}
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{locking/LocalLockHierarchy}}
-\caption{Local Locking Hierarchy for \tco{qsort()}}
+\caption{\tco{qsort()}的局部Locking Hierarchy}
 \label{fig:locking:Local Locking Hierarchy for qsort()}
 \end{figure}
 
-To see the benefits of local locking hierarchies, compare
+要了解局部锁层次结构的好处，请比较
 \cref{fig:locking:Without qsort() Local Locking Hierarchy,%
-fig:locking:Local Locking Hierarchy for qsort()}.
-In both figures, application functions \co{foo()} and \co{bar()}
-invoke \co{qsort()} while holding Locks~A and~B, respectively.
-Because this is a parallel implementation of \co{qsort()}, it acquires
-Lock~C\@.
-Function \co{foo()} passes function \co{cmp()} to \co{qsort()},
-and \co{cmp()} acquires Lock~B\@.
-Function \co{bar()} passes a simple integer-comparison function (not
-shown) to \co{qsort()}, and this simple function does not acquire any
-locks.
+fig:locking:Local Locking Hierarchy for qsort()}。
+在两个图中，应用程序函数\co{foo()}和\co{bar()}
+分别在持有Lock~A和Lock~B时调用\co{qsort()}。
+因为这是\co{qsort()}的并行实现，所以它获取了Lock~C\@。
+函数\co{foo()}将函数\co{cmp()}传递给\co{qsort()}，
+而\co{cmp()}要获取Lock~B\@。
+函数\co{bar()}将一个简单的整数比较函数（未显示）
+传递给\co{qsort()}，而这个简单函数不获取任何锁。
 
-Now, if \co{qsort()} holds Lock~C while calling \co{cmp()} in violation
-of the golden release-all-locks rule above, as shown in
-\cref{fig:locking:Without qsort() Local Locking Hierarchy},
-deadlock can occur.
-To see this, suppose that one thread invokes \co{foo()} while a second
-thread concurrently invokes \co{bar()}.
-The first thread will acquire Lock~A and the second thread will acquire
-Lock~B\@.
-If the first thread's call to \co{qsort()} acquires Lock~C, then it
-will be unable to acquire Lock~B when it calls \co{cmp()}.
-But the first thread holds Lock~C, so the second thread's call to
-\co{qsort()} will be unable to acquire it, and thus unable to release
-Lock~B, resulting in deadlock.
+现在，假如\co{qsort()}在持有Lock~C时调用\co{cmp()}，
+这违背了之前提到的黄金规则"释放全部的锁"，如
+\cref{fig:locking:Without qsort() Local Locking Hierarchy}所示，
+那么死锁将会发生。
+具体来说，假设一个线程调用\co{foo()}，
+另一个线程同时调用了\co{bar()}。
+第一个线程将获取Lock~A，第二个线程将获取Lock~B\@。
+如果第一个线程调用\co{qsort()}时获取了Lock~C，那么它在调用
+\co{cmp()}时将无法获取Lock~B。
+但第一个线程持有Lock~C，所以第二个线程调用\co{qsort()}时
+将无法获取Lock~C，因此也无法释放Lock~B，导致死锁。
 
-In contrast, if \co{qsort()} releases Lock~C before invoking the
-comparison function, which is unknown code from \co{qsort()}'s perspective,
-then deadlock is avoided as shown in
-\cref{fig:locking:Local Locking Hierarchy for qsort()}.
+相反，如果\co{qsort()}在调用比较函数之前——
+对于\co{qsort()}来说属于未知代码——释放Lock~C，
+就可以避免死锁，
+如\cref{fig:locking:Local Locking Hierarchy for qsort()}所示。
 
-If each module releases all locks before invoking unknown code, then
-deadlock is avoided if each module separately avoids deadlock.
-This rule therefore greatly simplifies deadlock analysis and greatly
-improves modularity.
+如果每个模块都在调用未知代码之前释放全部的锁，
+那么每个模块自身都避免了死锁，
+整个系统也就避免了死锁。
+因此，这条规则极大地简化了死锁分析，增强了代码的模块化。
 
-Nevertheless, this golden rule comes with a warning.
-When you release those locks, any state that they protect is subject
-to arbitrary changes, changes that are all too easy for the function's
-caller to forget, resulting in subtle and difficult-to-reproduce bugs.
-Because the \co{qsort()} comparison function rarely acquires locks,
-let's switch to a different example.
+然而，这条黄金规则也附带一个警告。
+当你释放那些锁时，它们所保护的任何状态都可能发生任意变化，
+而函数的调用者太容易忽略这些变化，导致微妙且难以重现的bug。
+因为\co{qsort()}的比较函数很少获取锁，
+让我们换一个不同的例子。
 
-Consider the recursive tree iterator in
-\cref{lst:locking:Recursive Tree Iterator} (\path{rec_tree_itr.c}).
-The iterator visits every node in the tree, invoking a user's callback
-function.
-The tree lock is released before the invocation and re-acquired after return.
-This code makes dangerous assumptions:
+考虑\cref{lst:locking:Recursive Tree Iterator}（\path{rec_tree_itr.c}）
+中的递归树迭代器。
+该迭代器访问树中的每个节点，调用用户的回调函数。
+在调用之前释放树的锁，在返回后重新获取。
+这段代码做了危险的假设：
 \begin{enumerate*}[(1)]
-\item	The number of children of the current node has not changed,
-\item	The ancestors stored on the stack by the recursion are still
-	there, and
-\item	The visited node itself has not been removed and freed.
+\item	当前节点的子节点数量没有变化，
+\item	递归存储在栈上的祖先节点仍然存在，以及
+\item	被访问的节点本身没有被删除和释放。
 \end{enumerate*}
-A few of these hazards can be encountered if one thread calls
-\co{tree_add()} while another thread releases the tree's lock to run a
-callback function.
+如果一个线程调用\co{tree_add()}而另一个线程释放树的锁
+来运行回调函数，就可能遇到其中一些危险。
 
 \QuickQuiz{
-	So the iterating thread may or may not observe the added child.
-	What is the big deal?
+	所以迭代线程可能观察到也可能没有观察到添加的子节点。
+	这有什么大不了的？
 }\QuickQuizAnswer{
-	There are at least two hazards in this situation.
+这种情况至少存在两个危险。
 
-	One is indeed that the number of children may or may not be
-	observed to have changed.
-	While that would be consistent with \co{tree_add()} being called
-	either before or after the iterator started, it is better not
-	left to the vagaries of the compiler.
-	A more serious problem is that \co{realloc()} may not be able
-	to extend the array in place, causing the heap to free the
-	one used by the iterator and replace it with another block of
-	memory.
-	If the \co{children} pointer is not re-read then the iterating
-	thread will access invalid memory (either free or reclaimed).
+一个危险确实是子节点的数量可能变了也可能没变。
+虽然这与\co{tree_add()}在迭代器启动之前或之后被调用
+是一致的，但最好不要将其留给编译器的随意处理。
+一个更严重的问题是\co{realloc()}可能无法原地扩展数组，
+导致堆释放迭代器正在使用的那个数组并替换为另一块内存。
+如果\co{children}指针没有被重新读取，那么迭代线程
+将访问无效内存（要么已释放，要么已被回收）。
 }\QuickQuizEnd
 
-One strategy is to ensure that state is preserved despite the lock being
-released, for example, by acquiring a reference on a node to prevent it
-from being freed.
-Alternatively, the state can be re-initialized once the lock is
-re-acquired after the callback function returns.
+一种策略是确保即使锁被释放，状态仍然被保留，
+例如，通过获取节点的引用来防止其被释放。
+另一种策略是在回调函数返回后重新获取锁时重新初始化状态。
 
 \begin{listing}
 \input{CodeSamples/locking/rec_tree_itr@tree_for_each.fcv}
-\caption{Recursive Tree Iterator}
+\caption{递归树迭代器}
 \label{lst:locking:Recursive Tree Iterator}
 \end{listing}
 
-\subsubsection{Layered Locking Hierarchies}
+\subsubsection{分层锁层次结构}
 \label{sec:locking:Layered Locking Hierarchies}
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{locking/LayeredLockHierarchy}}
-\caption{Layered Locking Hierarchy for \tco{qsort()}}
+\caption{\tco{qsort()}的分层Locking Hierarchy}
 \label{fig:locking:Layered Locking Hierarchy for qsort()}
 \end{figure}
 
-Unfortunately, it might be infeasible to preserve state on the one hand
-or to re-initialize it on the other, thus ruling out a local locking
-hierarchy where all locks are released before invoking unknown code.
-However, we can instead construct a layered locking hierarchy, as shown in
-\cref{fig:locking:Layered Locking Hierarchy for qsort()}.
-Here, the \co{cmp()} function uses a new Lock~D that is acquired after
-all of Locks~A, B, and~C, avoiding deadlock.
-We therefore have three layers to the global deadlock hierarchy, the
-first containing Locks~A and~B, the second containing Lock~C, and
-the third containing Lock~D\@.
+不幸的是，有时保留状态不可行，
+重新初始化也不可行，
+这就排除了在调用未知代码之前释放所有锁来构建局部锁层次结构的方案。
+不过我们可以代之以构建一个分层锁层次结构，如
+\cref{fig:locking:Layered Locking Hierarchy for qsort()}所示。
+这里，\co{cmp()}函数在获取了Lock~A、B、C之后再获取一个新的Lock~D，
+从而避免了死锁。
+这样我们把全局死锁层次结构分成了三层：
+第一层包含Lock~A和Lock~B，第二层包含Lock~C，
+第三层包含Lock~D\@。
 
 \begin{listing}
 \input{CodeSamples/locking/locked_list@start_next.fcv}
-\caption{Concurrent List Iterator}
+\caption{并发列表迭代器}
 \label{lst:locking:Concurrent List Iterator}
 \end{listing}
 
-Please note that it is not typically possible to mechanically
-change \co{cmp()} to use the new Lock~D\@.
-Quite the opposite:
-It is often necessary to make profound design-level modifications.
-Nevertheless, the effort required for such modifications is normally
-a small price to pay in order to avoid deadlock.
-More to the point, this potential deadlock should preferably be detected
-at design time, before any code has been generated!
+请注意，让\co{cmp()}使用新的Lock~D并不是简单的机械修改。
+恰恰相反，这种改动通常需要在设计层面进行深入的修改。
+然而，为了避免死锁而付出这些修改的努力
+通常只是一个很小的代价。
+更重要的是，这种潜在的死锁最好能在设计阶段就被发现，而不是在代码已经生成之后！
 
-For another example where releasing all locks before invoking unknown
-code is impractical, imagine an iterator over a linked list, as shown in
-\cref{lst:locking:Concurrent List Iterator} (\path{locked_list.c}).
-The \co{list_start()} function acquires a lock on the list and returns
-the first element (if there is one), and
-\co{list_next()} either returns a pointer to the next element in the list
-or releases the lock and returns \co{NULL} if the end of the list has
-been reached.
+还有一个例子，也是无法在调用未知代码之前释放所有锁的情况。
+请设想一个链表的迭代器，如
+\cref{lst:locking:Concurrent List Iterator}（\path{locked_list.c}）所示。
+\co{list_start()}函数获取链表的锁并返回第一个元素（假如链表不为空），
+\co{list_next()}要么返回指向下一个元素的指针，
+要么在到达链表末尾时释放锁并返回\co{NULL}。
 
 \begin{listing}
 \input{CodeSamples/locking/locked_list@list_print.fcv}
-\caption{Concurrent List Iterator Usage}
+\caption{并发列表迭代器使用}
 \label{lst:locking:Concurrent List Iterator Usage}
 \end{listing}
 
 \begin{fcvref}[ln:locking:locked_list:list_print:ints]
-\Cref{lst:locking:Concurrent List Iterator Usage} shows how
-this list iterator may be used.
-\Clnrefrange{b}{e} define the \co{list_ints} element
-containing a single integer,
+\Cref{lst:locking:Concurrent List Iterator Usage}展示了
+如何使用这个列表迭代器。
+\Clnrefrange{b}{e}定义了包含单个整数的\co{list_ints}元素，
 \end{fcvref}
 \begin{fcvref}[ln:locking:locked_list:list_print:print]
-and \clnrefrange{b}{e} show how to iterate over the list.
-\Clnref{start} locks the list and fetches a pointer to the first element,
-\clnref{entry} provides a pointer to our enclosing \co{list_ints} structure,
-\clnref{print} prints the corresponding integer, and
-\clnref{next} moves to the next element.
-This is quite simple, and hides all of the locking.
+而\clnrefrange{b}{e}展示了如何遍历列表。
+\Clnref{start}对列表加锁并获取指向第一个元素的指针，
+\clnref{entry}提供指向外层\co{list_ints}结构的指针，
+\clnref{print}打印相应的整数，
+\clnref{next}移动到下一个元素。
+这个例子十分简单，并且隐藏了所有加锁的细节。
 \end{fcvref}
 
-That is, the locking remains hidden as long as the code processing each
-list element does not itself acquire a lock that is held across some
-other call to \co{list_start()} or \co{list_next()}, which results in
-deadlock.
-We can avoid the deadlock by layering the locking hierarchy
-to take the list-iterator locking into account.
+只要处理每个列表元素的代码不去获取已被其他
+\co{list_start()}或\co{list_next()}调用持有的锁，
+加锁的细节就可以在用户代码中保持隐藏。
+重复获取锁会导致死锁。
+通过对列表迭代器的锁使用分层锁层次结构，就可以避免死锁。
 
-This layered approach can be extended to an arbitrarily large number of layers,
-but each added layer increases the complexity of the locking design.
-Such increases in complexity are particularly inconvenient for some
-types of object-oriented designs, in which control passes back and forth
-among a large group of objects in an undisciplined manner.\footnote{
-	One name for this is ``object-oriented spaghetti code.''}
-This mismatch between the habits of object-oriented design and the
-need to avoid deadlock is an important reason why parallel programming
-is perceived by some to be so difficult.
+这种分层方法可以扩展到任意多的层次，
+但是每增加一层，加锁设计的复杂度也随之增加。
+这种复杂度的增长对于某些类型的面向对象设计来说极不方便，
+因为控制会在一大堆对象之间毫无章法地来回传递。\footnote{
+	这种现象有个名字，叫做"面向对象的意大利面式代码"。}
+面向对象设计的习惯与避免死锁的需求之间的这种不匹配，
+也是并行编程被某些人认为如此困难的一个重要原因。
 
-Some alternatives to highly layered locking hierarchies are covered in
-\cref{chp:Deferred Processing}.
+一些高度分层锁层次结构的替代方案在
+\cref{chp:Deferred Processing}中介绍。
 
-\subsubsection{Temporal Locking Hierarchies}
+\subsubsection{时序锁层次结构}
 \label{sec:locking:Temporal Locking Hierarchies}
 
-One way to avoid deadlock is to defer acquisition of one of the
-conflicting locks.
-This approach is used in Linux-kernel RCU, whose \apik{call_rcu()}
-function is invoked by the Linux-kernel scheduler while holding
-its locks.
-This means that \co{call_rcu()} cannot always safely invoke the scheduler
-to do a wakeup, for example, in order to wake up an RCU kthread in order
-to start the new grace period that is required by the callback queued
-by \co{call_rcu()}.
+避免死锁的一种方法是推迟获取冲突锁中的一个。
+Linux内核的RCU就使用了这种方法，其\apik{call_rcu()}
+函数由Linux内核调度器在持有其锁时调用。
+这意味着\co{call_rcu()}并不总是能安全地调用调度器
+来执行唤醒操作，例如，为了唤醒一个RCU内核线程以启动
+由\co{call_rcu()}排队的回调所需的新宽限期。
 
 \QuickQuiz{
-	What do you mean ``cannot always safely invoke the scheduler''?
-	Either \co{call_rcu()} can or cannot safely invoke the scheduler,
-	right?
+	你说"并不总是能安全地调用调度器"是什么意思？
+	\co{call_rcu()}要么能要么不能安全地调用调度器，
+	不是吗？
 }\QuickQuizAnswer{
-	It really does depend.
+	这确实取决于情况。
 
-	The scheduler locks are always held with interrupts disabled.
-	Therefore, if \co{call_rcu()} is invoked with interrupts
-	enabled, no scheduler locks are held, and \co{call_rcu()}
-	can safely call into the scheduler.
-	Otherwise, if interrupts are disabled, one of the scheduler
-	locks \emph{might} be held, so \co{call_rcu()} must play it
-	safe and refrain from calling into the scheduler.
+	调度器锁总是在中断禁用的情况下持有。
+	因此，如果\co{call_rcu()}在中断启用时被调用，
+	就不会持有任何调度器锁，\co{call_rcu()}
+	可以安全地调用调度器。
+	否则，如果中断被禁用，某个调度器锁\emph{可能}已被持有，
+	所以\co{call_rcu()}必须谨慎行事，
+	不去调用调度器。
 }\QuickQuizEnd
 
-However, grace periods last for many milliseconds, so waiting another
-millisecond before starting a new grace period is not normally a problem.
-Therefore, if \co{call_rcu()} detects a possible deadlock with the
-scheduler, it arranges to start the new grace period later, either
-within a timer handler or within the scheduler-clock interrupt handler,
-depending on configuration.
-Because no scheduler locks are held across either handler, deadlock
-is successfully avoided.
+然而，宽限期持续许多毫秒，所以在启动新的宽限期之前再等一毫秒
+通常不是问题。
+因此，如果\co{call_rcu()}检测到与调度器可能存在的死锁，
+它会安排稍后启动新的宽限期，要么在定时器处理程序中，
+要么在调度器时钟中断处理程序中，具体取决于配置。
+因为在任何一个处理程序中都不会持有调度器锁，
+死锁就被成功避免了。
 
-The overall approach is thus to adhere to a locking hierarchy by deferring
-lock acquisition to an environment in which no locks are held.
+总体思路是通过将锁获取推迟到不持有任何锁的环境中
+来遵守锁层次结构。
 
-\subsubsection{Locking Hierarchies and Pointers to Locks}
+\subsubsection{锁层次结构与锁指针}
 \label{sec:locking:Locking Hierarchies and Pointers to Locks}
 
-Although there are some exceptions, an external API containing a pointer
-to a lock is very often a misdesigned API\@.
-Handing an internal lock to some other software component is after all
-the antithesis of information hiding, which is in turn a key design
-principle.
+虽然有一些例外，但包含指向锁的指针的外部API
+通常都是设计有误的API。
+将内部锁传递给其他软件组件恰恰是信息隐藏的反面，
+而信息隐藏是一个关键的设计准则。
 
 \QuickQuiz{
-	Name one common situation where a pointer to a lock is passed
-	into a function.
+	举出一个常见的将锁指针传递给函数的情况。
 }\QuickQuizAnswer{
-	Locking primitives, of course!
+	当然是加锁原语！
 }\QuickQuizEnd
 
-One exception is functions that hand off some entity,
-where the caller's lock must be held until the handoff is complete,
-but where the lock must be released before the function returns.
-One example of such a function is the POSIX \apipx{pthread_cond_wait()}
-function, where passing a pointer to a \apipx{pthread_mutex_t}
-prevents hangs due to lost wakeups.
+一个例外是那些需要移交某个实体的函数，
+调用者的锁必须被持有直到移交完成，
+但必须在函数返回之前释放。
+POSIX的\apipx{pthread_cond_wait()}函数就是一个例子，
+传递一个指向\apipx{pthread_mutex_t}的指针
+可以防止因丢失唤醒而导致的挂起。
 
 \QuickQuiz{
-	Doesn't the fact that \co{pthread_cond_wait()} first releases the
-	mutex and then re-acquires it eliminate the possibility of deadlock?
+	\co{pthread_cond_wait()}先释放mutex然后重新获取它
+	这一事实难道不能消除死锁的可能性吗？
 }\QuickQuizAnswer{
-	Absolutely not!
+	绝对不能！
 
-	Consider a program that acquires \co{mutex_a}, and then
-	\co{mutex_b}, in that order, and then passes \co{mutex_a}
-	to \co{pthread_cond_wait()}.
-	Now, \co{pthread_cond_wait()} will release \co{mutex_a}, but
-	will re-acquire it before returning.
-	If some other thread acquires \co{mutex_a} in the meantime
-	and then blocks on \co{mutex_b}, the program will deadlock.
+	考虑一个程序，它按顺序获取\co{mutex_a}，然后
+	\co{mutex_b}，然后将\co{mutex_a}
+	传递给\co{pthread_cond_wait()}。
+	现在，\co{pthread_cond_wait()}将释放\co{mutex_a}，但
+	会在返回之前重新获取它。
+	如果其他线程在此期间获取了\co{mutex_a}
+	然后阻塞在\co{mutex_b}上，程序就会死锁。
 }\QuickQuizEnd
 
-In short, if you find yourself exporting an API with a pointer to a
-lock as an argument or as the return value, do yourself a favor and
-carefully reconsider your API design.
-It might well be the right thing to do, but experience indicates that
-this is unlikely.
+简而言之，如果你发现自己设计的API需要将指向锁的指针作为参数或返回值，
+请重新审视你的API设计。
+这可能是正确的做法，但经验表明这种可能性很小。
 
-\subsubsection{Conditional Locking}
+\subsubsection{条件加锁}
 \label{sec:locking:Conditional Locking}
 
-But suppose that there is no reasonable locking hierarchy.
-This can happen in real life, for example, in some types of layered
-network protocol stacks where packets flow in both directions, for
-example, in implementations of distributed lock managers.
-In the networking case, it might be necessary to hold the locks from
-both layers when passing a packet from one layer to another.
-Given that packets travel both up and down the protocol stack, this
-is an excellent recipe for deadlock, as illustrated in
-\cref{lst:locking:Protocol Layering and Deadlock}.
+但假设某个场景设计不出合理的锁层次结构。
+这在现实生活中是可能发生的，比如，在分层网络协议栈中，
+数据包流是双向的。
+当数据包从一层传往另一层时，有可能需要在两层中同时持有锁。
+因为数据包可以从协议栈上层传往下层，也可能相反，
+这简直是死锁的天然温床，
+如\cref{lst:locking:Protocol Layering and Deadlock}所示。
 \begin{fcvref}[ln:locking:Protocol Layering and Deadlock]
-Here, a packet moving down the stack towards the wire must acquire
-the next layer's lock out of order.
-Given that packets moving up the stack away from the wire are acquiring
-the locks in order, the lock acquisition in \clnref{acq} of the listing
-can result in deadlock.
+在这个例子中，当数据包在协议栈中从上往下发送时，
+必须逆序获取下一层的锁。
+而数据包从下往上发送时，是按顺序获取锁，
+\clnref{acq}处的锁获取将导致死锁。
 \end{fcvref}
 
 \begin{listing}
@@ -632,19 +560,18 @@ layer_1_processing(pkt);
 spin_unlock(&nextlayer->lock1);
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Protocol Layering and Deadlock}
+\caption{协议分层与死锁}
 \label{lst:locking:Protocol Layering and Deadlock}
 \end{listing}
 
-One way to avoid deadlocks in this case is to impose a locking hierarchy,
-but when it is necessary to acquire a lock out of order, acquire it
-conditionally, as shown in
-\cref{lst:locking:Avoiding Deadlock Via Conditional Locking}.
+在本例中避免死锁的办法是先强加一套锁层次结构，
+但在必要时又可以有条件地乱序获取锁，
+如\cref{lst:locking:Avoiding Deadlock Via Conditional Locking}所示。
 \begin{fcvref}[ln:locking:Avoiding Deadlock Via Conditional Locking]
-Instead of unconditionally acquiring the layer-1 lock, \clnref{trylock}
-conditionally acquires the lock using the \apik{spin_trylock()} primitive.
-This primitive acquires the lock immediately if the lock is available
-(returning non-zero), and otherwise returns zero without acquiring the lock.
+与无条件获取第1层的锁不同，\clnref{trylock}
+使用\apik{spin_trylock()}有条件地获取锁。
+该原语在锁可用时立即获取并返回非零值，
+在锁不可用时不获取锁而返回零。
 
 \begin{listing}
 \begin{fcvlabel}[ln:locking:Avoiding Deadlock Via Conditional Locking]
@@ -668,284 +595,237 @@ retry:
 	spin_unlock(&nextlayer->lock1);
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Avoiding Deadlock Via Conditional Locking}
+\caption{通过条件加锁避免死锁}
 \label{lst:locking:Avoiding Deadlock Via Conditional Locking}
 \end{listing}
 
-If \co{spin_trylock()} was successful, \clnref{l1_proc} does the needed
-layer-1 processing.
-Otherwise, \clnref{rel2} releases the lock, and
-\clnref{acq1,acq2} acquire them in
-the correct order.
-Unfortunately, there might be multiple networking devices on
-the system (e.g., Ethernet and WiFi), so that the \co{layer_1()}
-function must make a routing decision.
-This decision might change at any time, especially if the system
-is mobile.\footnote{
-	And, in contrast to the 1900s, mobility is the common case.}
-Therefore, \clnref{recheck} must recheck the decision, and if it has changed,
-must release the locks and start over.
+如果\co{spin_trylock()}成功，\clnref{l1_proc}执行所需的
+第1层处理。
+否则，\clnref{rel2}释放锁，
+\clnref{acq1,acq2}按正确顺序获取它们。
+不幸的是，系统上可能有多个网络设备
+（例如，以太网和WiFi），因此\co{layer_1()}
+函数必须做出路由决策。
+这个决策可能随时改变，特别是在移动系统中。\footnote{
+	而且，与20世纪不同，移动性已成为常态。}
+因此，\clnref{recheck}必须重新检查决策，如果决策已改变，
+必须释放锁并重新开始。
 \end{fcvref}
 
 \QuickQuizSeries{%
 \QuickQuizB{
-	Can the transformation from
-	\cref{lst:locking:Protocol Layering and Deadlock} to
+	从\cref{lst:locking:Protocol Layering and Deadlock}到
 	\cref{lst:locking:Avoiding Deadlock Via Conditional Locking}
-	be applied universally?
+	的转换可以普遍应用吗？
 }\QuickQuizAnswerB{
-	Absolutely not!
+	绝对不能！
 
-	This transformation assumes that the
-	\co{layer_2_processing()} function is idempotent, given that
-	it might be executed multiple times on the same packet when
-	the \co{layer_1()} routing decision changes.
-	Therefore, in real life, this transformation can become
-	arbitrarily complex.
+	这个转换假设\co{layer_2_processing()}函数是幂等的，
+	因为当\co{layer_1()}路由决策改变时，
+	它可能在同一个数据包上被执行多次。
+	因此，在现实中，这种转换可能变得任意复杂。
 }\QuickQuizEndB
 %
 \QuickQuizE{
-	But the complexity in
-	\cref{lst:locking:Avoiding Deadlock Via Conditional Locking}
-	is well worthwhile given that it avoids deadlock, right?
+	但\cref{lst:locking:Avoiding Deadlock Via Conditional Locking}
+	中的复杂性是值得的，因为它避免了死锁，对吧？
 }\QuickQuizAnswerE{
-	Maybe.
+	也许。
 
-	If the routing decision in \co{layer_1()} changes often enough,
-	the code will always retry, never making forward progress.
-	This is termed ``\IX{livelock}'' if no thread makes any
-	forward progress or ``\IX{starvation}''
-	if some threads make forward progress but others do not
-	(see \cref{sec:locking:Livelock and Starvation}).
+	如果\co{layer_1()}中的路由决策变化得足够频繁，
+	代码将总是重试，永远无法向前推进。
+	如果没有线程能向前推进，这被称为"\IX{livelock}"，
+	如果某些线程能向前推进但其他线程不能，
+	则称为"\IX{starvation}"
+	（参见\cref{sec:locking:Livelock and Starvation}）。
 }\QuickQuizEndE
 }
 
-\subsubsection{Acquire Needed Locks First}
+\subsubsection{先获取所需锁}
 \label{sec:locking:Acquire Needed Locks First}
 
-In an important special case of conditional locking, all needed
-locks are acquired before any processing is carried out, where
-the needed locks might be identified by hashing the addresses
-of the data structures involved.
-In this case, processing need not be idempotent:
-If it turns out to be impossible to acquire a given lock without
-first releasing one that was already acquired, just release all
-the locks and try again.
-Only once all needed locks are held will any processing be carried out.
+条件加锁有一个重要的特例：在执行任何处理之前，
+先获取所有需要的锁，这些锁可以通过对涉及的数据结构地址
+进行哈希来确定。
+在这种情况下，处理不需要是幂等的：
+如果发现在不释放某个已持有锁的情况下无法获取另一个锁，
+那就释放所有锁重新来过。
+只有在持有所有需要的锁之后才开始处理。
 
-However, this procedure can result in \emph{livelock}, which will
-be discussed in
-\cref{sec:locking:Livelock and Starvation}.
+然而，这个过程可能导致\emph{活锁}，这将在
+\cref{sec:locking:Livelock and Starvation}中讨论。
 
 \QuickQuiz{
-	When using the ``acquire needed locks first'' approach described in
-	\cref{sec:locking:Acquire Needed Locks First},
-	how can livelock be avoided?
+	使用\cref{sec:locking:Acquire Needed Locks First}中描述的
+	"先获取所需锁"方法时，如何避免活锁？
 }\QuickQuizAnswer{
-	Provide an additional global lock.
-	If a given thread has repeatedly tried and failed to acquire the needed
-	locks, then have that thread unconditionally acquire the new
-	global lock, and then unconditionally acquire any needed locks.
-	(Suggested by Doug Lea.)
+	提供一个额外的全局锁。
+	如果给定线程已经反复尝试并且未能获取所需的锁，
+	那么让该线程无条件地获取新的全局锁，
+	然后无条件地获取任何所需的锁。
+	（由Doug Lea建议。）
 }\QuickQuizEnd
 
-A related approach, two-phase locking~\cite{PhilipABernstein1987},
-has seen long production use in transactional database systems.
-In the first phase of a two-phase locking transaction, locks are
-acquired but not released.
-Once all needed locks have been acquired, the transaction enters the
-second phase, where locks are released, but not acquired.
-This locking approach allows databases to provide serializability
-guarantees for their transactions, in other words, to guarantee
-that all values seen and produced by the transactions are consistent
-with some global ordering of all the transactions.
-Many such systems rely on the ability to abort transactions, although
-this can be simplified by avoiding making any changes to shared data
-until all needed locks are acquired.
-Livelock and deadlock are issues in such systems, but practical
-solutions may be found in any of a number of database textbooks.
+两阶段加锁~\cite{PhilipABernstein1987}在事务数据库系统中
+已经使用了很长时间，正是这种策略的一个例子。
+两阶段加锁事务的第一阶段，只获取锁但不释放锁。
+一旦所有需要的锁全部获取，事务进入第二阶段，
+只释放锁但不获取锁。
+这种加锁方法使得数据库可以对事务提供可串行化保证，
+换句话说，保证所有事务看到和产生的数据与某个全局排序一致。
+很多数据库系统都依赖中止事务的能力，不过通过在获取所有需要的锁之前
+避免修改共享数据，也可以简化这一过程。
+虽然使用两阶段加锁仍然会出现活锁和死锁，
+但现有的大量数据库教科书中已经有了很多实用的解决办法。
 
-\subsubsection{Single-Lock-at-a-Time Designs}
+\subsubsection{一次一个锁的设计}
 \label{sec:locking:Single-Lock-at-a-Time Designs}
 
-In some cases, it is possible to avoid nesting locks, thus avoiding
-deadlock.
-For example, if a problem is perfectly partitionable, a single
-lock may be assigned to each partition.
-Then a thread working on a given partition need only acquire the one
-corresponding lock.
-Because no thread ever holds more than one lock at a time,
-deadlock is impossible.
+在某些情况下，可以避免嵌套加锁，从而避免死锁。
+比如，如果问题可以完美分割，可以为每个分区分配一个锁。
+处理任何特定分区的线程只需获取对应的那把锁。
+因为没有任何线程在同一时刻持有一把以上的锁，死锁就不可能发生。
 
-However, there must be some mechanism to ensure that the needed data
-structures remain in existence during the time that neither lock is
-held.
-One such mechanism is discussed in
-\cref{sec:locking:Lock-Based Existence Guarantees}
-and several others are presented in
-\cref{chp:Deferred Processing}.
+但必须要有某种机制来保证在没有持有锁的情况下
+所需的数据结构仍然存在。
+一种这样的机制在
+\cref{sec:locking:Lock-Based Existence Guarantees}中讨论，
+不过一个重要的限制条件是被处理的问题必须能够被分割。
+\Cref{chp:Data Ownership}对数据所有权进行了更详细的讨论，
+\cref{chp:Deferred Processing}中还介绍了其他几种方法。
 
-\subsubsection{Signal/Interrupt Handlers}
+\subsubsection{信号/中断处理程序}
 \label{sec:locking:Signal/Interrupt Handlers}
 
-Deadlocks involving signal handlers are often quickly dismissed by
-noting that it is not legal to invoke \apipx{pthread_mutex_lock()} from
-within a signal handler~\cite{OpenGroup1997pthreads}.
-However, it is possible (though often unwise) to hand-craft
-locking primitives that \emph{can} be invoked from signal handlers.
-Besides which, almost all operating-system kernels permit locks to
-be acquired from within interrupt handlers, which are analogous
-to signal handlers.
+涉及信号处理程序的死锁通常可以很快排除：
+在信号处理程序中调用\apipx{pthread_mutex_lock()}
+是不合法的~\cite{OpenGroup1997pthreads}。
+然而，精心构造一种\emph{可以}在信号处理程序中使用的
+加锁原语是可能的（虽然通常不太明智）。
+此外，几乎所有操作系统内核都允许在中断处理程序中获取锁，
+中断处理程序可以说是内核中信号处理程序的类似物。
 
-The trick is to block signals (or disable interrupts, as the case may be)
-when acquiring any lock that might be acquired within a signal
-(or an interrupt) handler.
-Furthermore, if holding such a lock, it is illegal to attempt to
-acquire any lock that is ever acquired
-outside of a signal handler without blocking signals.
+其中的诀窍是：在任何可能在信号（或中断）处理程序中获取锁的时候，
+阻塞信号（或禁用中断）。
+不仅如此，如果已经持有这样的锁，那么在不阻塞信号的情况下
+尝试获取任何可能在信号处理程序之外被持有的锁，
+都是非法的。
 
 \QuickQuiz{
-	Suppose Lock~A is never acquired within a signal handler,
-	but Lock~B is acquired both from thread context and by signal
-	handlers.
-	Suppose further that Lock~A is sometimes acquired with signals
-	unblocked.
-	Why is it illegal to acquire Lock~A holding Lock~B?
+	假设Lock~A从不在信号处理程序中获取，
+	但Lock~B在线程上下文和信号处理程序中都被获取。
+	进一步假设Lock~A有时在信号未阻塞的情况下获取。
+	为什么在持有Lock~B时获取Lock~A是非法的？
 }\QuickQuizAnswer{
-	Because this would lead to deadlock.
-	Given that Lock~A is sometimes held outside of a signal
-	handler without blocking signals, a signal might be handled while
-	holding this lock.
-	The corresponding signal handler might then acquire
-	Lock~B, so that Lock~B is acquired while holding Lock~A\@.
-	Therefore, if we also acquire Lock~A while holding Lock~B,
-	we will have a deadlock cycle.
-	Note that this problem exists even if signals are blocked while
-	holding Lock~B.
+	因为这会导致死锁。
+	鉴于Lock~A有时在信号处理程序之外、不阻塞信号的情况下被持有，
+	在持有该锁时就可能处理一个信号。
+	相应的信号处理程序可能随后获取Lock~B，
+	这样Lock~B就是在持有Lock~A的情况下被获取的。
+	因此，如果我们在持有Lock~B时也获取Lock~A，
+	就会形成一个死锁循环。
+	注意，即使在持有Lock~B时信号被阻塞，
+	这个问题仍然存在。
 
-	This is another reason to be very careful with locks that are
-	acquired within interrupt or signal handlers.
-	But the Linux kernel's lock dependency checker knows about this
-	situation and many others as well, so please do make full use
-	of it!
+	这是在中断或信号处理程序中获取锁时要非常小心的
+	又一个原因。
+	但Linux内核的锁依赖检查器能识别这种情况
+	以及许多其他情况，所以请充分利用它！
 }\QuickQuizEnd
 
-If a lock is acquired by the handlers for several signals, then each
-and every one of these signals must be blocked whenever that lock is
-acquired, even when that
-lock is acquired within a signal handler.
+如果一个锁被多个信号的处理程序获取，
+那么每次获取该锁时都必须阻塞所有这些信号，
+即使锁是在信号处理程序内部获取的也不例外。
 
 \QuickQuiz{
-	How can you legally block signals within a signal handler?
+	如何在信号处理程序中合法地阻塞信号？
 }\QuickQuizAnswer{
-	One of the simplest and fastest ways to do so is to use
-	the \co{sa_mask} field of the \co{struct sigaction} that
-	you pass to \co{sigaction()} when setting up the signal.
+	最简单和最快的方法之一是使用
+	传递给\co{sigaction()}设置信号时
+	\co{struct sigaction}的\co{sa_mask}字段。
 }\QuickQuizEnd
 
-Unfortunately, blocking and unblocking signals can be expensive in
-some operating systems, notably including Linux, so performance
-concerns often mean that locks acquired in signal handlers are only
-acquired in signal handlers, and that lockless synchronization
-mechanisms are used to communicate between application code and
-signal handlers.
+不幸的是，在一些操作系统中阻塞和解除阻塞信号代价高昂，
+Linux就是如此。所以出于性能考虑，
+信号处理程序中获取的锁通常只在信号处理程序中获取，
+应用程序代码和信号处理程序之间的通信通常使用无锁同步机制。
 
-Or that signal handlers are avoided completely except for handling
-fatal errors.
+又或者，除非处理致命错误，否则完全避免使用信号处理程序。
 
 \QuickQuiz{
-	If acquiring locks in signal handlers is such a bad idea, why
-	even discuss ways of making it safe?
+	如果在信号处理程序中获取lock是这么糟糕的主意，
+	为什么还要讨论使其安全的方法？
 }\QuickQuizAnswer{
-	Because these same rules apply to the interrupt handlers used in
-	operating-system kernels and in some embedded applications.
+	因为同样的规则适用于操作系统内核和某些嵌入式应用程序中
+	使用的中断处理程序。
 
-	In many application environments, acquiring locks in signal
-	handlers is frowned upon~\cite{OpenGroup1997pthreads}.
-	However, that does not stop clever developers from (perhaps
-	unwisely) fashioning home-brew locks out of atomic operations.
-	And atomic operations are in many cases perfectly legal in
-	signal handlers.
+	在许多应用程序环境中，在信号处理程序中获取锁
+	是不被推荐的~\cite{OpenGroup1997pthreads}。
+	然而，这并不能阻止聪明的开发者（也许不明智地）
+	用原子操作构造自制锁。
+	而原子操作在许多情况下在信号处理程序中是完全合法的。
 }\QuickQuizEnd
 
-\subsubsection{Discussion}
+\subsubsection{讨论}
 \label{sec:locking:Locking Hierarchy Discussion}
 
-There are a large number of deadlock-avoidance strategies available to
-the shared-memory parallel programmer, but there are sequential
-programs for which none of them is a good fit.
-This is one of the reasons that expert programmers have more than
-one tool in their toolbox:
-Locking is a powerful concurrency tool, but there are jobs better
-addressed with other tools.
+对于基于共享内存的并行程序员来说，有大量避免死锁的策略可用，
+但有些顺序程序并不适合其中任何一种策略。
+这也是专家级程序员的工具箱里总有不止一样工具的原因之一：
+加锁是处理并发的强大工具，但有些工作更适合用其他工具来完成。
 
 \QuickQuiz{
-	Given an object-oriented application that passes control freely
-	among a group of objects such that there is no straightforward
-	locking hierarchy,\footnote{
-		Also known as ``object-oriented spaghetti code.''}
-	layered or otherwise, how can this
-	application be parallelized?
+	给定一个面向对象的应用程序，它在一组对象之间自由传递控制，
+	使得不存在直接的锁层次结构，\footnote{
+		也被称为"面向对象的意大利面式代码"。}
+	无论是分层的还是其他形式的，这个应用程序如何并行化？
 }\QuickQuizAnswer{
-	There are a number of approaches:
+	有多种方法：
 	\begin{enumerate}
-	\item	In the case of parametric search via simulation,
-		where a large number of simulations will be run
-		in order to converge on (for example) a good design
-		for a mechanical or electrical device, leave the
-		simulation single-threaded, but run many instances
-		of the simulation in parallel.
-		This retains the object-oriented design, and gains
-		parallelism at a higher level, and likely also avoids
-		both deadlocks and synchronization overhead.
-	\item	Partition the objects into groups such that there
-		is no need to operate on objects in
-		more than one group at a given time.
-		Then associate a lock with each group.
-		This is an example of a single-lock-at-a-time
-		design, which discussed in
-		\cref{sec:locking:Single-Lock-at-a-Time Designs}.
-	\item	Partition the objects into groups such that threads
-		can all operate on objects in the groups in some
-		groupwise ordering.
-		Then associate a lock with each group, and impose a
-		locking hierarchy over the groups.
-	\item	Impose an arbitrarily selected hierarchy on the locks,
-		and then use conditional locking if it is necessary
-		to acquire a lock out of order, as was discussed in
-		\cref{sec:locking:Conditional Locking}.
-	\item	Before carrying out a given group of operations, predict
-		which locks will be acquired, and attempt to acquire them
-		before actually carrying out any updates.
-		If the prediction turns out to be incorrect, drop
-		all the locks and retry with an updated prediction
-		that includes the benefit of experience.
-		This approach was discussed in
-		\cref{sec:locking:Acquire Needed Locks First}.
-	\item	Use transactional memory.
-		This approach has a number of advantages and disadvantages
-		which will be discussed in
-		\crefrange{sec:future:Transactional Memory}{sec:future:Hardware Transactional Memory}.
-	\item	Refactor the application to be more concurrency-friendly.
-		This would likely also have the side effect of making
-		the application run faster even when single-threaded, but might
-		also make it more difficult to modify the application.
-	\item	Use techniques from later chapters in addition to locking.
+	\item	在通过模拟进行参数搜索的情况下，
+		即需要运行大量模拟以收敛到（例如）机械或电气设备的
+		良好设计，让模拟保持单线程，但并行运行模拟的
+		多个实例。
+		这保留了面向对象的设计，在更高层次获得
+		并行性，且可能也避免了死锁和同步开销。
+	\item	将对象分成组，使得在给定时间不需要操作
+		多个组中的对象。
+		然后为每个组关联一把锁。
+		这就是一次一个锁设计的例子，在
+		\cref{sec:locking:Single-Lock-at-a-Time Designs}中讨论。
+	\item	将对象分成组，使线程都可以按某种组间顺序
+		操作组中的对象。
+		然后为每个组关联一把锁，并对组施加
+		锁层次结构。
+	\item	对锁施加任意选择的层次结构，
+		然后在需要以错误顺序获取锁时使用条件加锁，
+		如\cref{sec:locking:Conditional Locking}中所讨论的。
+	\item	在执行一组给定的操作之前，预测将获取哪些锁，
+		并在实际执行任何更新之前尝试获取它们。
+		如果预测结果不正确，释放所有锁并
+		用包含经验教训的更新预测重试。
+		这种方法在
+		\cref{sec:locking:Acquire Needed Locks First}中讨论。
+	\item	使用事务内存。
+		这种方法有许多优点和缺点，
+		将在\crefrange{sec:future:Transactional Memory}{sec:future:Hardware Transactional Memory}中讨论。
+	\item	重构应用程序使其更适合并发。
+		这可能也有使应用程序即使在单线程下运行更快的
+		副作用，但也可能使修改应用程序变得更困难。
+	\item	除了加锁之外，还使用后面章节中的技术。
 	\end{enumerate}
 }\QuickQuizEnd
 
-Nevertheless, the strategies described in this section have proven
-quite useful in many settings.
+然而，本节描述的策略已被证明在许多场景中相当有用。
 
-\subsection{Livelock and Starvation}\ucindex{Livelock|BF}\ucindex{Starvation|BF}
+\subsection{活锁（livelock）与饥饿}\ucindex{Livelock|BF}\ucindex{Starvation|BF}
 \label{sec:locking:Livelock and Starvation}
 
-Although conditional locking can be an effective deadlock-avoidance
-mechanism, it can be abused.
-Consider for example the beautifully symmetric example shown in
-\cref{lst:locking:Abusing Conditional Locking}.
-This example's beauty hides an ugly livelock.
-To see this, consider the following sequence of events:
+虽然条件加锁是一种有效避免死锁的机制，但也可能被滥用。
+看看\cref{lst:locking:Abusing Conditional Locking}中
+这个漂亮且对称的例子。
+它的美感掩盖了一个丑陋的活锁。
+为了发现它，考虑以下事件序列：
 
 \begin{listing}
 \begin{fcvlabel}[ln:locking:Abusing Conditional Locking]
@@ -979,60 +859,56 @@ retry:					\lnlbl[thr2:retry]
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Abusing Conditional Locking}
+\caption{滥用条件加锁}
 \label{lst:locking:Abusing Conditional Locking}
 \end{listing}
 
 \begin{fcvref}[ln:locking:Abusing Conditional Locking]
 \begin{enumerate}
-\item	Thread~1 acquires \co{lock1} on \clnref{thr1:acq1}, then invokes
-	\co{do_one_thing()}.
-\item	Thread~2 acquires \co{lock2} on \clnref{thr2:acq2}, then invokes
-	\co{do_a_third_thing()}.
-\item	Thread~1 attempts to acquire \co{lock2} on \clnref{thr1:try2},
-	but fails because Thread~2 holds it.
-\item	Thread~2 attempts to acquire \co{lock1} on \clnref{thr2:try1},
-	but fails because Thread~1 holds it.
-\item	Thread~1 releases \co{lock1} on \clnref{thr1:rel1},
-	then jumps to \co{retry} at \clnref{thr1:retry}.
-\item	Thread~2 releases \co{lock2} on \clnref{thr2:rel2},
-	and jumps to \co{retry} at \clnref{thr2:retry}.
-\item	The livelock dance repeats from the beginning.
+\item	线程~1在\clnref{thr1:acq1}获取\co{lock1}，然后调用
+	\co{do_one_thing()}。
+\item	线程~2在\clnref{thr2:acq2}获取\co{lock2}，然后调用
+	\co{do_a_third_thing()}。
+\item	线程~1试图在\clnref{thr1:try2}获取\co{lock2}，
+	但因为线程~2持有它而失败。
+\item	线程~2试图在\clnref{thr2:try1}获取\co{lock1}，
+	但因为线程~1持有它而失败。
+\item	线程~1在\clnref{thr1:rel1}释放\co{lock1}，
+	然后跳转到\clnref{thr1:retry}处的\co{retry}。
+\item	线程~2在\clnref{thr2:rel2}释放\co{lock2}，
+	并跳转到\clnref{thr2:retry}处的\co{retry}。
+\item	上述过程不断重复，活锁华丽登场。
 \end{enumerate}
 \end{fcvref}
 
 \QuickQuiz{
-	How can the livelock shown in
-	\cref{lst:locking:Abusing Conditional Locking}
-	be avoided?
+	如何避免\cref{lst:locking:Abusing Conditional Locking}中
+	展示的活锁？
 }\QuickQuizAnswer{
 	\Cref{lst:locking:Avoiding Deadlock Via Conditional Locking}
-	provides some good hints.
-	In many cases, livelocks are a hint that you should revisit your
-	locking design.
-	Or visit it in the first place if your locking design
-	``just grew''.
+	提供了一些很好的提示。
+	在许多情况下，活锁提示你应该重新审视
+	你的加锁设计。
+	如果你的加锁设计是"自然成长"的，
+	那就首先审视它。
 
-	That said, one good-and-sufficient approach due to Doug Lea
-	is to use conditional locking as described in
-	\cref{sec:locking:Conditional Locking}, but combine this
-	with acquiring all needed locks first, before modifying shared
-	data, as described in
-	\cref{sec:locking:Acquire Needed Locks First}.
-	If a given critical section retries too many times,
-	unconditionally acquire
-	a global lock, then unconditionally acquire all the needed locks.
-	This avoids both deadlock and livelock, and scales reasonably
-	assuming that the global lock need not be acquired too often.
+	话虽如此，Doug Lea提出的一种好而充分的方法是
+	使用\cref{sec:locking:Conditional Locking}中描述的条件加锁，
+	但将其与在修改共享数据之前先获取所有需要的锁结合起来，
+	如\cref{sec:locking:Acquire Needed Locks First}中所描述的。
+	如果给定的临界区重试次数过多，
+	无条件地获取一个全局锁，然后无条件地获取
+	所有需要的锁。
+	这既避免了死锁又避免了活锁，并且在全局锁
+	不需要被太频繁获取的情况下具有合理的可扩展性。
 }\QuickQuizEnd
 
-Livelock can be thought of as an extreme form of starvation where
-a group of threads starves, rather than just one of them.\footnote{
-	Try not to get too hung up on the exact definitions of terms
-	like livelock, starvation, and unfairness.
-	Anything that causes a group of threads to fail to make adequate
-	forward progress is a bug that needs to be fixed, and debating
-	names doesn't fix bugs.}
+活锁可以被看成是饥饿的一种极端形式，
+此时不是一个线程，而是一组线程都在挨饿。\footnote{
+	不要过于纠结于活锁、饥饿和不公平
+	等术语的精确定义。
+	任何导致一组线程无法取得足够前进进度的情况
+	都是需要修复的bug，争论名称并不能修复bug。}
 
 \begin{listing}
 \begin{fcvlabel}[ln:locking:Conditional Locking and Exponential Backoff]
@@ -1072,494 +948,420 @@ retry:
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Conditional Locking and Exponential Backoff}
+\caption{条件加锁与指数退避}
 \label{lst:locking:Conditional Locking and Exponential Backoff}
 \end{listing}
 
-Livelock and starvation are serious issues in software transactional
-memory implementations, and so the concept of \emph{contention
-manager} has been introduced to encapsulate these issues.
-In the case of locking, simple exponential backoff can often address
-livelock and starvation.
-The idea is to introduce exponentially increasing delays before each
-retry, as shown in
-\cref{lst:locking:Conditional Locking and Exponential Backoff}.
+活锁和饥饿在软件事务内存实现中都是严重问题，
+因此引入了\emph{竞争管理器}的概念来封装这些问题。
+以加锁为例，简单的指数退避通常就能解决活锁和饥饿。
+指数退避是指在每次重试之前引入按指数增长的延迟，
+如\cref{lst:locking:Conditional Locking and Exponential Backoff}所示。
 
 \QuickQuiz{
-	What problems can you spot in the code in
-	\cref{lst:locking:Conditional Locking and Exponential Backoff}?
+	你能在\cref{lst:locking:Conditional Locking and Exponential Backoff}
+	中的代码里发现什么问题？
 }\QuickQuizAnswer{
-	Here are a couple:
+	以下是几个：
 	\begin{enumerate}
-	\item	A one-second wait is way too long for most uses.
-		Wait intervals should begin with roughly the time
-		required to execute the critical section, which will
-		normally be in the microsecond or millisecond range.
-	\item	The code does not check for overflow.
-		On the other hand, this bug is nullified
-		by the previous bug:
-		32 bits worth of seconds is more than 50 years.
+	\item	对大多数用途来说，一秒的等待时间太长了。
+		等待间隔应该从大约执行临界区
+		所需的时间开始，通常在微秒或毫秒范围内。
+	\item	代码没有检查溢出。
+		另一方面，这个bug被前一个bug抵消了：
+		32位的秒数超过50年。
 	\end{enumerate}
 }\QuickQuizEnd
 
-For better results, backoffs should be bounded, and
-even better high-contention results are obtained via queued
-locking~\cite{Anderson90}, which is discussed more in
-\cref{sec:locking:Other Exclusive-Locking Implementations}.
-Of course, best of all is to use a good parallel design that avoids
-these problems by maintaining low \IX{lock contention}.
+不过，为了获得更好的效果，退避应该有个上限，
+而且通过排队加锁~\cite{Anderson90}甚至可以在高竞争时取得更好的效果，
+\cref{sec:locking:Other Exclusive-Locking Implementations}讨论了这个方法。
+当然，最好的方法还是通过良好的并行设计来维持较低的锁竞争。
 
-\subsection{Unfairness}
+\subsection{不公平性}
 \label{sec:locking:Unfairness}
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{cpu/SystemArch}}
-\caption{System Architecture and Lock Unfairness}
+\caption{系统架构与锁不公平性}
 \label{fig:locking:System Architecture and Lock Unfairness}
 \end{figure}
 
-\IXB{Unfairness} can be thought of as a less-severe form of starvation,
-where a subset of threads contending for a given lock are granted
-the lion's share of the acquisitions.
-This can happen on machines with shared caches or \IXacr{numa} characteristics,
-for example, as shown in
-\cref{fig:locking:System Architecture and Lock Unfairness}.
-If CPU~0 releases a lock that all the other CPUs are attempting
-to acquire, the interconnect shared between CPUs~0 and~1 means that
-CPU~1 will have an advantage over CPUs~2--7.
-Therefore CPU~1 will likely acquire the lock.
-If CPU~1 holds the lock long enough for CPU~0 to be requesting the
-lock by the time CPU~1 releases it and vice versa, the lock can
-shuttle between CPUs~0 and~1, bypassing CPUs~2--7.
+\IXB{Unfairness}可以被看成是饥饿的一种不太严重的表现形式，
+当一组线程争抢同一把锁时，其中一部分线程获得了绝大多数的获取机会。
+这在带有共享缓存或\IXacr{numa}特性的机器上可能出现，
+如\cref{fig:locking:System Architecture and Lock Unfairness}所示。
+如果CPU~0释放了一把其他CPU都想获取的锁，
+由于CPU~0与CPU~1共享互连通道，CPU~1比CPU~2--7更容易抢到这把锁。
+如果CPU~1持有锁的时间足够长，使得CPU~0在CPU~1释放时又在请求锁，
+反之亦然，那么锁就可能只在CPU~0和CPU~1之间来回传递，
+绕过了CPU~2--7。
 
 \QuickQuiz{
-	Wouldn't it be better just to use a good parallel design
-	so that lock contention was low enough to avoid unfairness?
+	使用好的并行设计使锁竞争足够低以避免不公平性
+	不是更好吗？
 }\QuickQuizAnswer{
-	It would be better in some sense, but there are situations
-	where it can be appropriate to use
-	designs that sometimes result in high lock contentions.
+	在某种意义上是更好的，但有些情况下使用
+	有时会导致高锁竞争的设计是合适的。
 
-	For example, imagine a system that is subject to a rare error
-	condition.
-	It might well be best to have a simple error-handling design
-	that has poor performance and scalability for the duration of
-	the rare error condition, as opposed to a complex and
-	difficult-to-debug design that is helpful only when one of
-	those rare error conditions is in effect.
+	例如，设想一个受罕见错误条件影响的系统。
+	在罕见错误条件持续期间，拥有一个性能和可扩展性
+	较差的简单错误处理设计，可能比拥有一个只在那些
+	罕见错误条件生效时才有用的复杂且难以调试的设计更好。
 
-	That said, it is usually worth putting some effort into
-	attempting to produce a design that both simple as well as
-	efficient during error conditions, for example by partitioning
-	the problem.
+	话虽如此，通常值得投入一些精力来尝试设计一个
+	既简单又在错误条件下高效的设计，例如通过分区问题。
 }\QuickQuizEnd
 
-\subsection{Inefficiency}
+\subsection{低效率}
 \label{sec:locking:Inefficiency}
 
-Locks are implemented using atomic instructions and \IXpl{memory barrier},
-and often involve cache misses.
-As we saw in \cref{chp:Hardware and its Habits},
-these instructions are quite expensive, roughly two
-orders of magnitude greater overhead than simple instructions.
-This can be a serious problem for locking:
-If you protect a single instruction with a lock, you will increase
-the overhead by a factor of one hundred.
-Even assuming perfect scalability, \emph{one hundred} CPUs would
-be required to keep up with a single CPU executing the same code
-without locking.
+锁是通过原子指令和\IXpl{memory barrier}实现的，
+并且常常涉及缓存未命中。
+正如我们在\cref{chp:Hardware and its Habits}中所见，
+这些指令代价相当昂贵，开销大约比简单指令高两个数量级。
+这对加锁来说可能是一个严重的问题：
+如果你用一把锁保护一条指令，开销就会增加一百倍。
+即使假设可扩展性完美，也需要\emph{一百}个CPU
+才能跟上一个执行不加锁版本的单个CPU。
 
 \begin{figure}
 \centering
 \resizebox{2.0in}{!}{\includegraphics{locking/sawkerf}}
-\caption{Saw Kerf}
+\caption{锯口}
 \label{fig:locking:Saw Kerf}
 \end{figure}
 
-This situation is not confined to locking.
+这种情况不仅限于加锁。
 \Cref{fig:locking:Saw Kerf}
-shows how this same principle applies to the age-old activity of
-sawing wood.
-As can be seen in the figure, sawing a board converts a small piece of
-that board (the width of the saw blade) into sawdust.
-Of course, locks partition time instead of sawing wood,\footnote{
-	That is, locking is temporal synchronization.
-	Mechanisms that synchronize both temporally and spatially
-	are described in \cref{chp:Deferred Processing}.}
-but just like sawing wood, using locks to partition time wastes some of
-that time due to lock overhead and (worse yet) lock contention.
-One important difference is that if someone saws a board into too-small
-pieces, the resulting conversion of most of that board into sawdust will
-be immediately obvious.
-In contrast, it is not always obvious that a given lock acquisition
-is wasting excessive amounts of time.
+展示了同样的原理如何适用于古老的锯木活动。
+如图所示，锯一块板会将板的一小部分（锯片的宽度）变成锯末。
+当然，锁是对时间进行分区而不是锯木头，\footnote{
+	也就是说，加锁是时间维度的同步。
+	在时间和空间上都进行同步的机制在
+	\cref{chp:Deferred Processing}中描述。}
+但就像锯木头一样，使用锁对时间进行分区会因为锁开销
+和（更糟糕的）锁竞争而浪费一些时间。
+一个重要的区别是，如果有人把板锯成太小的碎片，
+大部分板变成锯末的结果会立即显而易见。
+相比之下，某次锁获取是否浪费了过多的时间并不总是显而易见的。
 
-And this situation underscores the importance of the
-synchronization\-/granularity tradeoff discussed in
-\cref{sec:SMPdesign:Synchronization Granularity},
-especially \cref{fig:SMPdesign:Synchronization Efficiency}:
-Too coarse a granularity will limit scalability, while too fine a
-granularity will result in excessive synchronization overhead.
+这种情况强调了\cref{sec:SMPdesign:Synchronization Granularity}中
+讨论的同步粒度权衡的重要性，
+特别是\cref{fig:SMPdesign:Synchronization Efficiency}：
+粒度太粗会限制可扩展性，粒度太细会导致巨大的同步开销。
 
-Acquiring a lock might be expensive, but once held, the CPU's caches
-are an effective performance booster, at least for large \IXpl{critical section}.
-In addition, once a lock is held, the data protected by that lock can
-be accessed by the lock holder without interference from other threads.
+不过一旦持有了锁，特别是对于较大的\IXpl{critical section}来说，
+CPU的缓存反而是高效的性能加速器。
+获取锁可能代价高昂，但一旦持有，持有者可以不受干扰地
+访问被该锁保护的数据。
 
 \QuickQuiz{
-	How might the lock holder be interfered with?
+	锁持有者如何被干扰？
 }\QuickQuizAnswer{
-	If the data protected by the lock is in the same cache line
-	as the lock itself, then attempts by other CPUs to acquire
-	the lock will result in expensive cache misses on the part
-	of the CPU holding the lock.
-	This is a special case of \IX{false sharing}, which can also occur
-	if a pair of variables protected by different locks happen
-	to share a cache line.
-	In contrast, if the lock is in a different cache line than
-	the data that it protects, the CPU holding the lock will
-	usually suffer a cache miss only on first access to a given
-	variable.
+	如果被锁保护的数据与锁本身在同一缓存行中，
+	那么其他CPU获取锁的尝试会导致持有锁的CPU
+	产生昂贵的缓存未命中。
+	这是\IX{false sharing}的一个特殊情况，当被不同锁保护的
+	一对变量碰巧共享一个缓存行时也会发生。
+	相比之下，如果锁与它保护的数据在不同的缓存行中，
+	持有锁的CPU通常只在第一次访问给定变量时
+	才会产生缓存未命中。
 
-	Of course, the downside of placing the lock and data into separate
-	cache lines is that the code will incur two cache misses rather
-	than only one in the uncontended case.
-	As always, choose wisely!
+	当然，将锁和数据放在不同缓存行的缺点是
+	在无竞争情况下代码会产生两次缓存未命中而不是一次。
+	一如既往，明智地选择！
 }\QuickQuizEnd
 
-The Rust programming language takes lock/data association a step further
-by allowing the developer to make a compiler-visible association between
-a lock and the data that it protects~\cite{RalfJung2021RustSafeSysProg}.
-When such an association has been made, attempts to access the data
-without the benefit of the corresponding lock will result in a
-compile-time diagnostic.
-The hope is that this will greatly reduce the frequency of this class
-of bugs.
-Of course, this approach does not apply straightforwardly to cases
-where the data to be locked is distributed throughout the nodes of
-some data structure or when that which is locked is purely abstract,
-for example, when a small subset of state-machine transitions is to
-be protected by a given lock.
-For this reason, Rust allows locks to be associated with types rather
-than data items or even to be associated with nothing at all.
-This last option permits Rust to emulate traditional locking use cases,
-but is not popular among Rust developers.
-Perhaps the Rust community will come up with other mechanisms tailored
-to other locking use cases.
+Rust编程语言将锁/数据关联更进一步，
+允许开发者在锁和它保护的数据之间建立编译器可见的关联~\cite{RalfJung2021RustSafeSysProg}。
+当建立了这样的关联后，在没有相应锁保护的情况下尝试访问数据
+将产生编译时诊断。
+希望这将大大减少这类bug的频率。
+当然，这种方法不能直接适用于被加锁的数据分布在
+某个数据结构的节点中的情况，或者被加锁的是纯抽象的东西时，
+例如，当一小部分状态机转换要被给定锁保护时。
+出于这个原因，Rust允许锁与类型而不是数据项关联，
+甚至可以不与任何东西关联。
+最后一个选项允许Rust模拟传统的加锁使用场景，
+但在Rust开发者中不太流行。
+也许Rust社区将针对其他加锁使用场景提出其他机制。
 
-\section{Types of Locks}
+\section{锁的类型}
 \label{sec:locking:Types of Locks}
 %
-\epigraph{Only locks in life are what you think you know, but don't.
-	  Accept your ignorance and try something new.}
+\epigraph{生活中唯一的锁是你以为你知道但实际不知道的东西。
+	  接受你的无知并尝试新事物。}
 	 {Dennis Vickers}
 
-There are a surprising number of types of locks, more than this
-short chapter can possibly do justice to.
-The following sections discuss
-exclusive locks (\cref{sec:locking:Exclusive Locks}),
-reader-writer locks (\cref{sec:locking:Reader-Writer Locks}),
-multi-role locks (\cref{sec:locking:Beyond Reader-Writer Locks}),
-and scoped locking (\cref{sec:locking:Scoped Locking}).
+锁的类型之多，说出来一定让你大吃一惊，远超本章所能详尽描述的。
+以下各节讨论
+互斥锁（\cref{sec:locking:Exclusive Locks}）、
+读写锁（\cref{sec:locking:Reader-Writer Locks}）、
+多角色锁（\cref{sec:locking:Beyond Reader-Writer Locks}）、
+以及作用域加锁（\cref{sec:locking:Scoped Locking}）。
 
-\subsection{Exclusive Locks}
+\subsection{互斥锁（exclusive lock）}
 \label{sec:locking:Exclusive Locks}
 
-\IXhpl{Exclusive}{lock} are what they say they are:
-Only one thread may hold the lock at a time.
-The holder of such a lock thus has exclusive access to all data protected
-by that lock, hence the name.
+\IXhpl{Exclusive}{lock}正如其名：
+一次只能有一个线程持有该锁。
+持有者对受该锁保护的所有数据享有排他性的访问权。
 
-Of course, this all assumes that this lock is held across all accesses
-to data purportedly protected by the lock.
-Although there are some tools that can help (see for example
-\cref{sec:formal:Axiomatic Approaches and Locking}),
-the ultimate responsibility for ensuring that the lock is always acquired
-when needed rests with the developer.
+当然，这一切的前提是该锁确实覆盖了所有应当受保护的数据。
+虽然有一些工具可以帮助检查
+（例如参见\cref{sec:formal:Axiomatic Approaches and Locking}），
+但确保在需要时始终获取锁的最终责任还是落在开发者身上。
 
 \QuickQuiz{
-	Does it ever make sense to have an exclusive lock acquisition
-	immediately followed by a release of that same lock, that is,
-	an empty critical section?
+	让一个互斥锁获取后紧接着释放同一个锁，
+	即空的临界区，有意义吗？
 }\QuickQuizAnswer{
-	Empty lock-based critical sections are rarely used, but they
-	do have their uses.
-	The point is that the semantics of exclusive locks have two
-	components:
+	基于锁的空临界区很少使用，但确实有其用途。
+	要点是互斥锁的语义有两个组成部分：
 	\begin{enumerate*}[(1)]
-	\item The familiar data-protection semantic and
-	\item A messaging semantic, where releasing a given lock notifies
-	a waiting acquisition of that same lock.
+	\item 熟悉的数据保护语义和
+	\item 消息语义，释放给定锁会通知等待获取同一锁的操作。
 	\end{enumerate*}
-	An empty critical section uses the messaging component without
-	the data-protection component.
+	空的临界区使用消息组件而不使用数据保护组件。
 
-	The rest of this answer provides some example uses of empty
-	critical sections, however, these examples should be considered
-	``gray magic.''\footnote{
-		Thanks to Alexey Roytman for this description.}
-	As such, empty critical sections are almost never used in practice.
-	Nevertheless, pressing on into this gray area \ldots
+	这个答案的其余部分提供了一些空临界区
+	的用法示例，但这些示例应被视为
+	"灰色魔法。"\footnote{
+		感谢 Alexey Roytman 的这一描述。}
+	因此，空的临界区在实践中几乎从不使用。
+	尽管如此，让我们继续深入这个灰色地带\ldots
 
-	One historical use of empty critical sections appeared in the
-	networking stack of the 2.4 Linux kernel through use of a
-	read-side-scalable reader-writer lock called \co{brlock}
-	for ``big reader lock''.
-	This use case is a way of approximating the semantics of read-copy
-	update (RCU), which is discussed in
-	\cref{sec:defer:Read-Copy Update (RCU)}.
-	And in fact this Linux-kernel use case has been replaced
-	with RCU\@.
+	空临界区的一个历史用例出现在
+	2.4版Linux内核的网络栈中，通过使用一个
+	名为\co{brlock}的读端可扩展的读写锁，
+	即``大读者锁''。
+	这个用例是一种近似read-copy
+	update（RCU）语义的方式，RCU在
+	\cref{sec:defer:Read-Copy Update (RCU)}中讨论。
+	实际上这个Linux内核用例已被
+	RCU\@取代。
 
-	The empty-lock-critical-section idiom can also be used to
-	reduce lock contention in some situations.
-	For example, consider a multithreaded user-space application where
-	each thread processes units of work maintained in a per-thread
-	list, where threads are prohibited from touching each others'
-	lists~\cite{PaulEMcKenney2012EmptyLocks}.
-	There could also be updates that require that all previously
-	scheduled units of work have completed before the update can
-	progress.
-	One way to handle this is to schedule a unit of work on each
-	thread, so that when all of these units of work complete, the
-	update may proceed.
+	空锁临界区习语也可以在某些情况下
+	用于减少锁竞争。
+	例如，考虑一个多线程用户空间应用程序，其中
+	每个线程处理维护在每线程列表中的工作单元，
+	线程被禁止触碰彼此的
+	列表~\cite{PaulEMcKenney2012EmptyLocks}。
+	也可能存在需要所有先前调度的工作单元
+	完成后才能进行的更新。
+	处理这种情况的一种方法是在每个线程上
+	调度一个工作单元，这样当所有这些工作单元
+	完成时，更新就可以继续。
 
-	In some applications, threads can come and go.
-	For example, each thread might correspond to one user of the
-	application, and thus be removed when that user logs out or
-	otherwise disconnects.
-	In many applications, threads cannot depart atomically:
-	They must instead explicitly unravel themselves from various
-	portions of the application using a specific sequence of actions.
-	One specific action will be refusing to accept further requests
-	from other threads, and another specific action will be disposing
-	of any remaining units of work on its list, for example, by
-	placing these units of work in a global work-item-disposal list
-	to be taken by one of the remaining threads.
-	(Why not just drain the thread's work-item list by executing
-	each item?
-	Because a given work item might generate more work items, so
-	that the list could not be drained in a timely fashion.)
+	在某些应用程序中，线程可以来去自如。
+	例如，每个线程可能对应应用程序的一个用户，
+	因此当该用户注销或以其他方式断开连接时
+	被移除。
+	在许多应用程序中，线程不能原子地离开：
+	它们必须使用特定的操作序列
+	从应用程序的各个部分显式地解除自身。
+	一个特定操作是拒绝接受来自其他线程的更多请求，
+	另一个特定操作是处理其列表上
+	剩余的工作单元，例如，将这些工作单元
+	放入全局工作项处置列表中，
+	由剩余线程之一取走。
+	（为什么不通过执行每个项目来排空线程的
+	工作项列表？
+	因为给定的工作项可能会生成更多工作项，
+	所以列表无法及时排空。）
 
-	If the application is to perform and scale well, a good locking
-	design is required.
-	One common solution is to have a global lock (call it \co{G})
-	protecting the entire
-	process of departing (and perhaps other things as well),
-	with finer-grained locks protecting the
-	individual unraveling operations.
+	如果应用程序要表现良好并具有良好的可扩展性，
+	则需要良好的加锁设计。
+	一个常见的解决方案是使用一个全局锁（称之为\co{G}）
+	保护整个离开过程
+	（也许还有其他事情），
+	使用更细粒度的锁保护
+	各个解除操作。
 
-	Now, a departing thread must clearly refuse to accept further
-	requests before disposing of the work on its list, because
-	otherwise additional work might arrive after the disposal action,
-	which would render that disposal action ineffective.
-	So simplified pseudocode for a departing thread might be as follows:
+	现在，离开的线程必须在处理其列表上的工作之前
+	明确拒绝接受更多请求，因为否则
+	在处理操作之后可能会有额外的工作到达，
+	这将使该处理操作无效。
+	因此离开线程的简化伪代码可能如下：
 
 	\begin{enumerate}
-	\item	Acquire lock \co{G}.
-	\item	Acquire the lock guarding communications.
-	\item	Refuse further communications from other threads.
-	\item	Release the lock guarding communications.
-	\item	Acquire the lock guarding the global work-item-disposal list.
-	\item	Move all pending work items to the global
-		work-item-disposal list.
-	\item	Release the lock guarding the global work-item-disposal list.
-	\item	Release lock \co{G}.
+	\item	获取锁\co{G}。
+	\item	获取保护通信的锁。
+	\item	拒绝来自其他线程的进一步通信。
+	\item	释放保护通信的锁。
+	\item	获取保护全局工作项处置列表的锁。
+	\item	将所有待处理的工作项移到全局
+		工作项处置列表。
+	\item	释放保护全局工作项处置列表的锁。
+	\item	释放锁\co{G}。
 	\end{enumerate}
 
-	Of course, a thread that needs to wait for all pre-existing work
-	items will need to take departing threads into account.
-	To see this, suppose that this thread starts waiting for all
-	pre-existing work items just after a departing thread has refused
-	further communications from other threads.
-	How can this thread wait for the departing thread's work items
-	to complete, keeping in mind that threads are not allowed to
-	access each others' lists of work items?
+	当然，需要等待所有预先存在的工作项的
+	线程需要考虑正在离开的线程。
+	为了说明这一点，假设该线程在一个正在离开的线程
+	拒绝了来自其他线程的进一步通信后
+	开始等待所有预先存在的工作项。
+	这个线程如何等待离开线程的工作项完成，
+	请记住线程不允许
+	访问彼此的工作项列表？
 
-	One straightforward approach is for this thread to acquire \co{G}
-	and then the lock guarding the global work-item-disposal list, then
-	move the work items to its own list.
-	The thread then release both locks,
-	places a work item on the end of its own list,
-	and then wait for all of the work items that it placed on each thread's
-	list (including its own) to complete.
+	一种直接的方法是让该线程获取\co{G}
+	然后获取保护全局工作项处置列表的lock，然后
+	将工作项移到自己的列表。
+	然后该线程释放两个lock，
+	在自己列表的末尾放置一个工作项，
+	然后等待它放置在每个线程列表上的
+	所有工作项（包括自己的）完成。
 
-	This approach does work well in many cases, but if special
-	processing is required for each work item as it is pulled in
-	from the global work-item-disposal list, the result could be
-	excessive contention on \co{G}.
-	One way to avoid that contention is to acquire \co{G} and then
-	immediately release it.
-	Then the process of waiting for all prior work items look
-	something like the following:
+	这种方法在许多情况下确实效果很好，但如果
+	从全局工作项处置列表中取出每个工作项时
+	需要特殊处理，结果可能是
+	\co{G}上的过度竞争。
+	避免该竞争的一种方法是获取\co{G}然后
+	立即释放它。
+	然后等待所有先前工作项的过程
+	看起来像下面这样：
 
 	\begin{enumerate}
-	\item	Set a global counter to one and initialize a condition
-		variable to zero.
-	\item	Send a message to all threads to cause them to atomically
-		increment the global counter, and then to enqueue a
-		work item.
-		The work item will atomically decrement the global
-		counter, and if the result is zero, it will set a
-		condition variable to one.
-	\item	Acquire \co{G}, which will wait on any currently departing
-		thread to finish departing.
-		Because only one thread may depart at a time, all the
-		remaining threads will have already received the message
-		sent in the preceding step.
-	\item	Release \co{G}.
-	\item	Acquire the lock guarding the global work-item-disposal list.
-	\item	Move all work items from the global work-item-disposal list
-		to this thread's list, processing them as needed along the way.
-	\item	Release the lock guarding the global work-item-disposal list.
-	\item	Enqueue an additional work item onto this thread's list.
-		(As before, this work item will atomically decrement
-		the global counter, and if the result is zero, it will
-		set a condition variable to one.)
-	\item	Wait for the condition variable to take on the value one.
+	\item	将全局计数器设为1并将条件
+		变量初始化为零。
+	\item	向所有线程发送消息，使它们原子地
+		增加全局计数器，然后入队一个
+		工作项。
+		该工作项将原子地递减全局
+		计数器，如果结果为零，它将把
+		条件变量设为1。
+	\item	获取\co{G}，这将等待任何当前正在离开的
+		线程完成离开。
+		因为一次只有一个线程可以离开，所有
+		剩余的线程将已经收到了前一步
+		发送的消息。
+	\item	释放\co{G}。
+	\item	获取保护全局工作项处置列表的lock。
+	\item	将所有工作项从全局工作项处置列表
+		移到该线程的列表，沿途根据需要处理它们。
+	\item	释放保护全局工作项处置列表的lock。
+	\item	在该线程的列表上入队一个额外的工作项。
+		（和之前一样，这个工作项将原子地递减
+		全局计数器，如果结果为零，它将
+		把条件变量设为1。）
+	\item	等待条件变量变为值1。
 	\end{enumerate}
 
-	Once this procedure completes, all pre-existing work items are
-	guaranteed to have completed.
-	The empty critical sections are using locking for messaging as
-	well as for protection of data.
+	一旦这个过程完成，所有预先存在的工作项
+	保证已经完成。
+	空的临界区使用加锁进行消息传递
+	以及数据保护。
 }\QuickQuizEnd
 
 \QuickQuizLabel{\QlockingQemptycriticalsection}
 
-It is important to note that unconditionally acquiring an exclusive lock
-has two effects:
+重要的是要注意，无条件获取互斥锁有两个效果：
 \begin{enumerate*}[(1)]
-\item Waiting for all prior holders of that lock to release it and
-\item Blocking any other acquisition attempts until the lock is released.
+\item 等待该锁的所有先前持有者释放它，以及
+\item 阻止任何其他获取尝试，直到锁被释放。
 \end{enumerate*}
-As a result, at lock acquisition time, any concurrent acquisitions of
-that lock must be partitioned into prior holders and subsequent
-holders.
-Different types of exclusive locks use different partitioning
-strategies~\cite{BjoernBrandenburgPhD,Guerraoui:2019:LPA:3319851.3301501},
-for example:
+因此，在锁获取时，该锁的任何并发获取
+必须被划分为先前持有者和后续持有者。
+不同类型的互斥锁使用不同的划分
+策略~\cite{BjoernBrandenburgPhD,Guerraoui:2019:LPA:3319851.3301501}，
+例如：
 
 \begin{enumerate}
-\item	Strict FIFO, with acquisitions starting earlier acquiring
-	the lock earlier.
-\item	Approximate FIFO, with acquisitions starting sufficiently
-	earlier acquiring the lock earlier.
-\item	FIFO within priority level, with higher-priority threads
-	acquiring the lock earlier than any lower-priority threads
-	attempting to acquire the lock at about the same time, but so
-	that some FIFO ordering applies for threads of the same priority.
-\item	Random, so that the new lock holder is chosen randomly from
-	all threads attempting acquisition, regardless of timing.
+\item	严格FIFO，较早开始获取的先获取锁。
+\item	近似FIFO，足够早开始获取的先获取锁。
+\item	优先级级别内的FIFO，高优先级线程比大约同时尝试获取
+	锁的任何低优先级线程更早获取锁，但对于相同优先级的
+	线程应用某种FIFO排序。
+\item	随机，新的锁持有者从所有尝试获取的线程中
+	随机选择，不考虑时序。
 \item
-	Unfair, so that a given acquisition might never acquire the lock
-	(see \cref{sec:locking:Unfairness}).
+	不公平，给定的获取可能永远无法获取锁
+	（参见\cref{sec:locking:Unfairness}）。
 \end{enumerate}
 
-Unfortunately, locking implementations with stronger guarantees
-typically incur higher overhead, motivating the wide variety of locking
-implementations in production use.
-For example, real-time systems often require some degree of FIFO
-ordering within priority level, and much else besides
-(see \cref{sec:advsync:Event-Driven Real-Time Support}),
-while non-realtime systems subject to high contention might require
-only enough ordering to avoid starvation, and finally, non-realtime
-systems designed to avoid contention might not need fairness at all.
+不幸的是，具有更强保证的加锁实现通常会产生更高的开销，
+这推动了生产中使用的各种加锁实现。
+例如，实时系统通常需要优先级级别内的某种程度的FIFO排序，
+以及许多其他方面
+（参见\cref{sec:advsync:Event-Driven Real-Time Support}），
+而受到高竞争的非实时系统可能只需要足够的排序来避免饥饿，
+最后，设计为避免竞争的非实时系统可能根本不需要公平性。
 
-\subsection{Reader-Writer Locks}
+\subsection{读写锁（reader-writer lock）}
 \label{sec:locking:Reader-Writer Locks}
 
 \IXhpl{Reader-writer}{lock}~\cite{Courtois71}
-permit any number of readers to hold the lock
-concurrently on the one hand or a single writer to hold the lock
-on the other.
-In theory, then, reader-writer locks should allow excellent scalability
-for data that is read often and written rarely.
-In practice, the scalability will depend on the reader-writer lock
-implementation.
+一方面允许任意数量的读者同时持有lock，
+另一方面允许最多一个写者持有lock。
+理论上，reader-writer lock对读侧重的数据来说拥有极佳的可扩展性。
+在实践中的可扩展性则取决于具体的实现。
 
-The classic reader-writer lock implementation involves a set of
-counters and flags that are manipulated atomically.
-This type of implementation suffers from the same problem as does
-exclusive locking for short critical sections:
-The overhead of acquiring and releasing the lock
-is about two orders of magnitude greater than the overhead
-of a simple instruction.
-Of course, if the critical section is long enough, the overhead of
-acquiring and releasing the lock becomes negligible.
-However, because only
-one thread at a time can be manipulating the lock, the required
-critical-section size increases with the number of CPUs.
+经典的reader-writer lock实现使用一组只能以原子操作方式修改的计数器和标志。
+这种实现和互斥锁一样，对于很短的临界区来说开销太大：
+获取和释放锁的开销比一条简单指令的开销高两个数量级。
+当然，如果临界区足够长，获取和释放锁的开销与之相比就可以忽略不计了。
+可是因为一次只有一个线程能操纵锁，
+随着CPU数目的增加，临界区的大小也需要增加才能平衡掉开销。
 
-It is possible to design a reader-writer lock that is much more
-favorable to readers through use of per-thread exclusive
-locks~\cite{WilsonCHsieh92a}.
-To read, a thread acquires only its own lock.
-To write, a thread acquires all locks.
-In the absence of writers, each reader incurs only atomic-instruction
-and memory-barrier overhead, with no cache misses, which is quite
-good for a locking primitive.
-Unfortunately, writers must incur cache misses as well as atomic-instruction
-and memory-barrier overhead---multiplied by the number of threads.
+另一个设计reader-writer lock的方法是使用每线程的exclusive lock
+~\cite{WilsonCHsieh92a}，这种reader-writer lock对读者非常有利。
+线程在读的时候只要获取本线程的lock即可，
+而在写的时候需要获取所有线程的lock。
+在没有写者的情况下，每个读者的开销只相当于一条原子指令和一个memory barrier开销之和，
+并且不会有缓存未命中，这点对于加锁原语来说非常不错。
+不过，写者的开销包括缓存未命中，再加上原子指令和
+memory barrier开销之和——乘以线程数量。
 
-In short, reader-writer locks can be quite useful in a number of
-situations, but each type of implementation does have its drawbacks.
-The canonical use case for reader-writer locking involves very long
-\IXhpl{read-side}{critical section}, preferably measured in hundreds of microseconds
-or even milliseconds.
+简单地说，读写锁在有些场景非常有用，
+但各种实现方式都有各自的缺点。
+读写锁的正统用法是用于非常长的
+\IXhpl{read-side}{critical section}，
+临界区耗时几百微秒甚至毫秒以上最好。
 
-As with exclusive locks, a reader-writer lock acquisition cannot complete
-until all prior conflicting holders of that lock have released it.
-If a lock is read-held, then read acquisitions can complete immediately,
-but write acquisitions must wait until there are no longer any readers
-holding the lock.
-If a lock is write-held, then all acquisitions must wait until the writer
-releases the lock.
-Again as with exclusive locks, different reader-writer lock implementations
-provide different degrees of FIFO ordering to readers on the one hand
-and to writers on the other.
+与互斥锁一样，读写锁的获取在
+该锁的所有先前冲突持有者释放它之前无法完成。
+如果锁被读持有，则读获取可以立即完成，
+但写获取必须等到不再有任何读者持有该锁。
+如果锁被写持有，则所有获取都必须等到写者释放锁。
+同样与互斥锁一样，不同的读写锁实现
+分别为读者和写者提供不同程度的FIFO排序。
 
-But suppose a large number of readers hold the lock and a writer is waiting
-to acquire the lock.
-Should readers be allowed to continue to acquire the lock, possibly
-starving the writer?
-Similarly, suppose that a writer holds the lock and that a large number
-of both readers and writers are waiting to acquire the lock.
-When the current writer releases the lock, should it be given to a reader
-or to another writer?
-If it is given to a reader, how many readers should be allowed to acquire
-the lock before the next writer is permitted to do so?
+但假设大量读者持有锁而一个写者正在等待获取锁。
+是否应该允许读者继续获取锁，可能导致写者饥饿？
+类似地，假设一个写者持有锁而大量读者和写者
+都在等待获取锁。
+当当前写者释放锁时，应该将其给读者还是另一个写者？
+如果给了读者，在允许下一个写者获取之前
+应该允许多少读者获取锁？
 
-There are many possible answers to these questions, with different
-levels of complexity, overhead, and fairness.
-Different implementations might have different costs, for example,
-some types of reader-writer locks incur extremely large latencies
-when switching from read-holder to write-holder mode.
-Here are a few possible approaches:
+这些问题有许多可能的答案，具有不同的复杂性、开销和公平性水平。
+不同的实现可能有不同的成本，例如，
+某些类型的读写锁在从读持有者切换到写持有者模式时
+产生极大的延迟。
+以下是一些可能的方法：
 
 \begin{enumerate}
 \item
-	Reader-preference implementations unconditionally favor readers
-	over writers, possibly allowing write acquisitions to be
-	indefinitely blocked.
-\item	Batch-fair implementations ensure that when both readers and writers
-	are acquiring the lock, both have reasonable access via batching.
-	For example, the lock might admit five readers per CPU, then two
-	writers, then five more readers per CPU, and so on.
-\item	Writer-preference implementations unconditionally favor
-	writers over readers, possibly allowing read acquisitions to be
-	indefinitely blocked.
+	读者优先实现无条件地优先读者而非写者，
+	可能允许写获取被无限期阻塞。
+\item	批量公平实现确保当读者和写者都在获取lock时，
+	两者都通过批处理获得合理的访问。
+	例如，锁可能允许每个CPU五个读者，然后两个写者，
+	然后每个CPU再五个读者，依此类推。
+\item	写者优先实现无条件地优先写者而非读者，
+	可能允许读获取被无限期阻塞。
 \end{enumerate}
 
-Of course, these distinctions matter only under conditions of high
-lock contention.
+当然，这些区别只在高锁竞争条件下才有意义。
 
-Please keep the waiting/blocking dual nature of locks firmly in mind.
-This will be revisited in \cref{chp:Deferred Processing}'s discussion
-of scalable high-performance special-purpose alternatives to locking.
+请牢记lock的等待/阻塞双重本质。
+这将在\cref{chp:Deferred Processing}的讨论中重新审视，
+其中讨论了加锁的可扩展高性能专用替代方案。
 
-\subsection{Beyond Reader-Writer Locks}
+\subsection{超越读写锁}
 \label{sec:locking:Beyond Reader-Writer Locks}
 
 \begin{table}
@@ -1587,170 +1389,146 @@ of scalable high-performance special-purpose alternatives to locking.
 	Exclusive		& \x &  X &  X   &  X &  X &  X \\
 	\bottomrule
 \end{tabular}
-\caption{VAX/VMS Distributed Lock Manager Policy}
+\caption{VAX/VMS分布式Lock管理器策略}
 \label{tab:locking:VAX/VMS Distributed Lock Manager Policy}
 \end{table}
 
-Reader-writer locks and exclusive locks differ in their admission policy:
-Exclusive locks allow at most one holder, while reader-writer locks
-permit an arbitrary number of read-holders (but only one write-holder).
-There is a very large number of possible admission policies, one of
-which is that of the VAX/VMS distributed lock
-manager (DLM)~\cite{Snaman87}, which is shown in
-\cref{tab:locking:VAX/VMS Distributed Lock Manager Policy}.
-Blank cells indicate compatible modes, while cells containing ``X''
-indicate incompatible modes.
+Reader-writer lock和exclusive lock允许的规则不大相同：
+exclusive lock只允许一个持有者，而reader-writer lock
+允许任意多个读持有者（但只能有一个写持有者）。
+Lock可能的准入策略有很多种，VAX/VMS分布式lock管理器
+（DLM）~\cite{Snaman87}就是其中一个例子，如
+\cref{tab:locking:VAX/VMS Distributed Lock Manager Policy}所示。
+空白格表示兼容，包含"X"的格表示不兼容。
 
-The VAX/VMS DLM uses six modes.
-For purposes of comparison, exclusive
-locks use two modes (not held and held), while reader-writer locks
-use three modes (not held, read held, and write held).
+VAX/VMS DLM使用六种模式。
+为了更好地比较，exclusive lock使用两种模式（持锁和未持锁），
+而reader-writer lock使用三种模式（未持锁、持读锁和持写锁）。
 
-The first mode is null, or not held.
-This mode is compatible with all other modes, which is to be expected:
-If a thread is not holding a lock, it should not prevent any
-other thread from acquiring that lock.
+第一种模式是null，也就是未持锁。
+这种模式与所有其他模式兼容，这也是我们所期待的：
+如果线程没有持有任何lock，那么也不应该阻止其他获取了lock的线程执行。
 
-The second mode is concurrent read, which is compatible with every other
-mode except for exclusive.
-The concurrent-read mode might be used to accumulate approximate
-statistics on a data structure, while permitting updates to proceed
-concurrently.
+第二种模式是concurrent read，与除exclusive之外的所有模式兼容。
+concurrent-read模式可用于对数据结构进行粗略的累加统计，
+同时允许并发的写操作。
 
-The third mode is concurrent write, which is compatible with null,
-concurrent read, and concurrent write.
-The concurrent-write mode might be used to update approximate statistics,
-while still permitting reads and concurrent updates to proceed
-concurrently.
+第三种模式是concurrent write，与null、
+concurrent read和concurrent write兼容。
+concurrent-write模式可用于近似统计计数的更新，
+同时允许并发的读操作和写操作。
 
-The fourth mode is protected read, which is compatible with null,
-concurrent read, and protected read.
-The protected-read mode might be used to obtain a consistent snapshot
-of the data structure, while permitting reads but not updates to
-proceed concurrently.
+第四种模式是protected read，与null、
+concurrent read和protected read兼容。
+protected-read模式可用于读取数据结构的准确结果，
+同时允许并发的读操作，但不允许并发的写操作。
 
-The fifth mode is protected write, which is compatible with null and
-concurrent read.
-The protected-write mode might be used to carry out updates to a data
-structure that could interfere with protected readers but which could
-be tolerated by concurrent readers.
+第五种模式是protected write，与null和concurrent read兼容。
+protected-write模式可用于在可能会受到protected read干扰的情况下
+对数据结构进行写操作，允许并发的读操作。
 
-The sixth and final mode is exclusive, which is compatible only with null.
-The exclusive mode is used when it is necessary to exclude all other accesses.
+第六种也是最后一种模式是exclusive，只与null兼容。
+exclusive模式可用于需要排他访问的场合。
 
-It is interesting to note that exclusive locks and reader-writer locks
-can be emulated by the VAX/VMS DLM\@.
-Exclusive locks would use only the null and exclusive modes, while
-reader-writer locks might use the null, protected-read, and
-protected-write modes.
+有趣的是，exclusive lock和reader-writer lock
+可以用VAX/VMS DLM来模拟。
+Exclusive lock只使用null和exclusive模式，而
+reader-writer lock只使用null、protected-read和
+protected-write模式。
 
 \QuickQuiz{
-	Is there any other way for the VAX/VMS DLM to emulate
-	a reader-writer lock?
+	VAX/VMS DLM还有其他方式来模拟
+	读写锁吗？
 }\QuickQuizAnswer{
-	There are in fact several.
-	One way would be to use the null, protected-read, and exclusive
-	modes.
-	Another way would be to use the null, protected-read, and
-	concurrent-write modes.
-	A third way would be to use the null, concurrent-read, and
-	exclusive modes.
+	实际上有好几种。
+	一种方式是使用null、protected-read和exclusive
+	模式。
+	另一种方式是使用null、protected-read和
+	concurrent-write模式。
+	第三种方式是使用null、concurrent-read和
+	exclusive模式。
 }\QuickQuizEnd
 
-Although the VAX/VMS DLM policy has seen widespread production use
-for distributed databases, it does not appear to be used much in
-shared-memory applications.
-One possible reason for this is that the greater communication overheads
-of distributed databases can hide the greater overhead of the
-VAX/VMS DLM's more-complex admission policy.
+虽然VAX/VMS DLM策略已在分布式数据库中得到广泛应用，
+但在共享内存的应用程序中却很少见。
+其中一个可能的原因是分布式数据库中的通信开销
+在一定程度上可以抵消VAX/VMS DLM更复杂策略所带来的开销。
 
-Nevertheless, the VAX/VMS DLM is an interesting illustration of just
-how flexible the concepts behind locking can be.
-It also serves as a very simple introduction to the locking schemes
-used by modern DBMSes, which can have more than thirty locking modes,
-compared to VAX/VMS's six.
+然而，VAX/VMS DLM只是一个例子，用来说明加锁背后的概念可以有多灵活。
+同时这个例子也是对现代DBMS所使用的加锁机制的简单介绍，
+相对于VAX/VMS DLM的六种模式，有些数据库中使用的lock甚至可以有三十种以上的模式。
 
-\subsection{Scoped Locking}
+\subsection{作用域加锁}
 \label{sec:locking:Scoped Locking}
 
-The locking primitives discussed thus far require explicit acquisition and
-release primitives, for example, \co{spin_lock()} and \co{spin_unlock()},
-respectively.
-Another approach is to use the object-oriented \IXacrmfst{raii}
-pattern~\cite{MargaretAEllis1990Cplusplus}.\footnote{
-	Though more clearly expressed at
-	\url{https://www.stroustrup.com/bs_faq2.html\#finally}.}
-This pattern is often applied to auto variables in languages like C++,
-where the corresponding \emph{constructor} is invoked upon entry to
-the object's scope, and the corresponding \emph{destructor} is invoked
-upon exit from that scope.
-This can be applied to locking by having the constructor acquire the
-lock and the destructor free it.
+到目前为止我们讨论的加锁原语都需要显式的获取和释放函数，
+比如\co{spin_lock()}和\co{spin_unlock()}。
+另一种方法则是使用面向对象的"资源获取即初始化"（\IXacrmfst{raii}）
+模式~\cite{MargaretAEllis1990Cplusplus}。\footnote{
+	在\url{https://www.stroustrup.com/bs_faq2.html\#finally}
+	中有更清晰的表达。}
+该设计模式常见于C++等支持auto变量的语言中，
+当进入对象的作用域时调用\emph{构造函数}，
+当退出对象的作用域时调用\emph{析构函数}。
+同理，加锁可以让构造函数去获取lock，析构函数释放lock。
 
-This approach can be quite useful, in fact in 1990 I was convinced that it
-was the only type of locking that was needed.\footnote{
-	My later work with parallelism at Sequent Computer Systems very
-	quickly disabused me of this misguided notion.}
-One very nice property of RAII locking is that you don't need to carefully
-release the lock on each and every code path that exits that scope,
-a property that can eliminate a troublesome set of bugs.
+这个方法十分有用，事实上在1990年本书作者曾认为这是唯一有用的
+加锁方法。\footnote{
+	我后来在Sequent Computer Systems做并行工作
+	很快就让我摒弃了这个错误的观念。}
+RAII式加锁法有一个非常好的特性：你不需要精心思考如何在每个会退出对象作用域的
+代码路径上释放lock，这个特性避免了一系列bug的出现。
 
-However, RAII locking also has a dark side.
-RAII makes it quite difficult to encapsulate lock acquisition and release,
-for example, in iterators.
-In many iterator implementations, you would like to acquire the lock in
-the iterator's ``start'' function and release it in the iterator's ``stop''
-function.
-RAII locking instead requires that the lock acquisition and release take
-place in the same level of scoping, making such encapsulation difficult or
-even impossible.
+但是，RAII式加锁也有其黑暗面。
+RAII使得对获取和释放lock的封装极其困难，
+比如在迭代器中。
+在很多迭代器的实现中，你需要在
+迭代器的``start''函数中获取lock，在``stop''函数中释放它。
+相反RAII式加锁要求获取和释放lock都发生在相同的对象作用域中，
+这使得对它们的封装变得困难甚至不可能。
 
-Strict RAII locking also prohibits overlapping critical sections, due
-to the fact that scopes must nest.
-This prohibition makes it difficult or impossible to express a number of
-useful constructs, for example, locking trees
-that mediate between multiple concurrent attempts to assert an event.
-Of an arbitrarily large group of concurrent attempts, only one need succeed,
-and the best strategy for the remaining attempts is for them to fail as
-quickly and painlessly as possible.
-Otherwise, lock contention becomes pathological on large systems
-(where ``large'' is many hundreds of CPUs).
-Therefore, C++17~\cite{RichardSmith2019N4800} has escapes from strict RAII
-in its \co{unique_lock} class, which allows the scope of the critical
-section to be controlled to roughly the same extent as can be achieved
-with explicit lock acquisition and release primitives.
+因为作用域只能嵌套，所以严格的RAII式加锁不允许重叠的临界区。
+这让lock的很多有用的用法变得不再可能，
+比如用于协调对并发访问某事件的加锁树。
+对于任意规模的并发访问，只需要其中一个成功，
+其余请求最好是让他们尽可能快速且无痛地失败。
+否则在大型系统上（几百个CPU）对lock的竞争
+会成为大问题。
+因此，C++17~\cite{RichardSmith2019N4800}在其\co{unique_lock}类中
+提供了从严格RAII中的逃逸，允许临界区的范围
+被控制到与使用显式锁获取和释放原语
+大致相同的程度。
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{locking/rnplock}}
-\caption{Locking Hierarchy}
+\caption{锁层次结构}
 \label{fig:locking:Locking Hierarchy}
 \end{figure}
 
-Example strict-RAII-unfriendly data structures from Linux-kernel RCU
-are shown in
-\cref{fig:locking:Locking Hierarchy}.
-Here, each CPU is assigned a leaf \co{rcu_node} structure, and each
-\co{rcu_node} structure has a pointer to its parent (named, oddly
-enough, \co{->parent}), up to the root \co{rcu_node} structure,
-which has a \co{NULL} \co{->parent} pointer.
-The number of child \co{rcu_node} structures per parent can vary,
-but is typically 32 or 64.
-Each \co{rcu_node} structure also contains a lock named \co{->fqslock}.
+严格RAII不友好的数据结构的示例来自Linux内核的RCU，
+如\cref{fig:locking:Locking Hierarchy}所示。
+其中，每个CPU被分配一个叶子\co{rcu_node}结构，每个
+\co{rcu_node}结构都有一个指向其父节点的指针（名字很直白，
+就叫\co{->parent}），一直到根\co{rcu_node}结构，
+其\co{->parent}指针为\co{NULL}。
+每个父节点的子\co{rcu_node}结构数量可以变化，
+但通常为32或64。
+每个\co{rcu_node}结构还包含一个名为\co{->fqslock}的lock。
 
-The general approach is a \emph{tournament}, where
-a given CPU conditionally acquires its
-leaf \co{rcu_node} structure's \co{->fqslock}, and, if successful,
-attempt to acquire that of the parent, then release that of the child.
-In addition, at each level, the CPU checks a global \co{gp_flags}
-variable, and if this variable indicates that some other CPU has
-asserted the event, the first CPU drops out of the competition.
-This acquire-then-release sequence continues until either the
-\co{gp_flags} variable indicates that someone else won the tournament,
-one of the attempts to acquire an \co{->fqslock} fails, or
-the root \co{rcu_node} structure's \co{->fqslock} has been acquired.
-If the root \co{rcu_node} structure's \co{->fqslock} is acquired,
-a function named \co{do_force_quiescent_state()} is invoked.
+这里使用的是一种通用策略——\emph{锦标赛}，
+任意给定CPU有条件地获取其
+叶子\co{rcu_node}结构的\co{->fqslock}，如果成功，
+尝试获取其父节点的，如成功再释放子节点的。
+此外，CPU在每一层检查全局\co{gp_flags}变量，
+如果这个变量表明其他CPU已经访问过这个事件，
+该CPU被淘汰出锦标赛。
+这种先获取后释放的序列一直持续到
+\co{gp_flags}变量表明已经有人赢得了锦标赛、
+某一层获取\co{->fqslock}失败、或者
+拿到了根\co{rcu_node}结构的\co{->fqslock}为止。
+如果根\co{rcu_node}结构的\co{->fqslock}被获取，
+则调用名为\co{do_force_quiescent_state()}的函数。
 
 \begin{listing}
 \begin{fcvlabel}[ln:locking:Conditional Locking to Reduce Contention]
@@ -1779,920 +1557,793 @@ void force_quiescent_state(struct rcu_node *rnp_leaf)
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Conditional Locking to Reduce Contention}
+\caption{通过条件加锁减少竞争}
 \label{lst:locking:Conditional Locking to Reduce Contention}
 \end{listing}
 
-Simplified code to implement this is shown in
-\cref{lst:locking:Conditional Locking to Reduce Contention}.
-The purpose of this function is to mediate between CPUs who have concurrently
-detected a need to invoke the \co{do_force_quiescent_state()} function.
-At any given time, it only makes sense for one instance of
-\co{do_force_quiescent_state()} to be active, so if there are multiple
-concurrent callers, we need at most one of them to actually invoke
-\co{do_force_quiescent_state()}, and we need the rest to (as quickly and
-painlessly as possible) give up and leave.
+实现此功能的简化代码如
+\cref{lst:locking:Conditional Locking to Reduce Contention}所示。
+这个函数的目的是在并发检测到
+需要调用\co{do_force_quiescent_state()}函数的CPU之间进行调解。
+在任何给定时间，只有一个\co{do_force_quiescent_state()}
+实例处于活动状态才有意义，因此如果有多个
+并发调用者，我们最多需要其中一个实际调用
+\co{do_force_quiescent_state()}，而其余的需要（尽可能快速且
+无痛地）放弃并离开。
 
 \begin{fcvref}[ln:locking:Conditional Locking to Reduce Contention]
-To this end, each pass through the loop spanning \clnrefrange{loop:b}{loop:e} attempts
-to advance up one level in the \co{rcu_node} hierarchy.
-If the \co{gp_flags} variable is already set (\clnref{flag_set}) or if the attempt
-to acquire the current \co{rcu_node} structure's \co{->fqslock} is
-unsuccessful (\clnref{trylock}), then local variable \co{ret} is set to 1.
-If \clnref{non_NULL} sees that local variable \co{rnp_old} is non-\co{NULL},
-meaning that we hold \co{rnp_old}'s \co{->fqs_lock},
-\clnref{rel1} releases this lock (but only after the attempt has been made
-to acquire the parent \co{rcu_node} structure's \co{->fqslock}).
-If \clnref{giveup} sees that either \clnref{flag_set} or~\lnref{trylock}
-saw a reason to give up,
-\clnref{return} returns to the caller.
-Otherwise, we must have acquired the current \co{rcu_node} structure's
-\co{->fqslock}, so \clnref{save} saves a pointer to this structure in local
-variable \co{rnp_old} in preparation for the next pass through the loop.
+为此，循环\clnrefrange{loop:b}{loop:e}的每次遍历尝试
+在\co{rcu_node}层级中向上推进一层。
+如果\co{gp_flags}变量已经设置（\clnref{flag_set}）或者尝试
+获取当前\co{rcu_node}结构的\co{->fqslock}
+不成功（\clnref{trylock}），则局部变量\co{ret}被设为1。
+如果\clnref{non_NULL}看到局部变量\co{rnp_old}非\co{NULL}，
+意味着我们持有\co{rnp_old}的\co{->fqs_lock}，
+\clnref{rel1}释放此lock（但仅在尝试获取
+父\co{rcu_node}结构的\co{->fqslock}之后）。
+如果\clnref{giveup}看到\clnref{flag_set}或~\lnref{trylock}
+有放弃的理由，
+\clnref{return}返回给调用者。
+否则，我们必定已获取当前\co{rcu_node}结构的
+\co{->fqslock}，所以\clnref{save}将指向此结构的指针保存在
+局部变量\co{rnp_old}中，为循环的下一次遍历做准备。
 
-If control reaches \clnref{flag_not_set}, we won the tournament, and now holds the
-root \co{rcu_node} structure's \co{->fqslock}.
-If \clnref{flag_not_set} still sees that the global variable \co{gp_flags} is zero,
-\clnref{set_flag} sets \co{gp_flags} to one, \clnref{invoke} invokes
-\co{do_force_quiescent_state()},
-and \clnref{clr_flag} resets \co{gp_flags} back to zero.
-Either way, \clnref{rel2} releases the root \co{rcu_node} structure's
-\co{->fqslock}.
+如果控制到达\clnref{flag_not_set}，我们赢得了锦标赛，现在持有
+根\co{rcu_node}结构的\co{->fqslock}。
+如果\clnref{flag_not_set}仍然看到全局变量\co{gp_flags}为零，
+\clnref{set_flag}将\co{gp_flags}设为1，\clnref{invoke}调用
+\co{do_force_quiescent_state()}，
+\clnref{clr_flag}将\co{gp_flags}重置为零。
+无论如何，\clnref{rel2}释放根\co{rcu_node}结构的
+\co{->fqslock}。
 \end{fcvref}
 
 \QuickQuizSeries{%
 \QuickQuizB{
-	The code in
 	\cref{lst:locking:Conditional Locking to Reduce Contention}
-	is ridiculously complicated!
-	Why not conditionally acquire a single global lock?
+	中的代码简直荒谬地复杂！
+	为什么不有条件地获取单个全局锁？
 }\QuickQuizAnswerB{
-	Conditionally acquiring a single global lock does work very well,
-	but only for relatively small numbers of CPUs.
-	To see why it is problematic in systems with many hundreds of
-	CPUs, look at
-	\cref{fig:count:Atomic Increment Scalability on x86}.
+	有条件地获取单个全局lock确实效果很好，
+	但仅适用于相对较少的CPU数量。
+	要了解为什么在拥有数百个CPU的系统中
+	这是有问题的，请看
+	\cref{fig:count:Atomic Increment Scalability on x86}。
 }\QuickQuizEndB
 %
 \QuickQuizE{
 	\begin{fcvref}[ln:locking:Conditional Locking to Reduce Contention]
-	Wait a minute!
-	If we ``win'' the tournament on \clnref{flag_not_set} of
-	\cref{lst:locking:Conditional Locking to Reduce Contention},
-	we get to do all the work of \co{do_force_quiescent_state()}.
-	Exactly how is that a win, really?
+	等一下！
+	如果我们在\cref{lst:locking:Conditional Locking to Reduce Contention}
+	的\clnref{flag_not_set}上``赢得''了锦标赛，
+	我们得做\co{do_force_quiescent_state()}的所有工作。
+	这到底算什么赢，真的？
 	\end{fcvref}
 }\QuickQuizAnswerE{
-	How indeed?
-	This just shows that in concurrency, just as in life, one
-	should take care to learn exactly what winning entails before
-	playing the game.
+	确实如此？
+	这只是表明在并发中，就像在生活中一样，
+	在参加比赛之前应该注意了解
+	赢意味着什么。
 }\QuickQuizEndE
 }
 
-This function illustrates the not-uncommon pattern of hierarchical
-locking.
-This pattern is difficult to implement using strict RAII locking,\footnote{
-	Which is why many RAII locking implementations provide a way
-	to leak the lock out of the scope that it was acquired and into
-	the scope in which it is to be released.
-	However, some object must mediate the scope leaking, which can
-	add complexity compared to non-RAII explicit locking primitives.}
-just like the iterator encapsulation noted earlier, and so explicit
-lock/unlock primitives (or C++17-style \co{unique_lock} escapes) will
-be required for the foreseeable future.
+这个函数展示了并不罕见的分层加锁模式。
+这种模式使用严格的RAII加锁难以实现，\footnote{
+	这就是为什么许多RAII加锁实现提供了一种方式
+	将lock从获取它的作用域泄漏到
+	将要释放它的作用域中。
+	然而，必须有某个对象来调解作用域泄漏，这与
+	非RAII的显式加锁原语相比可能增加复杂性。}
+就像前面提到的迭代器封装一样，因此显式的
+锁/解锁原语（或C++17风格的\co{unique_lock}逃逸）将
+在可预见的未来被需要。
 
-\section{Locking Implementation Issues}
+\section{加锁实现问题}
 \label{sec:locking:Locking Implementation Issues}
 %
-\epigraph{When you translate a dream into reality, it's never a full
-	  implementation.
-	  It is easier to dream than to do.}
+\epigraph{当你把梦想转化为现实时，它永远不是一个完整的实现。
+	  做梦比做事容易。}
 	 {Shai Agassi}
 
-Developers are almost always best-served by using whatever locking
-primitives are provided by the system, for example, the POSIX
-pthread mutex locks~\cite{OpenGroup1997pthreads,Butenhof1997pthreads}.
-Nevertheless, studying sample implementations can be helpful,
-as can considering the challenges posed by extreme workloads and
-environments.
+系统总是给开发者提供最好的加解锁原语，例如POSIX
+pthread mutex locks~\cite{OpenGroup1997pthreads,Butenhof1997pthreads}。
+然而，学习范例实现总是有点用的，
+因为这样读者可以考虑极端工作负载和环境所带来的挑战。
 
-\subsection{Sample Exclusive-Locking Implementation Based on Atomic Exchange}
+\subsection{基于原子交换的互斥锁示例实现}
 \label{sec:locking:Sample Exclusive-Locking Implementation Based on Atomic Exchange}
 
 \begin{fcvref}[ln:locking:xchglock:lock_unlock]
-This section reviews the implementation shown in
-\cref{lst:locking:Sample Lock Based on Atomic Exchange}.
-The data structure for this lock is just an \co{int}, as shown on
-\clnref{typedef}, but could be any integral type.
-The initial value of this lock is zero, meaning ``unlocked'',
-as shown on \clnref{initval}.
+本节回顾\cref{lst:locking:Sample Lock Based on Atomic Exchange}中
+展示的实现。
+这个锁的数据结构只是一个\co{int}，如
+\clnref{typedef}所示，但可以是任何整数类型。
+这个锁的初始值为零，意思是``未锁定''，
+如\clnref{initval}所示。
 \end{fcvref}
 
 \begin{listing}
 \input{CodeSamples/locking/xchglock@lock_unlock.fcv}
-\caption{Sample Lock Based on Atomic Exchange}
+\caption{基于原子交换的Lock示例}
 \label{lst:locking:Sample Lock Based on Atomic Exchange}
 \end{listing}
 
 \QuickQuiz{
 	\begin{fcvref}[ln:locking:xchglock:lock_unlock]
-	Why not rely on the C language's default initialization of
-	zero instead of using the explicit initializer shown on
-	\clnref{initval} of
-	\cref{lst:locking:Sample Lock Based on Atomic Exchange}?
+	为什么不依赖C语言的默认零初始化，
+	而是使用\cref{lst:locking:Sample Lock Based on Atomic Exchange}
+	\clnref{initval}上显示的显式初始化器？
 	\end{fcvref}
 }\QuickQuizAnswer{
-	Because this default initialization does not apply to locks
-	allocated as auto variables within the scope of a function.
+	因为这个默认初始化不适用于
+	在函数作用域内分配为auto变量的锁。
 }\QuickQuizEnd
 
 \begin{fcvref}[ln:locking:xchglock:lock_unlock:lock]
-Lock acquisition is carried out by the \co{xchg_lock()} function
-shown on \clnrefrange{b}{e}.
-This function uses a nested loop, with the outer loop repeatedly
-atomically exchanging the value of the lock with the value one
-(meaning ``locked'').
-If the old value was already the value one (in other words, someone
-else already holds the lock), then the inner loop (\clnrefrange{inner:b}{inner:e})
-spins until the lock is available, at which point the outer loop
-makes another attempt to acquire the lock.
+锁获取由\co{xchg_lock()}函数执行，
+如\clnrefrange{b}{e}所示。
+此函数使用嵌套循环，外层循环重复地将lock的值
+与1（意为``已锁定''）作原子交换。
+如果旧值已经为1（换句话说，别人已经持有该lock），
+那么内层循环（\clnrefrange{inner:b}{inner:e}）
+持续自旋直到lock可用，到那时外层循环再次尝试获取lock。
 \end{fcvref}
 
 \QuickQuiz{
 	\begin{fcvref}[ln:locking:xchglock:lock_unlock:lock]
-	Why bother with the inner loop on \clnrefrange{inner:b}{inner:e} of
-	\cref{lst:locking:Sample Lock Based on Atomic Exchange}?
-	Why not simply repeatedly do the atomic exchange operation
-	on \clnref{atmxchg}?
+	为什么要费心使用\cref{lst:locking:Sample Lock Based on Atomic Exchange}
+	\clnrefrange{inner:b}{inner:e}上的内层循环？
+	为什么不简单地在\clnref{atmxchg}上
+	反复执行原子交换操作？
 	\end{fcvref}
 }\QuickQuizAnswer{
 	\begin{fcvref}[ln:locking:xchglock:lock_unlock:lock]
-	Suppose that the lock is held and that several threads
-	are attempting to acquire the lock.
-	In this situation, if these threads all loop on the atomic
-	exchange operation, they will ping-pong the cache line
-	containing the lock among themselves, imposing load
-	on the interconnect.
-	In contrast, if these threads are spinning in the inner
-	loop on \clnrefrange{inner:b}{inner:e},
-	they will each spin within their own
-	caches, placing negligible load on the interconnect.
+	假设锁被持有，并且有几个线程
+	正在尝试获取该锁。
+	在这种情况下，如果这些线程都在原子交换操作上
+	循环，它们将在它们之间来回弹跳包含锁的
+	缓存行，给互联施加负载。
+	相比之下，如果这些线程在
+	\clnrefrange{inner:b}{inner:e}的内层循环中自旋，
+	它们将各自在自己的缓存中自旋，
+	给互联施加的负载可以忽略不计。
 	\end{fcvref}
 }\QuickQuizEnd
 
 \begin{fcvref}[ln:locking:xchglock:lock_unlock:unlock]
-Lock release is carried out by the \co{xchg_unlock()} function
-shown on \clnrefrange{b}{e}.
-\Clnref{atmxchg} atomically exchanges the value zero (``unlocked'') into
-the lock, thus marking it as having been released.
+锁释放由\co{xchg_unlock()}函数执行，
+如\clnrefrange{b}{e}所示。
+\Clnref{atmxchg}将值零（``未锁定''）原子地交换到
+锁中，从而将其标记为已释放。
 \end{fcvref}
 
 \QuickQuiz{
 	\begin{fcvref}[ln:locking:xchglock:lock_unlock:unlock]
-	Why not simply store zero into the lock word on \clnref{atmxchg} of
-	\cref{lst:locking:Sample Lock Based on Atomic Exchange}?
+	为什么不简单地在\cref{lst:locking:Sample Lock Based on Atomic Exchange}
+	的\clnref{atmxchg}上将零存储到锁字中？
 	\end{fcvref}
 }\QuickQuizAnswer{
-	This can be a legitimate implementation, but only if
-	this store is preceded by a memory barrier and makes use
-	of \co{WRITE_ONCE()}.
-	The memory barrier is not required when the \co{xchg()}
-	operation is used because this operation implies a
-	full memory barrier due to the fact that it returns
-	a value.
+	这可以是一个合法的实现，但前提是
+	这个存储之前有一个memory barrier并使用
+	了\co{WRITE_ONCE()}。
+	当使用\co{xchg()}操作时不需要memory barrier，
+	因为该操作由于返回一个值而隐含了
+	一个完整的memory barrier。
 }\QuickQuizEnd
 
-This lock is a simple example of a test-and-set lock~\cite{Segall84},
-but very similar
-mechanisms have been used extensively as pure spinlocks in production.
+虽然这只是一个简单的test-and-set lock~\cite{Segall84}的例子，
+但在生产环境中广泛采用一种非常类似的机制来实现纯spinlock。
 
-\subsection{Other Exclusive-Locking Implementations}
+\subsection{其他互斥锁实现}
 \label{sec:locking:Other Exclusive-Locking Implementations}
 
-There are a great many other possible implementations of locking based
-on atomic instructions, many of which are reviewed in the classic paper
-by Mellor-Crummey and Scott~\cite{MellorCrummey91a}.
-These implementations represent different points in a multi-dimensional
-design tradeoff~\cite{Guerraoui:2019:LPA:3319851.3301501,HugoGuirouxPhD,McKenney96a}.
-For example,
-the atomic-exchange-based test-and-set lock presented in the previous
-section works well when contention is low and has the advantage
-of small memory footprint.
-It avoids giving the lock to threads that cannot use it, but as
-a result can suffer from \IX{unfairness} or even \IX{starvation} at high
-contention levels.
+基于原子指令的lock有很多种可能的实现，
+Mellor-Crummey和Scott~\cite{MellorCrummey91a}综述了其中很多种。
+这些实现代表着多维设计权衡中的不同
+顶点~\cite{Guerraoui:2019:LPA:3319851.3301501,HugoGuirouxPhD,McKenney96a}。
+例如，前一节介绍的基于原子交换的test-and-set lock
+在低度竞争时性能良好，并且具有内存占用小的优点。
+它避免了给不能使用它的线程提供lock，但作为结果可能会导致
+在高度竞争时出现\IX{unfairness}甚至\IX{starvation}。
 
-In contrast, ticket lock~\cite{MellorCrummey91a}, which was once used
-in the Linux kernel, avoids unfairness at high contention levels.
-However, as a consequence of its strict FIFO discipline, it can grant
-the lock to a thread that is currently unable to use it, perhaps due
-to that thread being preempted or interrupted.
-On the other hand, it is important to avoid getting too worried about the
-possibility of preemption and interruption.
-After all, in many cases, this preemption and interruption could just
-as well happen just after the lock was
-acquired.\footnote{
-	Besides, the best way of handling high lock contention is to avoid
-	it in the first place!
-	There are nevertheless some situations where high lock contention
-	is the lesser of the available evils, and in any case, studying
-	schemes that deal with high levels of contention is a good mental
-	exercise.}
+相比之下，ticket lock~\cite{MellorCrummey91a}曾在Linux内核中使用，
+避免了高度竞争时的不公平性。
+然而，由于其先进先出的准则，它可以将lock授予
+给当前无法使用它的线程，例如线程由于被抢占、中断或其他方式而失去CPU。
+另一方面，重要的是不要对抢占和中断的可能性过于担心。
+毕竟，在许多情况下，这种抢占和中断同样可能发生在
+锁被获取之后。\footnote{
+	此外，处理高锁竞争的最好方法是首先避免它！
+	然而，有些情况下高锁竞争是可用的弊端中
+	最小的一个，而且无论如何，研究处理高竞争级别的方案
+	是一个很好的思维练习。}
 
-All locking implementations where waiters spin on a single memory
-location, including both test-and-set locks and ticket locks,
-suffer from performance problems at high contention levels.
-The problem is that the thread releasing the lock must update the
-value of the corresponding memory location.
-At low contention, this is not a problem:
-The corresponding cache line is very likely still local to and
-writeable by the thread holding the lock.
-In contrast, at high levels of contention, each thread attempting to
-acquire the lock will have a read-only copy of the \IX{cache line}, and
-the lock holder will need to invalidate all such copies before it
-can carry out the update that releases the lock.
-In general, the more CPUs and threads there are, the greater the
-overhead incurred when releasing the lock under conditions of
-high contention.
+只要是等待者在单个内存位置上自旋等待lock的各种实现，
+包括test-and-set lock和ticket lock，
+都在高度竞争时存在性能问题。
+原因是释放lock的线程必须更新对应内存位置的值。
+在低度竞争时，这不是问题：
+相应的\IX{cache line}很可能仍然属于本地CPU并且仍然可以由持有lock的线程来更改。
+相反，在高度竞争时，每个尝试获取lock的线程
+将拥有cache line的只读副本，因此lock持有者
+将需要使所有此类副本无效，然后才能更新内存位置来释放lock。
+通常，CPU和线程越多，在高度竞争条件下
+释放lock时所产生的开销就越大。
 
-This negative scalability has motivated a number of different
-queued-lock
-implementations~\cite{Anderson90,Graunke90,MellorCrummey91a,Wisniewski94,Craig93,Magnusson94,Takada93},
-some of which are used in recent versions of the Linux
-kernel~\cite{JonathanCorbet2014qspinlocks}.
-Queued locks avoid high cache-invalidation overhead by assigning each
-thread a queue element.
-These queue elements are linked together into a queue that governs the
-order that the lock will be granted to the waiting threads.
-The key point is that each thread spins on its own queue element,
-so that the lock holder need only invalidate the first element from
-the next thread's CPU's cache.
-This arrangement greatly reduces the overhead of lock handoff at high
-levels of contention.
+这种负可扩展性已经引发了许多种不同的排队lock
+实现~\cite{Anderson90,Graunke90,MellorCrummey91a,Wisniewski94,Craig93,Magnusson94,Takada93}，
+其中一些在最近版本的Linux内核中使用~\cite{JonathanCorbet2014qspinlocks}。
+排队lock通过为每个线程分配一个队列元素，避免了高昂的缓存无效化开销。
+这些队列元素链接在一起成为一个队列，控制着等待线程获取lock的顺序。
+这里的关键点在于每个线程只在自己的队列元素上自旋，
+使得lock持有者只需要使下一个线程CPU缓存中的第一个元素无效即可。
+这种安排大大减少了在高度竞争时交换lock的开销。
 
-More recent queued-lock implementations also take the system's architecture
-into account, preferentially granting locks locally, while also taking
-steps to avoid
-starvation~\cite{McKenney02e,radovic03hierarchical,radovic02efficient,BenJackson02,McKenney02d}.
-Many of these can be thought of as analogous to the elevator algorithms
-traditionally used in scheduling disk I/O\@.
-Dice et al.~discuss use of local and global locks in order to transform
-any architecture-oblivious lock into a local/global locking scheme
-that optimizes for the system's structure by providing (for example)
-per-socket locks along with a global
-lock~\cite{DavidDice2012NUMAlock1,DavidDice2012NUMAlock2}.
+最近的排队lock实现也将系统的架构纳入考虑之中，
+优先在本地授予lock，同时也采取措施避免
+饥饿（starvation）~\cite{McKenney02e,radovic03hierarchical,radovic02efficient,BenJackson02,McKenney02d}。
+这些实现可以看成是传统上用于调度磁盘I/O时使用的电梯算法的模拟。
+Dice等人讨论了使用本地lock和全局lock来将
+任何架构无关的lock转换为本地/全局加锁方案，
+该方案通过提供（例如）每socket lock以及全局
+lock来针对系统结构进行优化~\cite{DavidDice2012NUMAlock1,DavidDice2012NUMAlock2}。
 
-Unfortunately, the same scheduling logic that improves the \IX{efficiency}
-of queued locks at high contention also increases their overhead at
-low contention.
-Beng-Hong Lim and Anant Agarwal therefore combined a simple test-and-set
-lock with a queued lock, using the test-and-set lock at low levels of
-contention and switching to the queued lock at high levels of
-contention~\cite{BengHongLim94}, thus getting low overhead at low levels
-of contention and getting fairness and high throughput at high levels
-of contention.
-Browning et al.\ took a similar approach, but avoided the use of a separate
-flag, so that the test-and-set fast path uses the same sequence of
-instructions that would be used in a simple test-and-set
-lock~\cite{LukeBrowning2005SimpleLockNUMAAware}.
-This approach has been used in production.
+不幸的是，虽然相同的调度逻辑提高了排队lock在高度竞争时的\IX{效率}，
+也增加了其在低度竞争时的开销。
+因此，Beng-Hong Lim和Anant Agarwal将简单的test-and-set lock
+与排队lock相结合，在低度竞争时使用test-and-set lock，
+在高度竞争时切换到排队lock~\cite{BengHongLim94}，
+因此得以在低度竞争时获得低开销，并在高度竞争时获得公平性和高吞吐量。
+Browning等人采取了类似的方法，但避免了使用单独的标志位，
+使得test-and-set快速路径使用与简单test-and-set lock
+相同的指令序列~\cite{LukeBrowning2005SimpleLockNUMAAware}。
+该方法已在生产环境中使用。
 
-Another issue that arises at high levels of contention is when the
-lock holder is delayed, especially when the delay is due to
-preemption, which can result in \emph{priority inversion},
-where a low-priority thread holds a lock, but is preempted
-by a medium priority CPU-bound thread, which results in
-a high-priority process blocking while attempting to acquire the
-lock.
-The result is that the CPU-bound medium-priority process is preventing the
-high-priority process from running.
-One solution is \emph{priority inheritance}~\cite{Lampson1980Mesa},
-which has been widely used for real-time
-computing~\cite{LuiSha1990PriorityInheritance,JonathanCorbet2006PriorityInheritance},
-despite some lingering controversy over this
-practice~\cite{Yodaiken2004FSM,DougLocke2002a}.
+在高度竞争中出现的另一个问题是当lock的持有者受到延迟，
+特别是当延迟的原因是抢占时，这可能导致\emph{优先级反转}——
+低优先级的线程持有lock，但是被中等优先级且绑定在某CPU上的线程抢占，
+这导致高优先级线程在尝试获取lock时阻塞。
+结果是绑定在某CPU的中优先级进程阻止高优先级进程运行。
+一种解决方案是\emph{优先级继承}~\cite{Lampson1980Mesa}，
+它已被广泛用于实时
+计算~\cite{LuiSha1990PriorityInheritance,JonathanCorbet2006PriorityInheritance}，
+尽管对这种做法仍有一些争议~\cite{Yodaiken2004FSM,DougLocke2002a}。
 
-Another way to avoid priority inversion is to prevent preemption
-while a lock is held.
-Because preventing preemption while locks are held also improves throughput,
-most proprietary UNIX kernels offer some form of scheduler-conscious
-synchronization mechanism~\cite{Kontothanassis97a},
-largely due to the efforts of a certain sizable database vendor.
-These mechanisms usually take the form of a hint that preemption
-should be avoided in a given region of code, with this hint typically
-being placed in a machine register.
-These hints frequently take the form of a bit set in a particular
-machine register, which enables extremely low per-lock-acquisition overhead
-for these mechanisms.
-In contrast, Linux avoids these hints.
-Instead, the Linux kernel community's response to requests for
-scheduler-conscious synchronization was a mechanism called
-\emph{futexes}~\cite{HubertusFrancke2002Futex,IngoMolnar2006RobustFutexes,StevenRostedt2006piFutexes,UlrichDrepper2011Futexes}.
+避免优先级反转的另一种方法是在持有lock时防止抢占。
+由于在持有lock的同时防止抢占也提高了吞吐量，
+因此大多数专有UNIX内核提供了某种形式的调度器感知
+同步机制~\cite{Kontothanassis97a}，
+这在很大程度上归功于某个相当大的数据库供应商的努力。
+这些机制通常采用在给定代码区域中
+应避免抢占的提示形式，该提示通常
+被放在机器寄存器中。
+这些提示通常采用在特定机器寄存器中设置位的形式，
+这使得这些机制具有极低的每次锁获取开销。
+相比之下，Linux避免这些提示。
+取而代之的是，Linux内核社区对调度器感知同步请求的
+回应是一种称为\emph{futex}的机制~\cite{HubertusFrancke2002Futex,IngoMolnar2006RobustFutexes,StevenRostedt2006piFutexes,UlrichDrepper2011Futexes}。
 
-Interestingly enough, atomic instructions are not strictly needed to
-implement locks~\cite{Dijkstra65a,Lamport74a}.
-An excellent exposition of the issues surrounding locking implementations
-based on simple loads and stores may be found in Herlihy's and
-Shavit's textbook~\cite{HerlihyShavit2008Textbook,HerlihyShavit2020Textbook}.
-The main point echoed here is that such implementations currently
-have little practical application, although a careful study of
-them can be both entertaining and enlightening.
-Nevertheless, with one exception described below, such study is left
-as an exercise for the reader.
+有趣的是，实现锁并不严格需要原子指令~\cite{Dijkstra65a,Lamport74a}。
+关于基于简单load和store的加锁实现相关问题的
+优秀阐述可以在Herlihy和Shavit的教科书~\cite{HerlihyShavit2008Textbook,HerlihyShavit2020Textbook}中找到。
+这里重复的要点是，此类实现目前
+几乎没有实际应用，尽管仔细研究
+它们既有趣又有启发性。
+然而，除了下面描述的一个例外，此类研究留给
+读者作为练习。
 
-Gamsa et al.~\cite[Section 5.3]{Gamsa99} describe a token-based
-mechanism in which a token circulates among the CPUs.
-When the token reaches a given CPU, it has exclusive
-access to anything protected by that token.
-There are any number of schemes that may be used to implement
-the token-based mechanism, for example:
+Gamsa等人~\cite[Section 5.3]{Gamsa99}描述了一种基于令牌的
+机制，其中令牌在CPU之间循环。
+当令牌到达给定CPU时，该CPU对
+由该令牌保护的任何东西具有排他访问权。
+有许多方案可用于实现基于令牌的机制，
+例如：
 
 \begin{enumerate}
-\item	Maintain a per-CPU flag, which is initially
-	zero for all but one CPU\@.
-	When a CPU's flag is non-zero, it holds the token.
-	When it finishes with the token, it zeroes its flag and
-	sets the flag of the next CPU to one (or to any other
-	non-zero value).
-\item	Maintain a per-CPU counter, which is initially set
-	to the corresponding CPU's number, which we assume
-	to range from zero to $N-1$, where $N$ is the number
-	of CPUs in the system.
-	When a CPU's counter is greater than that of the next
-	CPU (taking counter wrap into account), the first CPU holds the token.
-	When it is finished with the token, it sets the next
-	CPU's counter to a value one greater than its own counter.
+\item	维护一个per-CPU标志位，初始时除一个CPU外
+	所有CPU的标志位都为零。
+	当一个CPU的标志位非零时，它持有令牌。
+	当它使用完令牌后，将自己的标志位置零，
+	并将下一个CPU的标志位设为1（或任何其他非零值）。
+\item	维护一个per-CPU计数器，初始值设为
+	对应CPU的编号，我们假设编号范围为0到$N-1$，
+	其中$N$是系统中CPU的数量。
+	当一个CPU的计数器大于下一个CPU的计数器
+	（考虑计数器回绕）时，第一个CPU持有令牌。
+	当它使用完令牌后，将下一个CPU的计数器
+	设为比自己的计数器大1的值。
 \end{enumerate}
 
 \QuickQuizSeries{%
 \QuickQuizB{
-	How can you tell if one counter is greater than another,
-	while accounting for counter wrap?
+	在考虑计数器回绕的情况下，如何判断一个计数器是否大于另一个？
 }\QuickQuizAnswerB{
-	In the C language, the following macro correctly handles this:
+	在C语言中，以下宏可以正确处理这个问题：
 
 \begin{VerbatimU}
 #define ULONG_CMP_LT(a, b) \
         (ULONG_MAX / 2 < (a) - (b))
 \end{VerbatimU}
 
-	Although it is tempting to simply subtract two signed integers,
-	this should be avoided because signed overflow is undefined
-	in the C language.
-	For example, if the compiler knows that one of the values is
-	positive and the other negative, it is within its rights to
-	simply assume that the positive number is greater than the
-	negative number, even though subtracting the negative number
-	from the positive number might well result in overflow and
-	thus a negative number.
+	虽然简单地减去两个有符号整数很有诱惑力，
+	但应该避免这样做，因为在C语言中有符号溢出是未定义行为。
+	例如，如果编译器知道其中一个值是正的而另一个是负的，
+	它完全有权直接假设正数大于负数，
+	即使从正数中减去负数很可能导致溢出
+	从而得到一个负数。
 
-	How could the compiler know the signs of the two numbers?
-	It might be able to deduce it based on prior assignments
-	and comparisons.
-	In this case, if the per-CPU counters were signed, the compiler
-	could deduce that they were always increasing in value, and
-	then might assume that they would never go negative.
-	This assumption could well lead the compiler to generate
-	unfortunate code~\cite{PaulEMcKenney2012SignedOverflow,JohnRegehr2010UndefinedBehavior}.
+	编译器怎么可能知道两个数的符号呢？
+	它可能根据之前的赋值和比较来推断。
+	在本例中，如果per-CPU计数器是有符号的，
+	编译器可以推断出它们的值总是在增加，
+	然后可能假设它们永远不会变成负数。
+	这个假设很可能导致编译器生成
+	不幸的代码~\cite{PaulEMcKenney2012SignedOverflow,JohnRegehr2010UndefinedBehavior}。
 }\QuickQuizEndB
 %
 \QuickQuizE{
-	Which is better, the counter approach or the flag approach?
+	计数器方法和标志位方法哪个更好？
 }\QuickQuizAnswerE{
-	The flag approach will normally suffer fewer cache misses,
-	but a better answer is to try both and see which works best
-	for your particular workload.
+	标志位方法通常会产生更少的cache miss，
+	但更好的答案是两种都尝试，
+	看看哪种最适合你的特定工作负载。
 }\QuickQuizEndE
 }
 
-This lock is unusual in that a given CPU cannot necessarily acquire it
-immediately, even if no other CPU is using it at the moment.
-Instead, the CPU must wait until the token comes around to it.
-This is useful in cases where CPUs need periodic access to the \IX{critical
-section}, but can tolerate variances in token-circulation rate.
-Gamsa et al.~\cite{Gamsa99} used it to implement a variant of
-read-copy update (see \cref{sec:defer:Read-Copy Update (RCU)}),
-but it could also be used to protect periodic per-CPU operations such
-as flushing per-CPU caches used by memory allocators~\cite{McKenney93},
-garbage-collecting per-CPU data structures, or flushing per-CPU
-data to shared storage (or to mass storage, for that matter).
+这种lock不太常见，因为即使没有其他CPU正在持有令牌，
+给定的CPU也不一定能立即获取到它。
+相反，CPU必须等待直到令牌到来。
+这在CPU需要定期访问\IX{critical
+section}但能容忍令牌循环速率变化的情况下很有用。
+Gamsa等人~\cite{Gamsa99}用它来实现read-copy update的一个变体
+（参见\cref{sec:defer:Read-Copy Update (RCU)}），
+但它也可以用于保护周期性的每CPU操作，例如
+刷新内存分配器使用的每CPU缓存~\cite{McKenney93}、
+垃圾回收每CPU数据结构，或将每CPU数据
+刷新到共享存储（或大容量存储）。
 
-The Linux kernel now uses queued spinlocks~\cite{JonathanCorbet2014qspinlocks},
-but because of the complexity of implementations that provide good
-performance across the range of contention levels, the path has not
-always been smooth~\cite{CatalinMarinas2018qspinlockTLA,WillDeacon2018qspinlock}.
-As increasing numbers of people gain familiarity with parallel hardware
-and parallelize increasing amounts of code, we can continue to expect more
-special-purpose locking primitives to appear, see for example Guerraoui et
-al.~\cite{Guerraoui:2019:LPA:3319851.3301501,HugoGuirouxPhD}.
-Nevertheless, you should carefully consider this important safety tip:
-Use the standard synchronization primitives whenever humanly possible.
-The big advantage of the standard synchronization primitives over
-roll-your-own efforts is that the standard primitives are typically
-\emph{much} less bug-prone.\footnote{
-	And yes, I have done at least my share of roll-your-own
-	synchronization primitives.
-	However, you will notice that my hair is much greyer than
-	it was before I started doing that sort of work.
-	Coincidence?
-	Maybe.
-	But are you \emph{really} willing to risk your own hair turning
-	prematurely grey?}
+Linux内核现在使用排队spinlock~\cite{JonathanCorbet2014qspinlocks}，
+但由于在竞争级别范围内提供良好性能的实现的复杂性，
+这条道路并不总是一帆风顺~\cite{CatalinMarinas2018qspinlockTLA,WillDeacon2018qspinlock}。
+随着越来越多的人熟悉并行硬件并且并行化越来越多的代码，
+我们可以期望出现更多的专用加解锁原语，
+例如参见Guerraoui等人~\cite{Guerraoui:2019:LPA:3319851.3301501,HugoGuirouxPhD}。
+不过，你应该仔细考虑这个重要的安全提示：
+只要可能，尽量使用标准同步原语。
+标准同步原语与自己开发的原语相比，
+最大的优点是标准原语通常\emph{不太容易出bug}。\footnote{
+	是的，我至少做了自己应有份额的自制
+	同步原语。
+	然而，你会注意到我的头发比
+	我开始做那种工作之前灰白得多。
+	巧合？
+	也许吧。
+	但你\emph{真的}愿意冒着自己的头发
+	过早变灰的风险吗？}
 
 \input{locking/locking-existence}
 
-\section{Locking:
-		  Hero or Villain?}
+\section{加锁：
+		  英雄还是反派？}
 \label{sec:locking:Locking: Hero or Villain?}
 %
-\epigraph{You either die a hero or you live long enough to see yourself
-	  become the villain.}
-	 {Aaron Eckhart \emph{as} Harvey Dent}
+\epigraph{你要么作为英雄而死，要么活得够久，看到自己变成反派。}
+	 {Aaron Eckhart \emph{饰演} Harvey Dent}
 
-As is often the case in real life, locking can be either hero or villain,
-depending on how it is used and on the problem at hand.
-In my experience, those writing whole applications are happy with
-locking, those writing parallel libraries are less happy, and those
-parallelizing existing sequential libraries are extremely unhappy.
-The following sections discuss some reasons for these differences in
-viewpoints.
+像在现实生活中的情况一样，加锁可以是英雄也可以是反派，
+既取决于如何使用它，也取决于要解决的问题。
+以作者的经验，那些写应用程序的人很喜欢加锁，
+那些编写并行库的同行不那么开心，
+而那些并行化现有顺序库的人则非常不爽。
+以下各节讨论了这些观点差异的原因。
 
-\subsection{Locking For Applications:
-				      Hero!}
+\subsection{应用程序的加锁：
+				      英雄！}
 \label{sec:locking:Locking For Applications: Hero!}
 
-When writing an entire application (or entire kernel), developers have
-full control of the design, including the synchronization design.
-Assuming that the design makes good use of partitioning, as discussed in
-\cref{chp:Partitioning and Synchronization Design}, locking
-can be an extremely effective synchronization mechanism, as demonstrated
-by the heavy use of locking in production-quality parallel software.
+当编写整个应用程序（或整个内核）时，开发者对设计拥有完全控制，
+包括同步设计。
+假设设计充分利用了分区，如
+\cref{chp:Partitioning and Synchronization Design}中所讨论的，
+加锁可以是一种极其有效的同步机制，
+这从生产级并行软件中大量使用加锁中得到了证明。
 
-Nevertheless, although such software usually bases most of its
-synchronization design on locking, such software also almost always
-makes use of other synchronization mechanisms, including
-special counting algorithms (\cref{chp:Counting}),
-data ownership (\cref{chp:Data Ownership}),
-reference counting (\cref{sec:defer:Reference Counting}),
-hazard pointers (\cref{sec:defer:Hazard Pointers}),
-sequence locking (\cref{sec:defer:Sequence Locks}), and
-read-copy update (\cref{sec:defer:Read-Copy Update (RCU)}).
-In addition, practitioners use tools for deadlock
-detection~\cite{JonathanCorbet2006lockdep},
-lock acquisition/release balancing~\cite{JonathanCorbet2004sparse},
-cache-miss analysis~\cite{ValgrindHomePage},
-hardware-counter-based profiling~\cite{LinuxKernelPerfWiki,OProfileHomePage},
-and many more besides.
+然而，尽管这类软件通常将大部分同步设计基于加锁，
+它也几乎总是使用其他同步机制，包括
+特殊计数算法（\cref{chp:Counting}）、
+数据所有权（\cref{chp:Data Ownership}）、
+引用计数（\cref{sec:defer:Reference Counting}）、
+hazard pointers（\cref{sec:defer:Hazard Pointers}）、
+sequence locking（\cref{sec:defer:Sequence Locks}）和
+read-copy update（\cref{sec:defer:Read-Copy Update (RCU)}）。
+此外，从业者使用死锁
+检测~\cite{JonathanCorbet2006lockdep}、
+锁获取/释放平衡~\cite{JonathanCorbet2004sparse}、
+缓存未命中分析~\cite{ValgrindHomePage}、
+基于硬件计数器的性能分析~\cite{LinuxKernelPerfWiki,OProfileHomePage}
+等工具以及许多其他工具。
 
-Given careful design, use of a good combination of synchronization
-mechanisms, and good tooling, locking works quite well for applications
-and kernels.
+有了仔细的设计、使用好的同步机制组合和好的工具，
+加锁对应用程序和内核效果很好。
 
-\subsection{Locking For Parallel Libraries:
-					    Just Another Tool}
+\subsection{并行库的加锁：
+					    只是另一个工具}
 \label{sec:locking:Locking For Parallel Libraries: Just Another Tool}
 
-Unlike applications and kernels, the designer of a library cannot
-know the locking design of the code that the library will be interacting
-with.
-In fact, that code might not be written for years to come.
-Library designers therefore have less control and must exercise more
-care when laying out their synchronization design.
+与应用程序和内核不同，库的设计者不知道与库函数交互的代码中
+加锁是如何设计的。
+事实上，那段代码可能在几年以后才会出现。
+因此，库函数设计者对加锁的掌控力较弱，
+必须在思考同步设计时更加小心。
 
-Deadlock is of course of particular concern, and the techniques discussed
-in \cref{sec:locking:Deadlock} need to be applied.
-One popular deadlock-avoidance strategy is therefore to ensure that
-the library's locks are independent subtrees of the enclosing program's
-locking hierarchy.
-However, this can be harder than it looks.
+死锁当然是特别令人关注的，\cref{sec:locking:Deadlock}中
+讨论的技术需要被应用。
+因此，一种流行的死锁避免策略是确保库的锁是
+封装程序的锁层次结构的独立子树。
+然而，这可能比看起来更难。
 
-One complication was discussed in
-\cref{sec:locking:Local Locking Hierarchies}, namely
-when library functions call into application code, with \co{qsort()}'s
-comparison-function argument being a case in point.
-Another complication is the interaction with signal handlers.
-If an application signal handler is invoked from a signal received within
-the library function, deadlock can ensue just as surely as
-if the library function had called the signal handler directly.
-A final complication occurs for those library functions that can be used
-between a \co{fork()}/\co{exec()} pair, for example, due to use of
-the \co{system()} function.
-In this case, if your library function was holding a lock at the time of
-the \co{fork()}, then the child process will begin life with that lock held.
-Because the thread that will release the lock is running in the parent
-but not the child, if the child calls your library function, deadlock
-will ensue.
+一个复杂情况在\cref{sec:locking:Local Locking Hierarchies}中讨论过，
+即当库函数调用应用程序代码时，\co{qsort()}的
+比较函数参数就是一个典型的例子。
+另一个复杂情况是与信号处理程序的交互。
+如果库函数接收的信号调用了应用程序的信号处理程序，
+几乎可以肯定这会导致死锁，就像库函数直接调用了信号处理程序一样。
+最后一种复杂情况发生在那些可以在\co{fork()}/\co{exec()}对之间
+使用的库函数中，例如由于使用\co{system()}函数。
+在这种情况下，如果你的库函数在\co{fork()}的时候持有lock，
+那么子进程就在持有该lock的情况下出生。
+因为会释放lock的线程在父进程运行而不是子进程，
+如果子进程调用你的库函数，死锁就会随之而来。
 
-The following strategies may be used to avoid deadlock problems in these cases:
+以下策略可用于避免这些情况下的死锁问题：
 
 \begin{enumerate}
-\item	Don't use either callbacks or signals.
-\item	Don't acquire locks from within callbacks or signal handlers.
-\item	Let the caller control synchronization.
-\item	Parameterize the library API to delegate locking to caller.
-\item	Explicitly avoid callback deadlocks.
-\item	Explicitly avoid signal-handler deadlocks.
-\item	Avoid invoking \co{fork()}.
+\item	既不使用回调也不使用信号。
+\item	不在回调或信号处理程序中获取lock。
+\item	让调用者控制同步。
+\item	参数化库API以将加锁委托给调用者。
+\item	显式避免回调死锁。
+\item	显式避免信号处理程序死锁。
+\item	避免调用\co{fork()}。
 \end{enumerate}
 
-Each of these strategies is discussed in one of the following sections.
+以下各节将分别讨论这些策略。
 
-\subsubsection{Use Neither Callbacks Nor Signals}
+\subsubsection{既不使用回调也不使用信号}
 \label{sec:locking:Use Neither Callbacks Nor Signals}
 
-If a library function avoids callbacks and the application as a whole
-avoids signals, then any locks acquired by that library function will
-be leaves of the locking-hierarchy tree.
-This arrangement avoids deadlock, as discussed in
-\cref{sec:locking:Locking Hierarchies}.
-Although this strategy works extremely well where it applies,
-there are some applications that must use signal handlers,
-and there are some library functions (such as the \co{qsort()} function
-discussed in
-\cref{sec:locking:Local Locking Hierarchies})
-that require callbacks.
+如果库函数避免使用回调，且应用程序整体避免使用信号，
+那么该库函数获取的任何lock都将是锁层次结构树的叶子节点。
+这种安排可以避免死锁，如
+\cref{sec:locking:Locking Hierarchies}中所讨论的。
+虽然该策略在适用时效果极佳，
+但有些应用程序必须使用信号处理程序，
+也有些库函数（如
+\cref{sec:locking:Local Locking Hierarchies}中
+讨论的\co{qsort()}函数）需要回调。
 
-The strategy described in the next section can often be used in these cases.
+下一节描述的策略通常可以在这些情况下使用。
 
-\subsubsection{Avoid Locking in Callbacks and Signal Handlers}
+\subsubsection{避免在回调和信号处理程序中加锁}
 \label{sec:locking:Avoid Locking in Callbacks and Signal Handlers}
 
-If neither callbacks nor signal handlers acquire locks, then they
-cannot be involved in deadlock cycles, which allows straightforward
-locking hierarchies to once again consider library functions to
-be leaves on the locking-hierarchy tree.
-This strategy works very well for most uses of \co{qsort}, whose
-callbacks usually simply compare the two values passed in to them.
-This strategy also works wonderfully for many signal handlers,
-especially given that acquiring locks from within signal handlers
-is generally frowned upon~\cite{TheOpenGroup1997SUS},\footnote{
-	But the standard's words do not stop clever coders from creating
-	their own home-brew locking primitives from atomic operations.}
-but can fail if the application needs to manipulate complex data structures
-from a signal handler.
+如果回调和信号处理程序都不获取lock，那么它们
+就不会参与死锁循环，这使得简单的
+锁层次结构可以再次将库函数视为锁层次结构树的叶子节点。
+该策略对\co{qsort}的大多数用法效果很好，
+其回调通常只是简单地比较传入的两个值。
+该策略对许多信号处理程序也效果极佳，
+特别是考虑到从信号处理程序内部获取lock
+通常是不被推荐的~\cite{TheOpenGroup1997SUS}，\footnote{
+	但标准的措辞并不能阻止聪明的程序员
+	用原子操作创建自己的自制加锁原语。}
+但如果应用程序需要从信号处理程序中操作复杂数据结构，
+该策略可能会失败。
 
-Here are some ways to avoid acquiring locks in signal handlers even
-if complex data structures must be manipulated:
+以下是即使必须操作复杂数据结构也能避免在信号处理程序中获取lock的一些方法：
 
 \begin{enumerate}
-\item	Use simple data structures based on \IXacrl{nbs},
-	as will be discussed in
-	\cref{sec:advsync:Simple NBS}.
-\item	If the data structures are too complex for reasonable use of
-	non-blocking synchronization, create a queue that allows
-	non-blocking enqueue operations.
-	In the signal handler, instead of manipulating the complex
-	data structure, add an element to the queue describing the
-	required change.
-	A separate thread can then remove elements from the queue and
-	carry out the required changes using normal locking.
-	There are a number of readily available implementations of
-	concurrent
-	queues~\cite{ChristophMKirsch2012FIFOisntTR,MathieuDesnoyers2009URCU,MichaelScott96}.
+\item	使用基于\IXacrl{nbs}的简单数据结构，
+	将在\cref{sec:advsync:Simple NBS}中讨论。
+\item	如果数据结构过于复杂而不适合合理地使用
+	非阻塞同步，则创建一个允许非阻塞入队操作的队列。
+	在信号处理程序中，不要操作复杂的数据结构，
+	而是向队列中添加一个描述所需变更的元素。
+	然后一个单独的线程可以从队列中取出元素，
+	并使用正常的加锁来执行所需的变更。
+	有许多现成的并发队列
+	实现~\cite{ChristophMKirsch2012FIFOisntTR,MathieuDesnoyers2009URCU,MichaelScott96}。
 \end{enumerate}
 
-This strategy should be enforced with occasional manual or (preferably)
-automated inspections of callbacks and signal handlers.
-When carrying out these inspections, be wary of clever coders who
-might have (unwisely) created home-brew locks from atomic operations.
+该策略应通过偶尔的手动或（最好是）自动检查回调和信号处理程序来强制执行。
+在进行这些检查时，要警惕那些可能（不明智地）
+用原子操作创建了自制lock的聪明程序员。
 
-\subsubsection{Caller Controls Synchronization}
+\subsubsection{调用者控制同步}
 \label{sec:locking:Caller Controls Synchronization}
 
-Letting the caller control synchronization
-works extremely well when the library functions are operating
-on independent caller-visible instances of a data structure, each
-of which may be synchronized separately.
-For example, if the library functions operate on a search tree,
-and if the application needs a large number of independent search
-trees, then the application can associate a lock with each tree.
-The application then acquires and releases locks as needed, so
-that the library need not be aware of parallelism at all.
-Instead, the application controls the parallelism, so that locking
-can work very well, as was discussed in
-\cref{sec:locking:Locking For Applications: Hero!}.
+当库函数操作的是调用者可见的数据结构的独立实例，
+且每个实例可以单独同步时，让调用者控制同步的效果极佳。
+例如，如果库函数操作搜索树，
+且应用程序需要大量独立的搜索树，
+那么应用程序可以为每棵树关联一个lock。
+应用程序根据需要获取和释放lock，
+这样库就完全不需要感知并行性。
+相反，由应用程序控制并行性，
+加锁可以工作得很好，如
+\cref{sec:locking:Locking For Applications: Hero!}中所讨论的。
 
-However, this strategy fails if the
-library implements a data structure that requires internal
-concurrency, for example, a hash table or a parallel sort.
-In this case, the library absolutely must control its own
-synchronization.
+然而，如果库实现了需要内部并发的数据结构，
+例如哈希表或并行排序，该策略就会失败。
+在这种情况下，库绝对必须控制自己的同步。
 
-\subsubsection{Parameterize Library Synchronization}
+\subsubsection{参数化库同步}
 \label{sec:locking:Parameterize Library Synchronization}
 
-The idea here is to add arguments to the library's API to specify
-which locks to acquire, how to acquire and release them, or both.
-This strategy allows the application to take on the global task of
-avoiding deadlock by specifying which locks to acquire (by passing in
-pointers to the locks in question) and how to
-acquire them (by passing in pointers to lock acquisition and release
-functions),
-but also allows a given library function to control its own concurrency
-by deciding where the locks should be acquired and released.
+这里的思路是向库的API添加参数来指定
+要获取哪些lock、如何获取和释放它们，或两者兼顾。
+该策略允许应用程序承担避免死锁的全局任务，
+通过指定要获取哪些lock（传入指向相关lock的指针）
+以及如何获取它们（传入指向锁获取和释放函数的指针），
+同时也允许给定的库函数通过决定在哪里获取和释放lock
+来控制自己的并发性。
 
-In particular, this strategy allows the lock acquisition and release
-functions to block signals as needed without the library code needing to
-be concerned with which signals need to be blocked by which locks.
-The separation of concerns used by this strategy can be quite effective,
-but in some cases the strategies laid out in the following sections
-can work better.
+特别是，该策略允许锁获取和释放函数根据需要阻塞信号，
+而无需库代码关心哪些信号需要被哪些lock阻塞。
+该策略所使用的关注点分离可以非常有效，
+但在某些情况下以下各节中提出的策略可能更好。
 
-That said, passing explicit pointers to locks to external APIs must
-be very carefully considered, as discussed in
-\cref{sec:locking:Locking Hierarchies and Pointers to Locks}.
-Although this practice is sometimes the right thing to do, you should do
-yourself a favor by looking into alternative designs first.
+也就是说，向外部API传递指向lock的显式指针必须非常仔细地考虑，
+如\cref{sec:locking:Locking Hierarchies and Pointers to Locks}中所讨论的。
+虽然这种做法有时是正确的选择，但你应该
+先研究替代设计方案，这对你自己有好处。
 
-\subsubsection{Explicitly Avoid Callback Deadlocks}
+\subsubsection{显式避免回调死锁}
 \label{sec:locking:Explicitly Avoid Callback Deadlocks}
 
-The basic rule behind this strategy was discussed in
-\cref{sec:locking:Local Locking Hierarchies}:
-``Release all locks before invoking unknown code.''
-This is usually the best approach because it allows the application to
-ignore the library's locking hierarchy:
-The library remains a leaf or isolated subtree of the application's
-overall locking hierarchy.
+该策略背后的基本规则在
+\cref{sec:locking:Local Locking Hierarchies}中讨论过：
+``在调用未知代码之前释放所有lock。''
+这通常是最好的方法，因为它允许应用程序
+忽略库的锁层次结构：
+库仍然是应用程序整体锁层次结构的叶子或隔离子树。
 
-In cases where it is not possible to release all locks before invoking
-unknown code, the layered locking hierarchies described in
-\cref{sec:locking:Layered Locking Hierarchies} can work well.
-For example, if the unknown code is a signal handler, this implies that
-the library function block signals across all lock acquisitions, which
-can be complex and slow.
-Therefore, in cases where signal handlers (probably unwisely) acquire
-locks, the strategies in the next section may prove helpful.
+在无法在调用未知代码之前释放所有lock的情况下，
+\cref{sec:locking:Layered Locking Hierarchies}中描述的
+分层锁层次结构可以很好地工作。
+例如，如果未知代码是信号处理程序，这意味着
+库函数在所有锁获取过程中都要阻塞信号，
+这可能既复杂又缓慢。
+因此，在信号处理程序（可能不明智地）获取lock的情况下，
+下一节的策略可能会有所帮助。
 
-\subsubsection{Explicitly Avoid Signal-Handler Deadlocks}
+\subsubsection{显式避免信号处理程序死锁}
 \label{sec:locking:Explicitly Avoid Signal-Handler Deadlocks}
 
-Suppose that a given library function is known to acquire locks,
-but does not block signals.
-Suppose further that it is necessary to invoke that function both from
-within and outside of a signal handler, and that it is not permissible
-to modify this library function.
-Of course, if no special action is taken, then if a signal arrives
-while that library function is holding its lock, deadlock can occur
-when the signal handler invokes that same library function,
-which in turn attempts to re-acquire that same lock.
+假设某个库函数已知会获取lock，
+但不会阻塞信号。
+进一步假设有必要从信号处理程序内部和外部都调用该函数，
+且不允许修改这个库函数。
+当然，如果不采取特殊措施，那么如果在该库函数持有lock时
+信号到达，当信号处理程序调用同一个库函数并尝试重新获取
+同一个锁时，就会发生死锁。
 
-Such deadlocks can be avoided as follows:
+可以通过以下方式避免这种死锁：
 
 \begin{enumerate}
-\item	If the application invokes the library function from
-	within a signal handler, then that signal must be blocked
-	every time that the library function is invoked from outside
-	of a signal handler.
-\item	If the application invokes the library function
-	while holding a lock acquired within a given signal
-	handler, then that signal must be blocked every time that the
-	library function is called outside of a signal handler.
+\item	如果应用程序从信号处理程序内部调用该库函数，
+	那么每次从信号处理程序外部调用该库函数时
+	都必须阻塞该信号。
+\item	如果应用程序在持有某个信号处理程序中获取的lock时
+	调用该库函数，那么每次从信号处理程序外部调用
+	该库函数时都必须阻塞该信号。
 \end{enumerate}
 
-These rules can be enforced by using tools similar to
-the Linux kernel's lockdep lock dependency
-checker~\cite{JonathanCorbet2006lockdep}.
-One of the great strengths of lockdep is that it is not fooled by
-human intuition~\cite{StevenRostedt2011locdepCryptic}.
+这些规则可以通过使用类似于Linux内核的lockdep锁依赖
+检查器的工具来强制执行~\cite{JonathanCorbet2006lockdep}。
+lockdep的一大优势是它不会被
+人类的直觉所欺骗~\cite{StevenRostedt2011locdepCryptic}。
 
-\subsubsection{Library Functions Used Between \tco{fork()} and \tco{exec()}}
+\subsubsection{在\tco{fork()}和\tco{exec()}之间使用的库函数}
 \label{sec:locking:Library Functions Used Between fork() and exec()}
 
-As noted earlier, if a thread executing a library function is holding
-a lock at the time that some other thread invokes \apipx{fork()}, the
-fact that the parent's memory is copied to create the child means that
-this lock will be born held in the child's context.
-The thread that will release this lock is running in the parent, but
-not in the child, which means that although the parent's copy of this
-lock will be released, the child's copy never will be.
-Therefore, any attempt on the part of the child to invoke that same
-library function (thus acquiring that same lock) will result in deadlock.
+如前所述，如果执行库函数的线程在某个其他线程调用\apipx{fork()}时
+正持有lock，那么父进程的内存被复制以创建子进程这一事实意味着
+这个lock将在子进程的上下文中以被持有的状态诞生。
+将要释放这个lock的线程在父进程中运行，但不在子进程中，
+这意味着虽然父进程的lock副本会被释放，
+但子进程的副本永远不会。
+因此，子进程任何试图调用同一个库函数
+（从而获取同一个锁）的尝试都将导致死锁。
 
-A pragmatic and straightforward way of solving this problem is
-to \co{fork()} a child process while the process is still single-threaded,
-and have this child process remain single-threaded.
-Requests to create further child processes can then be communicated
-to this initial child process, which can safely carry out any
-needed \co{fork()} and \apipx{exec()} system calls on behalf of its
-multi-threaded parent process.
+解决这个问题的一种务实而直接的方法是
+在进程仍然是单线程时\co{fork()}一个子进程，
+并让这个子进程保持单线程。
+创建更多子进程的请求随后可以传达给这个初始子进程，
+它可以代表其多线程父进程安全地执行任何
+所需的\co{fork()}和\apipx{exec()}系统调用。
 
-Another rather less pragmatic and straightforward solution to this problem
-is to have the library function check to see if the owner of the lock
-is still running, and if not, ``breaking'' the lock by re-initializing
-and then acquiring it.
-However, this approach has a couple of vulnerabilities:
+另一种不太务实和直接的解决方案是
+让库函数检查lock的所有者是否仍在运行，
+如果没有，则通过重新初始化并获取lock来``打破''它。
+然而，这种方法有几个弱点：
 
 \begin{enumerate}
-\item	The data structures protected by that lock are likely to
-	be in some intermediate state, so that naively breaking the lock
-	might result in arbitrary memory corruption.
-\item	If the child creates additional threads, two threads might
-	break the lock concurrently, with the result that both
-	threads believe they own the lock.
-	This could again result in arbitrary memory corruption.
+\item	被该lock保护的数据结构可能处于某种中间状态，
+	因此天真地打破lock可能导致任意的内存损坏。
+\item	如果子进程创建了额外的线程，两个线程可能
+	同时打破lock，导致两个线程都认为自己拥有该lock。
+	这同样可能导致任意的内存损坏。
 \end{enumerate}
 
-The \apipx{pthread_atfork()} function is provided to help deal with these situations.
-The idea is to register a triplet of functions, one to be called by the
-parent before the \co{fork()}, one to be called by the parent after the
-\co{fork()}, and one to be called by the child after the \co{fork()}.
-Appropriate cleanups can then be carried out at these three points.
+\apipx{pthread_atfork()}函数被提供来帮助处理这些情况。
+其思路是注册一组三个函数，一个在\co{fork()}之前由父进程调用，
+一个在\co{fork()}之后由父进程调用，
+还有一个在\co{fork()}之后由子进程调用。
+然后可以在这三个点执行适当的清理操作。
 
-Be warned, however, that coding of \co{pthread_atfork()} handlers is
-quite subtle in general.
-The cases where \co{pthread_atfork()} works best are cases where the
-data structure in question can simply be re-initialized by the child.
-Which might be one reason why the POSIX standard forbids use of any
-non-async-signal-safe functions between the \co{fork()} and the
-\co{exec()}, which rules out acquisition of locks during that time.
+但请注意，\co{pthread_atfork()}处理程序的编码
+通常是相当微妙的。
+\co{pthread_atfork()}工作最好的情况是
+相关数据结构可以被子进程简单地重新初始化的情况。
+这可能是POSIX标准禁止在\co{fork()}和\co{exec()}之间
+使用任何非异步信号安全函数的原因之一，
+这排除了在此期间获取lock的可能。
 
-Other alternatives to \co{fork()}/\co{exec()} include \co{posix_spawn()}
-and \co{io_uring_spawn()}~\cite{JoshTriplett2022io_uring_spawn,JakeEdge2022io_uring_spawn}.
+\co{fork()}/\co{exec()}的其他替代方案包括\co{posix_spawn()}
+和\co{io_uring_spawn()}~\cite{JoshTriplett2022io_uring_spawn,JakeEdge2022io_uring_spawn}。
 
-\subsubsection{Parallel Libraries:
-				   Discussion}
+\subsubsection{并行库：
+				   讨论}
 \label{sec:locking:Parallel Libraries: Discussion}
 
-Regardless of the strategy used, the description of the library's API
-must include a clear description of that strategy and how the caller
-should interact with that strategy.
-In short, constructing parallel libraries using locking is possible,
-but not as easy as constructing a parallel application.
+无论使用哪种策略，库的API描述必须包含对该策略及调用者
+如何与该策略交互的清楚描述。
+简而言之，使用加锁构建并行库是可能的，
+但不如构建并行应用程序那么容易。
 
-\subsection{Locking For Parallelizing Sequential Libraries:
-							    Villain!}
+\subsection{顺序库并行化的加锁：
+							    反派！}
 \label{sec:locking:Locking For Parallelizing Sequential Libraries: Villain!}
 
-With the advent of readily available low-cost multicore systems,
-a common task is parallelizing an existing library that was designed
-with only single-threaded use in mind.
-This all-too-common disregard for parallelism can result in a library
-API that is severely flawed from a parallel-programming viewpoint.
-Candidate flaws include:
+随着到处可见的低成本多核系统的出现，
+常见的任务往往是并行化现有的库，这些库的设计仅考虑了单线程使用的情况。
+从并行编程的角度看，这种对并行性的全面忽视可能导致库函数API的严重缺陷。
+比如：
 
 \begin{enumerate}
-\item	Implicit prohibition of partitioning.
-\item	Callback functions requiring locking.
-\item	Object-oriented spaghetti code.
+\item	隐含禁止分区。
+\item	需要加锁的回调函数。
+\item	面向对象的意大利面式代码。
 \end{enumerate}
 
-These flaws and the consequences for locking are discussed in the following
-sections.
+这些缺陷及其对加锁的影响在以下各节中讨论。
 
-\subsubsection{Partitioning Prohibited}
+\subsubsection{禁止分区}
 \label{sec:locking:Partitioning Prohibited}
 
-Suppose that you were writing a single-threaded hash-table implementation.
-It is easy and fast to maintain an exact count of the total number of items
-in the hash table, and also easy and fast to return this exact count on each
-addition and deletion operation.
-So why not?
+假设你正在编写一个单线程哈希表实现。
+可以很容易并且快速地得到哈希表中元素总数的精确计数，
+同时也可以很容易并且快速地在每次添加和删除操作时返回此计数。
+所以为什么在实际中不这样做呢？
 
-One reason is that exact counters do not perform or scale well on
-multicore systems, as was
-seen in \cref{chp:Counting}.
-As a result, the parallelized implementation of the hash table will not
-perform or scale well.
+一个原因是精确计数器在多核系统上要么执行有误，要么扩展性不佳，
+如\cref{chp:Counting}中所示。
+因此，并行化这个哈希表的实现将会出现错误或者扩展性不佳。
 
-So what can be done about this?
-One approach is to return an approximate count, using one of the algorithms
-from \cref{chp:Counting}.
-Another approach is to drop the element count altogether.
+那么我们能做什么呢？
+一种方法是返回近似计数，使用\cref{chp:Counting}中的一个算法。
+另一种方法是完全不用元素计数。
 
-Either way, it will be necessary to inspect uses of the hash table to see
-why the addition and deletion operations need the exact count.
-Here are a few possibilities:
+无论哪种方式，都需要检查哈希表的使用情况，
+看看添加和删除操作为什么需要精确计数。
+以下是几种可能性：
 
 \begin{enumerate}
-\item	Determining when to resize the hash table.
-	In this case, an approximate count should work quite well.
-	It might also be useful to trigger the resizing operation from
-	the length of the longest chain, which can be computed and
-	maintained in a nicely partitioned per-chain manner.
-\item	Producing an estimate of the time required to traverse the
-	entire hash table.
-	An approximate count works well in this case, also.
-\item	For diagnostic purposes, for example, to check for items being
-	lost when transferring them to and from the hash table.
-	This clearly requires an exact count.
-	However, given that this usage is diagnostic in nature, it might
-	suffice to maintain the lengths of the hash chains, then to
-	infrequently sum them
-	up while locking out addition and deletion operations.
+\item	确定何时调整哈希表大小。
+	在这种情况下，近似计数应该效果很好。
+	从最长链的长度触发调整操作也可能很有用，
+	这可以以很好地分区的per-chain方式计算和维护。
+\item	估计遍历整个哈希表所需的时间。
+	在这种情况下，近似计数同样效果很好。
+\item	用于诊断目的，例如，检查在向哈希表传入和传出元素时
+	是否有元素丢失。
+	这显然需要精确计数。
+	然而，鉴于这种用法本质上是诊断性的，
+	维护哈希链的长度，然后在锁定添加和删除操作的同时
+	不频繁地求和可能就足够了。
 \end{enumerate}
 
-It turns out that there is now a strong theoretical basis for some of the
-constraints that performance and scalability place on a parallel library's
-APIs~\cite{HagitAttiya2011LawsOfOrder,Attiya:2011:LOE:1925844.1926442,PaulEMcKenney2011SNC}.
-Anyone designing a parallel library needs to pay close attention to
-those constraints.
+事实证明，性能和可扩展性对并行库API施加的某些约束
+现在有了坚实的理论基础~\cite{HagitAttiya2011LawsOfOrder,Attiya:2011:LOE:1925844.1926442,PaulEMcKenney2011SNC}。
+任何设计并行库的人都需要密切关注这些约束。
 
-Although it is all too easy to blame locking for what are really problems
-due to a concurrency-unfriendly API, doing so is not helpful.
-On the other hand, one has little choice but to sympathize with the
-hapless developer who made this choice in (say) 1985.
-It would have been a rare and courageous developer to anticipate the
-need for parallelism at that time, and it would have required an
-even more rare combination of brilliance and luck to actually arrive
-at a good parallel-friendly API\@.
+虽然对于一个对并发不友好的API来说，人们很容易去指责加锁是罪魁祸首，
+但这并没有用。
+另一方面，人们除了同情当年写下这段代码的倒霉程序员以外，
+也没什么更好的办法。
+如果程序员能在1985年就预见未来对并行性的需求，那简直是稀罕和高瞻远瞩；
+如果那时就能设计出一个对并行友好的API，那真的是运气和荣耀的罕见巧合了。
 
-Times change, and code must change with them.
-That said, there might be a huge number of users of a popular library,
-in which case an incompatible change to the API would be quite foolish.
-Adding a parallel-friendly API to complement the existing heavily used
-sequential-only API is usually the best course of action.
+随着时间变化，代码必须随之改变。
+也就是说，如果某个受欢迎的库拥有大量用户，
+在这种情况下对API进行不兼容的更改将是相当愚蠢的。
+添加一个对并行友好的API来补充现有的顺序API，
+可能是在这种情况下的最佳行动方案。
 
-Nevertheless, human nature being what it is, we can expect our hapless
-developer to be more likely to complain about locking than about his
-or her own poor (though understandable) API design choices.
+然而，出于人类的本性，不幸的程序员们更可能抱怨是加锁带来问题，
+而不是他或她自己糟糕的（虽然可以理解的）API设计选择。
 
-\subsubsection{Deadlock-Prone Callbacks}
+\subsubsection{容易导致死锁的回调}
 \label{sec:locking:Deadlock-Prone Callbacks}
 
 \Cref{sec:locking:Local Locking Hierarchies,%
 sec:locking:Layered Locking Hierarchies,%
 sec:locking:Locking For Parallel Libraries: Just Another Tool}
-described how undisciplined use of callbacks can result in locking
-woes.
-These sections also described how to design your library function to
-avoid these problems, but it is unrealistic to expect a 1990s programmer
-with no experience in parallel programming to have followed such a design.
-Therefore, someone attempting to parallelize an existing callback-heavy
-single-threaded library will likely have many opportunities to curse
-locking's villainy.
+描述了对回调的无规律使用将提高加锁的难度。
+这些章节也描述了如何设计库函数来避免这些问题，
+但是期望一个1990年代的程序员在没有并行编程的经验时就遵循了这样的设计，
+是不是有点不切实际？
+因此，尝试并行化拥有大量回调的现有单线程库的程序员，
+很可能会相当憎恨加锁。
 
-If there are a very large number of uses of a callback-heavy library,
-it may be wise to again add a parallel-friendly API to the library in
-order to allow existing users to convert their code incrementally.
-Alternatively, some advocate use of transactional memory in these cases.
-While the jury is still out on transactional memory,
-\cref{sec:future:Transactional Memory} discusses its strengths and
-weaknesses.
-It is important to note that hardware transactional memory
-(discussed in
-\cref{sec:future:Hardware Transactional Memory})
-cannot help here unless the hardware transactional memory implementation
-provides \IXpl{forward-progress guarantee}, which few do.
-Other alternatives that appear to be quite practical (if less heavily
-hyped) include the methods discussed in
-\cref{sec:locking:Conditional Locking,sec:locking:Acquire Needed Locks First},
-as well as those that will be discussed in
-\cref{chp:Data Ownership,chp:Deferred Processing}.
+如果一个大量使用回调的库有非常多的用户，
+明智的做法可能是再次向库添加一个并行友好的API，
+以允许现有用户逐步转换他们的代码。
+或者，有些人提倡在这些情况下使用事务内存。
+虽然对事务内存的评判尚无定论，
+\cref{sec:future:Transactional Memory}讨论了其优势和劣势。
+需要注意的是，硬件事务内存
+（在\cref{sec:future:Hardware Transactional Memory}中讨论）
+在这里无法提供帮助，除非硬件事务内存实现
+提供\IXpl{forward-progress guarantee}，而很少有实现能做到这一点。
+其他看起来相当实用（如果没有那么大肆宣传的话）的替代方案
+包括\cref{sec:locking:Conditional Locking,sec:locking:Acquire Needed Locks First}
+中讨论的方法，
+以及将在\cref{chp:Data Ownership,chp:Deferred Processing}中讨论的方法。
 
-\subsubsection{Object-Oriented Spaghetti Code}
+\subsubsection{面向对象的意大利面式代码}
 \label{sec:locking:Object-Oriented Spaghetti Code}
 
-Object-oriented programming went mainstream sometime in the 1980s or
-1990s, and as a result there is a huge amount of single-threaded
-object-oriented code in production.
-Although object orientation can be a valuable software technique,
-undisciplined use of objects can easily result in object-oriented
-spaghetti code.
-In object-oriented spaghetti code, control flits from object to object
-in an essentially random manner, making the code hard to understand
-and even harder, and perhaps impossible, to accommodate a locking hierarchy.
+从20世纪80年代或90年代的某个时候开始，面向对象编程变得主流起来，
+因此在生产环境中有大量面向对象的代码，大部分是单线程的。
+虽然面向对象是一种很有价值的软件技术，
+但是毫无节制地使用对象可以很容易写出面向对象的意大利面式代码。
+在面向对象的意大利面式代码中，执行流基本上是随机地
+从一个对象走到另一个对象，使得代码难以理解，
+甚至无法加入锁层次结构。
 
-Although many might argue that such code should be cleaned up in any
-case, such things are much easier to say than to do.
-If you are tasked with parallelizing such a beast, you can reduce the
-number of opportunities to curse locking by using the techniques
-described in
-\cref{sec:locking:Conditional Locking,sec:locking:Acquire Needed Locks First},
-as well as those that will be discussed in
-\cref{chp:Data Ownership,chp:Deferred Processing}.
-This situation appears to be the use case that inspired transactional
-memory, so it might be worth a try as well.
-That said, the choice of synchronization mechanism should be made in
-light of the hardware habits discussed in
-\cref{chp:Hardware and its Habits}.
-After all, if the overhead of the synchronization mechanism is orders of
-magnitude more than that of the operations being protected, the results
-are not going to be pretty.
+虽然许多人可能会认为不管在任何情况这样的代码都应该清理，
+说起来容易做起来难。
+如果你的任务是并行化这样的庞然大物，通过运用
+\cref{sec:locking:Conditional Locking,sec:locking:Acquire Needed Locks First}
+中描述的技巧，以及将在
+\cref{chp:Data Ownership,chp:Deferred Processing}中讨论的内容，
+你对人生（还有加锁）感到绝望的机会可以大大减少。
+这种情况似乎就是激发事务内存灵感的用例，
+所以也值得一试。
+也就是说，应该根据\cref{chp:Hardware and its Habits}中讨论的硬件特性
+来选择同步机制。
+毕竟，如果同步机制的开销大于那些被保护的操作的开销几个数量级，
+结果不会好看。
 
-And that leads to a question well worth asking in these situations:
-Should the code remain sequential?
-For example, perhaps parallelism should be introduced at the process level
-rather than the thread level.
-In general, if a task is proving extremely hard, it is worth some time
-spent thinking about not only alternative ways to accomplish that
-particular task, but also alternative tasks that might better solve
-the problem at hand.
+这就引出了一个在这些情况下非常值得提出的问题：
+代码是否应该保持顺序执行？
+例如，也许应该在进程级别而不是线程级别引入并行性。
+一般来说，如果一项任务被证明极其困难，
+花些时间不仅思考完成该特定任务的替代方法，
+还思考可能更好地解决手头问题的替代任务，是值得的。
 
-\section{Summary}
+\section{总结}
 \label{sec:locking:Summary}
 %
-\epigraph{Achievement unlocked.}{Unknown}
+\epigraph{成就已解锁。}{佚名}
 
-Locking is perhaps the most widely used and most generally useful
-synchronization tool.
-However, it works best when designed into an application
-or library from the beginning.
-Given the large quantity of pre-existing single-threaded code that might
-need to one day run in parallel, locking should therefore not be the
-only tool in your parallel-programming toolbox.
-The next few chapters will discuss other tools, and how they can best
-be used in concert with locking and with each other.
+加锁也许是最广泛使用和最通用的同步工具。
+然而，它在从一开始就设计到应用程序或库中时效果最好。
+鉴于大量可能需要某天并行运行的已有单线程代码，
+加锁因此不应该是你并行编程工具箱中唯一的工具。
+接下来几章将讨论其他工具，以及它们如何最好地与加锁
+和彼此配合使用。
 
 \QuickQuizAnswersChp{qqzlocking}

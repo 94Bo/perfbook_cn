@@ -39,6 +39,10 @@ then
 fi
 
 # newtx font package version check (newer or equal to Ubuntu 14.04)
+# Skip for xelatex which uses fontspec instead of newtxtext
+case "$LATEX" in
+*xelatex*) ;;
+*)
 NEWTXTEXT=`kpsewhich newtxtext.sty`
 NEWTXTEXT_DATE=`grep filedate $NEWTXTEXT | grep -o -E "[/0-9]*"`
 # We need TeX Live 2013/Debian (Ubuntu 14.04) or later
@@ -51,6 +55,8 @@ then
 	echo "############################################################"
 	exit 1
 fi
+;;
+esac
 
 DETECTED_BUGGY=0
 # listings package version check (TeX Live 2014 and 2015 had buggy ones)
@@ -68,6 +74,14 @@ fi
 basename=`echo $1 | sed -e 's/\.tex$//'`
 
 : ${LATEX:=pdflatex}
+: ${WARNEXIT:=1}
+
+if iconv -l | grep -q -i iso-8859-1
+then
+	ICONV="iconv -f ISO-8859-1 -t UTF-8"
+else
+	ICONV="cat"
+fi
 
 echo "$LATEX 1 for $basename.pdf"
 $LATEX $LATEX_OPT $basename > /dev/null 2>&1 < /dev/null
@@ -78,7 +92,7 @@ then
 	if encguess -s iso-8859-1 $basename.log | grep -q ISO-8859-1
 	then
 		mv $basename.log $basename-tmp.log
-		iconv -f ISO-8859-1 -t UTF-8 $basename-tmp.log > $basename.log
+		$ICONV $basename-tmp.log > $basename.log
 		rm $basename-tmp.log
 	fi
 fi
@@ -87,7 +101,10 @@ then
 	grep -A 4 'LaTeX Warning: You have requested' $basename.log
 	echo "### Incompatible package(s) detected. See $basename.log for details. ###"
 	echo "### See items 9 and 10 in FAQ-BUILD.txt for how to update.          ###"
-	exit 1
+	if [ $WARNEXIT -eq 0 ] ; then
+		touch $basename-first.log
+	fi
+	exit $WARNEXIT
 fi
 if grep -q 'LaTeX Error:' $basename.log
 then
@@ -96,10 +113,10 @@ then
 	echo "----- See $basename.log for the full log. -----"
 	exit 2
 fi
-if grep -q 'pdfTeX error:' $basename.log
+if grep -q 'pdfTeX error:\|Fatal fontspec error' $basename.log
 then
-	echo "----- !!! Fatal pdfTeX error !!! -----"
-	grep -B 10 -A 8 '!pdfTeX error:' $basename.log
+	echo "----- !!! Fatal TeX engine error !!! -----"
+	grep -B 10 -A 8 'pdfTeX error:\|Fatal fontspec error' $basename.log
 	echo "----- See $basename.log for the full log. -----"
 	exit 2
 fi
