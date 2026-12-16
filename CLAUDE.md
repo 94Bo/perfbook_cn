@@ -6,9 +6,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is **"Is Parallel Programming Hard, And, If So, What Can You Do About It?"** — a large open-source book on parallel programming by Paul E. McKenney. The text is CC-BY-SA-3.0; code samples are GPLv2. The book covers concurrency from basic locking through advanced techniques like RCU (Read-Copy Update), with extensive code examples primarily targeting the Linux kernel ecosystem.
 
+> **分支提示**：当前工作分支 `cn` 是中文翻译分支，上游英文 `master` 使用 pdflatex，而 `cn` 的 `Makefile` 默认使用 xelatex。分支关系、上游同步流程和中文构建验收要求见下文 “Chinese Translation (cn branch)”。
+
 ## Build Commands
 
 ### Building the PDF
+
+以下命令在 `cn` 上同样适用；本地输出文件仍名为 `perfbook*.pdf`（中文构建工具链由 `Makefile` 和字体配置决定）。
 
 ```bash
 make            # Build default perfbook.pdf (2-column, letter paper)
@@ -54,7 +58,9 @@ docker run --rm -it -v $(pwd):/work akiyks/perfbook-build:latest
 
 ### Build Dependencies (Ubuntu)
 
-`texlive-publishers texlive-pstricks texlive-science texlive-fonts-extra xfig librsvg2-bin graphviz gnuplot` plus `fonts/steel-city-comic.regular.ttf` installed to `~/.local/share/fonts`.
+上游英文构建需要 `texlive-publishers texlive-pstricks texlive-science texlive-fonts-extra xfig librsvg2-bin graphviz gnuplot`，以及安装到 `~/.local/share/fonts` 的 `fonts/steel-city-comic.regular.ttf`。
+
+`cn` 的中文构建还需要 `texlive-xetex texlive-lang-chinese fonts-noto-cjk tex-gyre poppler-utils`（CI 还会安装 `texlive-latex-extra texlive-fonts-recommended`，并在系统包缺少 `ctex` 时尝试 `tlmgr install ctex`）。使用 Docker 镜像时也要在容器内补齐这些 CJK 依赖。
 
 ## Architecture
 
@@ -85,7 +91,7 @@ Code samples in `CodeSamples/` contain `\begin{snippet}` / `\end{snippet}` marke
 
 ### Build Pipeline
 
-The PDF build runs multiple `pdflatex` passes (via `utilities/runlatex.sh`) interleaved with `bibtex`, `makeindex`, and `makeglossaries` until references stabilize. Figure conversion (SVG→PDF, FIG→EPS→PDF, DOT→EPS→PDF) is handled by Makefile rules in `epstopdf-rule.mk`. The default `all` target builds the PDF then runs `punctcheck-auto`.
+上游 `master` 的 PDF 构建通过 `utilities/runlatex.sh` 运行多轮 `pdflatex`，并与 `bibtex`、`makeindex`、`makeglossaries` 交替直到引用稳定。`cn` 使用 xelatex（`fontspec` + `xeCJK` + `ctex`）代替 pdflatex，并为 CJK 排版增加了一轮收敛编译。图转换（SVG→PDF、FIG→EPS→PDF、DOT→EPS→PDF）由 `epstopdf-rule.mk` 中的 Makefile 规则处理。默认 `all` 目标先构建 PDF，再运行 `punctcheck-auto`。
 
 ### Utility Scripts (in `utilities/`)
 
@@ -116,42 +122,62 @@ Patches require a `Signed-off-by:` line (Developer Certificate of Origin). Discu
 - Three index categories: general terms, people (with `\IX{}`), and APIs with markers like `(c)` for C standard, `(k)` for Linux kernel
 - Templates for figures and code listings are in `.Templates/`
 
-## Chinese Translation (zh-cn branch)
+## Chinese Translation (cn branch)
 
 ### Branch Strategy
 
+```text
+                 ┌── master / origin/master  ← 上游英文（Paul E. McKenney）
+eed74272 ────────┤
+共同祖先          ├── cn                       ← 中文翻译工作分支，压缩后的导入提交 514ca500
+                 └── cn_old                   ← pengdonglin137/perfbook_cn 的原始 66 个提交（归档）
 ```
-master          ← upstream English updates
-  └── zh-cn     ← Chinese translation (this branch)
-```
 
-- **master**: Tracks the original English content. Pull upstream updates here.
-- **zh-cn**: Contains the Chinese translation. Based on master.
+- **master**: 跟踪上游英文原文，只用于接收和保存上游更新。
+- **cn**: 中文翻译工作分支。共同祖先 `eed74272` 后的第一个提交是 `514ca500` “import from pengdonglin137/perfbook_cn”；导入时它的文件树与 `cn_old` 完全相同。日常翻译、上游合并和提交都在这里进行。
+- **cn_old**: 原始 `perfbook_cn` 的 `zh-cn` 分支归档（末端 `27823934`，66 个提交）。只在需要查看历史决策、提交说明或旧版本译文时使用，例如 `git log eed74272..cn_old`、`git show cn_old:某文件`、`git diff cn_old cn -- 某文件`。它不是工作分支，不作为合并目标；压平后 `cn` 与它的文件树只在导入时相同，之后会用各自的新提交分开。
+- **zh-cn**: 旧仓库 `perfbook_cn` 及其旧文档、旧 workflow 中使用的分支名。在当前仓库中工作分支是 `cn`，不要把文档或脚本里的 `zh-cn` 当作当前分支名。
 
-### Update Workflow
+### 追踪上游、合并与补译流程
 
-When the English source is updated:
+`cn` 与上游 `master` 必须保持同一条祖先链，不能靠复制文件来“同步”。每次同步按以下步骤进行：
 
 ```bash
-# 1. Switch to master and pull upstream changes
-git checkout master
-git pull origin master
+# 0. 工作区必须干净；可选先留一个恢复点
+git status
+git branch backup/cn-before-sync
 
-# 2. Switch to zh-cn and merge English updates
-git checkout zh-cn
+# 1. 更新上游英文 master，并保留同步前的 master 供比较
+OLD_MASTER=$(git rev-parse master)
+git switch master
+git fetch origin
+git merge --ff-only origin/master
+
+# 2. 回到翻译分支并合入上游
+git switch cn
 git merge master
 
-# 3. Resolve conflicts — these are the parts that need translation updates
-#    Only the changed English paragraphs need re-translation
+# 3. 审阅上游改动并处理冲突（详见下文，不能只处理冲突）
+git log --oneline "$OLD_MASTER"..master
+git diff --stat "$OLD_MASTER"..master
 
-# 4. Build and verify
+# 4. 补译/修订后构建验收（见“翻译质量”和“构建验收”）
 make 1c
 
-# 5. Commit the merge + translation updates
+# 5. 确认 diff 只包含本意修改后提交 merge commit
+git status
+git add <files>
 git commit
 ```
 
-The merge conflicts will pinpoint exactly which content changed and needs translation adjustment.
+**关键原则：不能只解决冲突，更不能批量选择“保留当前中文”。** 冲突只标记双方在同一处都有改动；相当一部分上游新增或改写会无冲突合入，表现为英文新段落直接混进译文，或旧译文与新原文语义已经不一致。每次同步都必须：
+
+- 用上面的 `git log`、`git diff`（包括 `git diff "$OLD_MASTER"..master -- '*.tex'` 和 `git status` 中自动合入的文件）审阅本轮上游全部变更；**没有冲突的文件也必须检查**。
+- 补译上游新增或改写的正文、章节标题、题注、脚注、表格、列表标签和 Quick Quiz 问答；修订被上游纠正或含义已变化的旧译文。
+- 保留 `\label`、`\ref`/`\cref`、`\cite`、索引参数、数学公式、宏调用和代码；除非上游本身修改了它们，不要为了中文通顺而改结构。若上游调整了宏或环境（例如 `\pct`、`\IfCleverefTF`），译文也要随新定义更新并实际编译验证。
+- 非正文上游资产（`CodeSamples/`、`.bib`、`.dat`、`.svg`/`.eps`、字体等）采用上游版本，不把英文代码、数据或图片“翻译”成本地分叉版本。只有为中文排版所需的构建脚本/UI 定制才保留本地改动。
+- 特别检查上游对 `Makefile`、`perfbook-lt.tex`、`qqz.sty`、`utilities/runlatex.sh`、`utilities/runfirstlatex.sh` 等构建链文件的更新：吸收上游修复，同时保留 xelatex、CJK 字体、多轮收敛、Quick Quiz 中文界面等定制。若两边修改同一段，按新上游结构重新落地，而不是机械回退到旧中文脚本。
+- 合并后搜索/浏览被改动的章节，确认无残留英文正文（有意保留的英文术语、代码、引用、URL 除外），再执行下文的构建验收，最后提交 merge commit。
 
 ### Translation Conventions
 
@@ -185,6 +211,13 @@ The merge conflicts will pinpoint exactly which content changed and needs transl
 - **With `\IX{}` index macros**: `\IX{term}` renders "term" as visible text AND creates an index entry. When a term has both `\IX{}` and Chinese annotation, use `中文（\IX{term}）` — this renders as `中文（term）` and preserves the index. Never use the reverse format `\IX{term}（中文）`.
 - **Annotation status**: First-occurrence annotations have been applied to all chapters (toolsoftrade was already compliant). The terms in the translation table below are annotated at their first occurrence in each chapter with `中文（English）` format.
 
+**术语一致性与权威来源（重要）：**
+
+- **本文件的翻译表、“Keep English” 表和后续统一决定是 `cn` 分支的权威规范**，优先于仓库中的旧配置文件和旧文档。同一个英文术语出现多种译法时，按本表统一并在相关段落/章节同批修正，不要引入新的同义词。
+- 后续质量轮次已统一并在正文强制执行的规则包括：`lock → 锁`、`locking → 加锁`、`deadlock → 死锁`、`livelock → 活锁`、`starvation → 饥饿`、`hazard pointer → 风险指针`、`reference counting → 引用计数`、`sequence lock → 顺序锁`、`memory barrier → 内存屏障`、`memory ordering → 内存排序`、`per-thread → 每线程`、`fastpath → 快速路径`、`thread → 线程`、`counter → 计数器`、`race condition → 竞态条件`、`HTM/STM/TM` 保持大写。**除首次出现的中文（English）标注、`\co{...}`、宏参数、代码和直接引用外，不要在中文正文中把 `lock`/`deadlock` 等术语留着英文不译，也不要随性混用 “lock” 与 “锁”。**
+- `CPU`、`per-CPU`、`RCU`、`grace period`、`cache line`、`store`/`load`、`NUMA`、`futex` 按 “Keep English” 表保留英文（首次出现的中文说明按上一条规则处理）。`per-CPU` 是后期质量阶段明确决定保留英文的术语。
+- **`terms.yaml` 和 `config.yaml` 不是权威术语来源。** 它们是已移除的 translate-engine 实验留下的文件，后来没有随质量决策同步：例如 `terms.yaml` 仍把 `thread`、`counter` 默认列为保留英文，与本文件及后期统一结果冲突；`config.yaml` 的 `pdf_variants` 还缺 `lt`。不要依据这些旧条目否定本文件规则或运行不存在的检查脚本。若以后修复这两个文件，应同步更新本节。
+
 **Translation table (translate to Chinese):**
 
 *Synchronization & locking:*
@@ -197,6 +230,8 @@ The merge conflicts will pinpoint exactly which content changed and needs transl
 | Unfairness | 不公平 | |
 | Convoy | 护送效应 | lock convoy |
 | Lock / Locking | 锁 / 加锁 | |
+| Per-thread | 每线程 | 后期质量轮次统一 |
+| Fastpath | 快速路径 | 后期质量轮次统一 |
 | Exclusive Lock | 互斥锁 | |
 | Reader-Writer Lock | 读写锁 | |
 | Spinlock | 自旋锁 | |
@@ -229,6 +264,7 @@ The merge conflicts will pinpoint exactly which content changed and needs transl
 | English | Chinese | Notes |
 |---------|---------|-------|
 | Memory Barrier | 内存屏障 | |
+| Memory Ordering | 内存排序 | 后期质量轮次统一 |
 | Full Memory Barrier | 完整内存屏障 | |
 | Read Memory Barrier | 读内存屏障 | |
 | Write Memory Barrier | 写内存屏障 | |
@@ -270,6 +306,7 @@ The merge conflicts will pinpoint exactly which content changed and needs transl
 | English | Chinese | Notes |
 |---------|---------|-------|
 | Hash Table | 哈希表 | |
+| Counter | 计数器 | 泛指计数结构/变量时；具体名称按上下文 |
 | Statistical Counter | 统计计数器 | |
 | Limit Counter | 限值计数器 | |
 
@@ -278,6 +315,7 @@ The merge conflicts will pinpoint exactly which content changed and needs transl
 | English | Chinese | Notes |
 |---------|---------|-------|
 | Thread | 线程 | |
+| Handler | 处理程序 | signal handler → 信号处理程序；interrupt handler → 中断处理程序 |
 | Quick Quiz | 快速测验 | |
 | Heisenbug | 海森bug | 音译+保留bug |
 | Mandelbrot Set | 曼德博集合 | |
@@ -292,24 +330,44 @@ The merge conflicts will pinpoint exactly which content changed and needs transl
 | cache line | Hardware term, universally used in English |
 | store / load | Memory model core terms, keep English in all chapters |
 | NUMA | Hardware architecture term, universally used in English |
-| lock | Commonly kept in English alongside Chinese 锁 in technical context |
+| CPU / per-CPU | 架构缩写/项目统一用法，保留英文 |
 | futex | Linux-specific primitive |
 
-**Human translation reference:**
+**Human translation reference（可选的人工译本参考）:**
 
-`zh.txt` in the repo root is a text export of the published Chinese translation (《深入理解并行编程》, 电子工业出版社, 2017, translated by 鲁阳 and 谢宝友). It covers an older version of perfbook (chapters 1–17 + appendices, ~24K lines).
+`zh.txt` 是已出版中文译本《深入理解并行编程》（电子工业出版社，2017，鲁阳、谢宝友译）的文本导出，覆盖较旧的 perfbook（第 1–17 章及附录，约 24K 行）。**但当前 `cn` / `cn_old` 的提交树和工作区中都没有这个文件，它没有被 git 跟踪。** 本节只在本地另行提供了 `zh.txt` 时适用；找不到就跳过，不要因此阻塞翻译，也不要在提交说明或文档中假称已对照过它。
 
-How to use as reference when translating or reviewing:
+如果本地存在该文件，可按以下方式使用：
 - **Chapter mapping** (zh.txt line numbers): Ch1=597, Ch2=860, Ch3=1388, Ch4=1879, Ch5=2328, Ch6=3493, Ch7=4727, Ch8=5899, Ch9=6053, Ch10=8450, Ch11=9491, Ch12=10881, Ch13=12541, Ch14=12888, Ch15=14107, Ch16=15159, Ch17=15350
-- **Use for**: Natural phrasing, sentence flow, paragraph structure, term choices
-- **Cautions**: Based on an older perfbook version — sections may have been added, removed, or rewritten. Always verify against the current English source (master branch) before adopting phrasing.
-- **Do NOT blindly copy**: The AI translation follows the current English text structure. Only adopt human translation phrasing where the English source content is unchanged.
+- **Use for**: Natural phrasing, sentence flow, paragraph structure, term choices；后期多轮质量提升曾逐章用它改善表达。
+- **Cautions**: It is based on an older perfbook version — sections may have been added, removed, or rewritten. Always verify against the current English `master` before adopting phrasing.
+- **Do NOT blindly copy**: The AI translation follows the current English text structure. Only adopt human translation phrasing where the current English source content is unchanged; the human reference is subordinate to 当前英文原文 and to the terminology decisions above. Old translation errors must not be reintroduced.
 
 **Translation method for large files:**
 - Use `Edit` tool (NOT `Write`) to translate paragraph by paragraph
-- Read 200-300 lines at a time, Edit each prose paragraph
+- Read 200-300 lines at a time, edit each prose paragraph
 - This avoids timeout issues with large files
-- When improving existing translations, read corresponding section from `zh.txt` for reference on natural phrasing
+- When improving existing translations, read the corresponding section of a locally available `zh.txt` for natural phrasing; if it is unavailable, review against current English `master` and the terminology table instead
+- 翻译/修改后不要立即提交：按下一节做多轮审校，并查看 `git diff` 确认没有破坏 LaTeX 结构、漏段或重复段
+
+### 翻译质量：信、雅、达（后期质量轮次的固化策略）
+
+`cn_old` 的历史表明，初译完成只是起点：后期又经过补漏（`7040bcb5`、`6b283c70`、`f0705212`、`9a7f2539`、`d0cfe45e`）、参照人工译本润色（`87fc247a` 至 `4b10b70b` 的逐章修订）以及按“信、雅、达”集中修复（`4a1eedc8`、`6c5622b6`、`c2b24603`、`f8884d3d`）。每次新译、修订或上游合并后，都要把下面的检查作为提交前自检；**构建通过不等于翻译完成**。
+
+- **信（忠实原文）**：逐段对照当前英文 `master`。不漏译、不误译、不添加原文没有的技术判断，保持条件、否定、数量、因果、范围和作者语气。逐项扫描容易漏掉的正文、标题、题注、脚注、表格列头/单元格、`\item[]` 标签、Quick Quiz 问题和答案、附录。多义短语按上下文理解，历史上曾出现 `first time` 误作“一来”、`in secret` 误译作“闭源”、`keypunch` 未译为“打孔机”等错误。改完后再对照一次，避免润色时改变原意。
+- **雅（自然中文）**：消除翻译腔——滥用被动语态、连续“的”字堆叠、过长定语、机械照搬英文语序、生硬的名词化。优先拆句、改用主动语态和自然的中文技术表达，但不要为了“雅”牺牲技术准确性或作者原有的幽默、反讽和语气。
+- **达（清晰一致）**：逻辑关系、指代和修饰范围明确；同一概念术语统一；平行结构一致；长句适当拆分；中文标点、数字、单位规范。不要中英混排成句，也不要只替换术语却留下不通顺的英文式句子。
+- **默认审校顺序**：①逐段对照原文补漏纠错 → ②统一术语 → ③按“信、雅、达”去翻译腔和重构句式 → ④检查 LaTeX、索引/交叉引用与构建。修改时尽量逐段小步处理并查看 diff，不要用一次全局搜索替换代替上下文审校；批量替换必须复查代码、宏、数学环境和词义会随上下文变化的词（如 `counter`、`handler`、`load`）。
+- **禁止“看起来像中文就通过”**：未翻译的英文段落、只翻译标题/题注、只翻译第一段、保留旧译而漏掉上游新增句子，都必须在提交前清除。可以采用搜索或脚本辅助定位候选，但最终必须人工/逐段阅读确认。
+
+### 过期配置、脚本与参考资料（避免走旧路）
+
+仓库里保留了一些旧实验或旧仓库的产物，它们不代表当前可执行能力或规范：
+
+- **translate-engine 已移除**：提交 `437659e7` 删除了 `.translate-engine` 子模块并简化 CI 为仅构建，`65f1021e` 曾加入的质量检查 job 也已移除。`.translate-engine/scripts/check_terms.py`、`check_progress.py`、`translation_memory.py`、`translate.py`、pre-commit 质量钩子等在当前树中都不存在，不要把这些命令写进操作流程或声称已运行。当前没有自动术语门禁；术语与质量由本文件的规则和审阅保证。
+- **`terms.yaml`、`config.yaml` 是旧配置**：当前仍是仓库文件，但不由任何现存脚本强制，且已经与后期决策漂移（见上文“术语一致性与权威来源”）。`config.yaml` 中的 `pdf_variants` 还漏了 `lt`，质量门禁配置也没有对应实现。它们只能作为历史资料；修复之前不得作为 CLAUDE.md 规则的替代。
+- **`docs/translation-lessons.md` 是经验记录，不是可执行手册**：其中的翻译质量原则、错误类型和“信雅达”思路有参考价值，但工具链、命令（`.translate-engine/...`）、分支名（`zh-cn`）、`git subtree pull --prefix=source upstream master`、`conventions/`、`translate-engine/CLAUDE.md` 等路径/流程已过期或从未存在于当前仓库。不要照抄执行；若引用，只引用其翻译质量经验，并以本文件和当前仓库文件为准。
+- **旧工作流的分支名未更新**：`.github/workflows/build-chinese.yml` 当前仍监听 `zh-cn` 而不是 `cn`，其中的路径也沿用旧仓库名。除非 workflow 已随任务更新，否则在 `cn` 上的推送不会触发它。详见下面的构建验收。
 
 ### Build Notes for Chinese Translation
 
@@ -324,6 +382,19 @@ How to use as reference when translating or reviewing:
 | `make a4` | `perfbook-a4.pdf` | 2-column A4 | ~715 |
 | `make eb` | `perfbook-eb.pdf` | 1-column ebook | ~1555 |
 
+上表是本地 `make` 的输出文件名。CI 在构建后统一加 `_cn` 后缀（如 `perfbook_cn.pdf`、`perfbook-1c_cn.pdf`），不要把这个重命名当成 Makefile 的默认输出。
+
 **CJK-specific build issues:**
-- Chinese typesetting with xelatex requires more LaTeX passes for cross-reference convergence than the English original. `utilities/runlatex.sh` has been patched to run one extra pass after warnings stabilize.
-- The `eb` (ebook) format has a smaller page size. Code listings using `\ebresizeverb{}` may need smaller scale factors than the English version to avoid "Float too large for page" warnings. When adding new code listings, test with `make eb` to verify fit.
+- **引擎与字体检查**：`cn` 的 `Makefile` 默认 `LATEX ?= xelatex`，对 xelatex 跳过只适用于 pdflatex 的 `newtx` 字体检查；`utilities/runfirstlatex.sh` 也跳过该检查，并把 `Fatal fontspec error` 当作致命错误。合并上游时不要把这些 CJK 适配回退成 pdflatex/newtx 逻辑。
+- **收敛轮次**：中文排版在交叉引用警告稳定后还需要额外一轮编译，`utilities/runlatex.sh` 已为此打补丁。若上游重写该循环，必须保留等价行为，并以日志中不再要求重跑为准。
+- **`eb` 版页面更小**：使用 `\ebresizeverb{}` 的长代码清单可能需要比英文版更小的缩放比例，否则会出现 “Float too large for page”。新增/修改代码清单或调整模板后要实际构建 `make eb` 并查看日志，不能只看退出码。
+- **转义与宏**：中文正文中的百分号写作 `\%`（历史提交 `d0cfe45e` 修复了 `toyrcu.tex` 新增段落中 `\pct` 导致的 XeTeX 错误）。不要为排版方便全局替换 `%`、反斜杠或宏参数；修改后检查生成的 `.tex`/日志。
+- **不要引入当前构建环境没有的字体/宏包**：例如 `arydshln` 曾被尝试用于 `styleguide`，因构建环境不可用而在 `010617b8`、`d0cfe45e` 中移除。优先沿用上游已有宏包，确有需要时先确保本地和 CI 镜像都可安装并实际编译通过。
+
+**构建验收（提交/合并前必须执行）：**
+
+1. **最低门槛**：任何译文改动后至少完整运行 `make 1c`；检查命令是否成功、目标 PDF 是否更新，并浏览 `.log` 中的错误、未解析引用、缺字和字体告警。不要只断言“已构建”。
+2. **重大改动**：新增/调整代码清单、题注、表格、宏、字体或页面布局后，至少额外验证 `make eb`；合并上游 `master` 或修改构建脚本后，应检查全部六个目标：`make`/`make 2c`、`make 1c`、`make lt`、`make hb`、`make a4`、`make eb`，确认对应 PDF 都实际生成（`pdfinfo` 可检查页数）。
+3. **CI 不是验收替代品**：当前 `.github/workflows/build-chinese.yml` 的触发分支仍是旧的 `zh-cn`，在 `cn` 上推送不会自动运行（除非 workflow 已修复）；其 “Build all PDF variants” 步骤设置了 `continue-on-error: true`，单条 `make ... || true` 以及代码样例构建也吞掉了错误。**即使 workflow 显示绿色，也不代表 PDF 构建成功或译文正确**；必须查看步骤日志和上传的 `*_cn.pdf` artifact，或更可靠地在本地完成上述构建。
+4. 如果任务本身要修复 CI：把中文 workflow 的触发分支和硬编码路径更新到当前仓库/`cn` 分支，去掉或收紧 `|| true`/`continue-on-error`，并同步更新本节和上文的过期工具说明。不要谎称现有 CI 已做质量门禁——它目前只做构建，且构建错误也可能被掩盖。
+5. `config.yaml` 中的 `pdf_variants` 缺少 `lt`，不能当作目标清单；以 `Makefile` 和本节的六目标表为准。合并上游后若目标名或文件名有变化，先更新本表和 workflow，再继续翻译。
