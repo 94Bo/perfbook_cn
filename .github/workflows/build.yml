@@ -14,86 +14,32 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
-  # CJK layout can produce layout-only warnings (Float too large /
-  # Overfull hbox).  Let make finish; pdfinfo verification below is the
-  # real acceptance check.
-  WARNEXIT: "0"
-
 jobs:
   build:
-    name: Build bilingual PDF
+    name: Build debug artifact (it_work.txt)
     runs-on: ubuntu-latest
-    container:
-      image: akiyks/perfbook-build:latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Configure git safe directory
-        run: git config --global --add safe.directory "${{ github.workspace }}"
-
-      - name: Install CJK fonts and XeLaTeX
+      # NOTE: PDF generation is temporarily DISABLED to debug the release flow
+      # quickly.  Instead of the slow LaTeX build we emit a tiny placeholder
+      # it_work.txt and release that.  To restore the real PDF build later:
+      #     git show 21518a3:.github/workflows/build.yml
+      - name: Create it_work.txt (PDF build disabled)
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            texlive-xetex \
-            texlive-lang-chinese \
-            fonts-noto-cjk \
-            tex-gyre \
-            poppler-utils \
-            texlive-latex-extra \
-            texlive-fonts-recommended
+          {
+            echo "it works"
+            echo "commit: ${{ github.sha }}"
+            echo "ref:    ${{ github.ref }}"
+            echo "run_id: ${{ github.run_id }}"
+            echo "built:  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > it_work.txt
+          echo "=== it_work.txt ==="
+          cat it_work.txt
 
-      - name: Install ctex package via tlmgr
-        run: |
-          tlmgr install ctex || true
-          kpsewhich ctexhook.sty || echo "ctexhook.sty not found"
-
-      - name: Verify latexpand
-        run: |
-          which latexpand
-          latexpand --version
-
-      - name: Install steel-city-comic font
-        run: |
-          mkdir -p /usr/local/share/fonts/
-          cp fonts/steel-city-comic.regular.ttf /usr/local/share/fonts/
-
-      - name: Build all bilingual PDF variants
-        run: |
-          make perfbook.pdf
-          make perfbook-1c.pdf
-          make perfbook-lt.pdf
-          make perfbook-hb.pdf
-          make perfbook-a4.pdf
-          make perfbook-eb.pdf
-
-      - name: Rename PDFs with _cn suffix
-        run: |
-          for f in perfbook*.pdf; do
-            [ -f "$f" ] || continue
-            mv "$f" "${f%.pdf}_cn.pdf"
-          done
-
-      - name: Verify PDFs
-        run: |
-          echo "=== Built bilingual PDFs ==="
-          ls -lh *_cn.pdf
-          for f in *_cn.pdf; do
-            pages=$(pdfinfo "$f" | grep '^Pages' | awk '{print $2}')
-            echo "$f: $pages pages"
-          done
-
-      - name: Upload PDF artifacts
+      - name: Upload it_work.txt artifact
         uses: actions/upload-artifact@v5
-        if: always()
         with:
-          name: perfbook-bilingual
-          path: "*_cn.pdf"
-          retention-days: 30
+          name: it-work
+          path: it_work.txt
           if-no-files-found: error
 
   release:
@@ -104,16 +50,26 @@ jobs:
     if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: write
+    # Explicit GH_* context stops the gh CLI from discovering the repo via git
+    # (which fails with "fatal: not a git repository" when there is no checkout).
+    # GH_TOKEN is required for creating/deleting releases and tags.
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      GH_HOST: github.com
     steps:
-      - name: Download PDF artifacts
+      # Provide a real git checkout as well, so gh always has repo context even
+      # if it falls back to git for any code path.
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Download it_work.txt artifact
         uses: actions/download-artifact@v5
         with:
-          name: perfbook-bilingual
+          name: it-work
           path: dist
 
       - name: Delete all previous releases and tags
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           repo="${{ github.repository }}"
@@ -131,24 +87,23 @@ jobs:
           done
 
       - name: Create the single latest release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           sha="${{ github.sha }}"
           short_sha="$(printf '%s' "$sha" | cut -c1-8)"
           date_utc="$(date -u +%Y-%m-%d)"
           {
-            echo "## Perfbook 中文双语版"
+            echo "## Perfbook debug release (it_work.txt)"
             echo
             echo "- Commit: \`${short_sha}\`"
             echo "- Built (UTC): ${date_utc}"
             echo "- Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo
-            echo "Auto-generated from the \`master\` branch. Only the latest build is kept as a release; older releases are removed automatically."
+            echo "Debug build: PDF generation is disabled and a placeholder \`it_work.txt\` is released instead."
+            echo "Only the latest build is kept as a release; older releases are removed automatically."
           } > notes.md
-          gh release create latest dist/*_cn.pdf \
+          gh release create latest dist/it_work.txt \
             --target "$sha" \
-            --title "Perfbook 中文双语版 · ${date_utc} (${short_sha})" \
+            --title "Perfbook debug · ${date_utc} (${short_sha})" \
             --notes-file notes.md \
             --latest
