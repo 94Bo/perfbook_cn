@@ -1,0 +1,50 @@
+% Minimal glossary fallback for the TeX4ht spike.
+%
+% The pinned glossaries/glossaries-extra packages in perfbook-lt.tex fail
+% while being loaded by XeTeX under TeX4ht (before any book content is read).
+% TeX4ht/HTML has no use for the glossaries index machinery, so keep the
+% book's acronym accessor macros but store the entries in simple macros.
+\makeatletter
+\newcommand{\epub@acrstore}[3]{%
+  \expandafter\gdef\csname epub@acrshort@#1\endcsname{#2}%
+  \expandafter\gdef\csname epub@acrlong@#1\endcsname{#3}%
+}
+\let\newacronym\epub@acrstore
+\let\newabbreviation\epub@acrstore
+\newcommand{\epub@acrget}[2]{%
+  \ifcsname epub@acr#1@#2\endcsname
+    \csname epub@acr#1@#2\endcsname
+  \else
+    \errmessage{Unknown EPUB acronym #2}%
+  \fi
+}
+\newcommand{\epub@acrshort}[1]{\epub@acrget{short}{#1}}
+\newcommand{\epub@acrlong}[1]{\epub@acrget{long}{#1}}
+\newcommand{\epub@acrshortpl}[1]{\epub@acrget{short}{#1}s}
+\newcommand{\epub@acrlongpl}[1]{\epub@acrget{long}{#1}s}
+\newcommand{\gls}{\@ifstar\epub@acrshort\epub@acrshort}
+\newcommand{\glspl}{\@ifstar\epub@acrshortpl\epub@acrshortpl}
+\newcommand{\Gls}{\@ifstar\epub@acrshort\epub@acrshort}
+\newcommand{\Glspl}{\@ifstar\epub@acrshortpl\epub@acrshortpl}
+\newcommand{\glsxtrshort}{\@ifstar\epub@acrshort\epub@acrshort}
+\newcommand{\glsxtrlong}{\@ifstar\epub@acrlong\epub@acrlong}
+\newcommand{\glsxtrshortpl}{\@ifstar\epub@acrshortpl\epub@acrshortpl}
+\newcommand{\glsxtrlongpl}{\@ifstar\epub@acrlongpl\epub@acrlongpl}
+\newcommand{\glsreset}[1]{}
+\newcommand{\glsresetall}{}
+\newcommand{\glsunsetall}{}
+\newcommand{\glsuseri}[1]{}
+\newcommand{\glsuserii}[1]{}
+\newcommand{\glsuseriii}[1]{}
+\newcommand{\newabbreviationstyle}[3]{}
+\newcommand{\renewabbreviationstyle}[3]{}
+\newcommand{\setabbreviationstyle}[2][]{}
+\newcommand{\makeglossaries}{}
+% fvextra's TeX4ht hook restores a token whose backing macro is not set in
+% this setup.  A normal interword space is the intended rendering here.
+\providecommand{\FV@Space}{\ }
+\AtBeginDocument{%
+  \def\FV@Space{\ }%
+  \def\FV@DefFVSpace{\def\FV@Space{\space}}%
+}
+\makeatother

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Run the user-level EPUBCheck with Linux Java when available, otherwise the
+# Windows OpenJDK already reachable through WSL interop.
+set -euo pipefail
+
+jar="$HOME/.local/opt/epubcheck-5.4.0/epubcheck-5.4.0/epubcheck.jar"
+if command -v java >/dev/null 2>&1; then
+  exec java -jar "$jar" "$@"
+fi
+
+java_exe="${EPUBCHECK_JAVA:-/mnt/c/Users/Bo/scoop/apps/openjdk/current/bin/java.exe}"
+args=()
+for arg in "$@"; do
+  if [[ "$arg" != -* && -e "$arg" ]]; then
+    args+=("$(wslpath -w "$arg")")
+  else
+    args+=("$arg")
+  fi
+done
+exec "$java_exe" -jar "$(wslpath -w "$jar")" "${args[@]}"
