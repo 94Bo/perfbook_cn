@@ -8,8 +8,8 @@
 \epigraph{辉煌的未来已成过去。}{David Maraniss}
 
 根据多年的经验，回首过去的岁月总是那么简单而纯真。
-21世纪初，最大的无知表现在：大多数人对\IXr{Moore's Law}
-即将无法继续带来传统CPU时钟频率提升这一事实浑然不知。
+而21世纪初大体上还没有意识到，\IXr{Moore's Law}
+即将无法继续带来当时惯常的CPU时钟频率提升。
 当然，偶尔也有关于技术极限的警告，但这样的警告已经发出了数十年。
 怀着这样的心态，请考虑以下几种情景：
 
@@ -56,7 +56,7 @@
 \item	一切照旧
 	(\cref{fig:future:More of the Same})，以及
 \item	撞向内存墙的碰撞试验假人
-	(\cref{fig:future:Crash Dummies Slamming into the Memory Wall})。
+	(\cref{fig:future:Crash Dummies Slamming into the Memory Wall})，
 \item	令人惊叹的加速器
 	(\cref{fig:future:Astounding Accelerators})。
 \end{enumerate}
@@ -74,8 +74,8 @@
 	因此，这一情景被称为``单处理器至上''，
 	字面意思是单处理器高于一切。
 
-	这些单处理器系统将只受到指令开销的影响，因为\IXpl{memory barrier}、
-	缓存抖动和竞争不会影响单CPU系统。
+	这些单处理器系统将只受到指令开销的影响，因为内存屏障
+	（\IXpl{memory barrier}）、缓存抖动和竞争不会影响单CPU系统。
 	在这一情景中，RCU仅对小众应用有用，例如
 	与\IXacrpl{nmi}交互。
 	目前还不清楚一个缺少RCU的操作系统是否会觉得有必要采用它，
@@ -88,10 +88,10 @@
 确实极不可能！
 但更广泛的软件社区不愿接受他们需要拥抱并行性这一事实，
 还需要一段时日，这个社区才会得出结论：
-\IXaltr{Moore's-Law}{Moore's Law}带来的CPU时钟频率提升这顿``免费午餐''
+\IXaltr{Moore's-Law}{Moore's Law}带来的CPU核心时钟频率提升这顿``免费午餐''
 确实已经彻底结束了。
 永远不要忘记：
-信念是一种情感，而不是理性技术思考的结果！
+信念是一种情感，未必是理性技术思考过程的产物！
 
 \subsection{多线程狂热}
 \label{sec:future:Multithreaded Mania}
@@ -102,26 +102,26 @@
 	单处理器至上有一种不那么极端的变体，即具有硬件多线程的单处理器，
 	事实上，多线程CPU现在已经是许多台式和笔记本电脑系统的标配。
 	最激进的多线程CPU共享所有级别的缓存层次结构，
-	从而消除了CPU间的\IXh{memory}{latency}，
+	从而消除了CPU间的内存延迟（\IXh{memory}{latency}），
 	相应地也大大降低了传统同步机制的性能损失。
-	然而，多线程CPU仍然会因竞争和内存屏障（memory barrier）导致的
+	然而，多线程CPU仍然会因竞争和内存屏障导致的
 	流水线停顿而产生开销。
 	此外，由于所有硬件线程共享所有级别的缓存，
 	单个硬件线程可用的缓存只是等效单线程CPU上缓存的一小部分，
 	这可能会降低大量使用缓存的应用程序的性能。
 	还存在一种可能性，即有限的可用缓存将导致基于RCU的算法
-	因其 grace period 引起的额外内存消耗而遭受性能损失。
+	因其 grace period（宽限期）引起的额外内存消耗而遭受性能损失。
 	调查这种可能性是未来的工作。
 
 	然而，为了避免这种性能下降，许多多线程CPU和多CPU芯片
 	至少在某些缓存级别上按每个硬件线程进行分区。
 	这增加了每个硬件线程可用的缓存量，
-	但重新引入了硬件线程间传递缓存行的内存延迟。
+	但重新引入了硬件线程间传递 cache line（缓存行）的内存延迟。
 \end{quote}
 
-最终，我们都知道这个故事是如何发展的：
+而且我们都知道这个故事是如何发展的：
 单个芯片上有多个多线程核心，插在单个插槽中，
-对较少的活跃线程数有不同程度的优化。
+并针对每个核心较少的活跃线程数进行了不同程度的优化。
 问题是，未来的共享内存系统是否总是能装入单个插槽中。
 
 \subsection{一切照旧}
@@ -140,11 +140,11 @@
 \end{quote}
 
 而变化正是\IXr{Moore's Law}仍在提供的不断提升的集成度。
-但从长远来看，到底是什么？
+但从长远来看，会是哪一种？
 在每个芯片上放置更多的CPU？
 还是更多的I/O、缓存和内存？
 
-服务器似乎在选择前者，而片上系统（SoC）的嵌入式系统则继续选择后者。
+服务器似乎在选择前者，而片上嵌入式系统（SoC）则继续选择后者。
 
 \subsection{撞向内存墙的碰撞试验假人}
 \label{sec:future:Crash Dummies Slamming into the Memory Wall}
@@ -154,7 +154,7 @@
 \epsfxsize=3in
 \epsfbox{future/latencytrend}
 % from Ph.D. thesis: related/latencytrend.eps
-\caption{Sequent计算机每次本地内存引用的指令数}
+\caption{Sequent计算机每次本地内存引用所对应的指令数}
 \label{fig:future:Instructions per Local Memory Reference for Sequent Computers}
 \end{figure}
 
@@ -197,11 +197,11 @@
 	可以安全地说Linux属于前一类。
 \end{quote}
 
-一方面，这段话未能预见到缓存预热的问题，即RCU
-在承受大量高强度更新写负载时可能遭受的性能损失，
-大概是因为当时看来RCU不太可能用于这种工作负载。
-实际上，\co{SLAB_TYPESAFE_BY_RCU}已在许多实例中投入使用，
-在这些情况下否则会出现缓存预热问题，sequence locking也是如此。
+一方面，这段话未能预见到RCU在更新强度很高的工作负载中
+可能遇到的缓存热度问题，部分原因是当时看来RCU不太可能真的
+用于这类工作负载。
+实际上，在原本会因这些缓存热度问题而棘手的许多场景中，
+\co{SLAB_TYPESAFE_BY_RCU}已被投入使用，顺序锁也是如此。
 另一方面，这段话也未能预见到RCU会被用于减少调度延迟或用于安全目的。
 
 本书生成的大部分数据是在一个八插槽系统上收集的，

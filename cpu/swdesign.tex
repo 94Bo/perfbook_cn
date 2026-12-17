@@ -15,7 +15,7 @@
 中比率的数值至关重要，因为它们限制了并行应用程序的效率。
 为了弄清这一点，我们假设一款并行程序使用\IXacr{cas}操作来进行线程间通信。
 假设进行通信的线程不是与自身而是主要与其他线程通信，
-那么CAS操作通常会涉及cache miss。
+那么CAS操作通常会涉及缓存未命中。
 进一步假设对应每次CAS通信操作的工作需要消耗300\,ns，
 这足以计算几个浮点超越函数。
 其中一半的执行时间将消耗在CAS通信操作上，
@@ -39,7 +39,7 @@
 		只能使用分布式系统。
 	\item	大型共享内存系统的每单位计算成本
 		往往高于小型系统。
-	\item	大型共享内存系统的cache miss延迟
+	\item	大型共享内存系统的缓存未命中延迟
 		往往比小型系统大得多。
 		要看到这一点，请比较
 		\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
@@ -71,14 +71,14 @@
 
 这一课应该非常明了：
 并行算法必须将每个线程设计成尽可能独立运行的线程。
-越少使用线程间通信手段——比如\IX{atomic}操作、lock或者其他消息传递方法——
+越少使用线程间通信手段——比如\IXalt{原子}{atomic}操作、锁或者其他消息传递方法——
 应用程序的性能和可扩展性就越好。
 这种方法将在\cref{chp:Counting}中初步涉及，
 在\cref{chp:Partitioning and Synchronization Design}中深入探讨，
 并在\cref{chp:Data Ownership}中推向其逻辑极致。
 
 另一种方法是确保任何共享都是读多写少的，
-这允许CPU的cache复制读多写少的数据，
+这允许CPU的缓存复制读多写少的数据，
 从而使所有CPU都能快速访问。
 这种方法在\cref{sec:count:Eventually Consistent Implementation}中初步涉及，
 并在\cref{chp:Deferred Processing}中更深入地探讨。

@@ -9,15 +9,35 @@
 
 避免并发引用计数问题的一种方法是将引用计数器
 内翻实现，即不是递增存储在数据元素中的整数，
-而是在每 CPU（或每线程）列表中存储指向该数据元素的指针。
+而是在per-CPU（或每线程）列表中存储指向该数据元素的指针。
 这些列表中的每个元素称为
-\emph{\IX{hazard pointer}}~\cite{MagedMichael04a}。\footnote{
+\emph{\IXalt{风险指针}{hazard pointer}}~\cite{MagedMichael04a}。\footnote{
 	也由其他人独立发明~\cite{HerlihyLM02}。}
 给定数据元素的``虚拟引用计数器''的值可以通过计算引用该元素的
 风险指针数量来获得。
-因此，如果该元素已经对读者不可访问，
-并且不再有任何风险指针引用它，
-那么该元素就可以安全释放。
+
+\begin{figure}
+\centering
+\resizebox{3in}{!}{\includegraphics{defer/hazptr}}
+\caption{引用计数与风险指针}
+\label{fig:defer:Reference Counting vs. Hazard Pointers}
+\end{figure}
+
+这种安排如\cref{fig:defer:Reference Counting vs. Hazard Pointers}所示：
+左侧展示传统的引用计数（使用对象内部的\co{->refctr}字段），
+右侧展示风险指针，其中每个CPU的指针引用某个特定结构，
+或者为\co{NULL}指针。
+两种情况下，相应对象都有两个引用：
+一个来自CPU~0，另一个来自CPU~2。
+
+风险指针相对于传统引用计数的最大优势在于，
+更新风险指针是低开销的CPU本地操作。
+相比之下，更新传统引用计数器通常需要昂贵的原子操作，
+这些操作还可能遭遇代价高昂的缓存未命中。
+因此，风险指针可以看作引用计数的一种可扩展替代方案~\cite{McKenney:2013:SDS:2483852.2483867}。
+但凡事皆有代价，风险指针相应的代价是：
+不存在高效、低延迟的机制来判断
+对给定对象的风险指针引用数量何时降为零。
 
 \begin{listing}
 \input{CodeSamples/defer/hazptr@record_clear.fcv}
@@ -25,7 +45,7 @@
 \label{lst:defer:Hazard-Pointer Recording and Clearing}
 \end{listing}
 
-当然，这意味着风险指针的获取必须非常小心地进行，
+当然，这也意味着风险指针的获取必须非常小心地进行，
 以避免与并发删除的破坏性竞争。
 \begin{fcvref}[ln:defer:hazptr:record_clear]
 一种实现如\cref{lst:defer:Hazard-Pointer Recording and Clearing}所示，
@@ -123,11 +143,11 @@
 由每线程变量 \co{gplist} 引用。
 如果\clnref{check}确定该线程尚未分配其 \co{gplist}，
 \clnrefrange{alloc:b}{alloc:e}执行分配。
-\clnref{mb1}上的\IX{memory barrier}确保所有线程看到此线程移除的所有对象，
+\clnref{mb1}上的\IXalt{内存屏障}{memory barrier}确保所有线程看到此线程移除的所有对象，
 然后\clnrefrange{loop:b}{loop:e}扫描
-所有 风险指针，将非 NULL 指针累积到 \co{plist} 数组中，
+所有风险指针，将非 NULL 指针累积到 \co{plist} 数组中，
 并在 \co{psize} 中计数。
-\clnref{mb2}上的 memory barrier 确保对风险指针的读取
+\clnref{mb2}上的内存屏障确保对风险指针的读取
 发生在任何对象被释放之前。
 \Clnref{sort}然后对该数组排序以便下面使用二分搜索。
 
@@ -163,7 +183,7 @@ Pre-BSD 路由示例可以使用风险指针，
 从\cref{lst:defer:Hazard-Pointer Pre-BSD Routing Table Lookup}开始，
 \clnref{hh}显示了用于排队待风险指针释放的对象的 \co{->hh} 字段，
 \clnref{re_freed}显示了用于检测释放后使用错误的 \co{->re_freed} 字段，
-\clnref{tryrecord}调用 \co{hp_try_record()} 尝试获取一个 风险指针。
+\clnref{tryrecord}调用 \co{hp_try_record()} 尝试获取一个风险指针。
 如果返回值为 \co{NULL}，\clnref{NULL}向调用者返回未找到的指示。
 如果对 \co{hp_try_record()} 的调用与删除竞争，
 \clnref{deleted}分支回\clnref{retry}的 \co{retry} 标签，
@@ -210,7 +230,7 @@ Pre-BSD 路由示例可以使用风险指针，
 	有哪些例外？
 }\QuickQuizAnswer{
 	如果指针来自全局变量或以其他方式不会被释放，
-	则可以使用 \co{hp_record()} 来反复尝试记录 风险指针，
+	则可以使用 \co{hp_record()} 来反复尝试记录风险指针，
 	即使在面对并发删除时也是如此。
 
 	在某些情况下，可以通过使用 link counting 来避免重新启动，
@@ -277,7 +297,7 @@ Pre-BSD 路由示例可以使用风险指针，
 虽然风险指针的可扩展性远优于引用计数，
 但风险指针仍然需要读者对共享内存进行写操作
 （虽然引用局部性有了很大改善），
-并且还需要为每个遍历的对象进行完整的 memory barrier 和重试检查。
+并且还需要为每个遍历的对象进行完整的内存屏障和重试检查。
 因此，风险指针的性能仍然远不够理想。
 另一方面，与朴素的并发引用计数方法不同，
 风险指针不仅在涉及并发更新的工作负载中能正确运行，
@@ -294,8 +314,8 @@ Pre-BSD 路由示例可以使用风险指针，
 	现代微处理器是复杂的怪兽，因此对任何简单答案都应持
 	相当程度的怀疑。
 	撇开这点不谈，最可能的原因是风险指针读者所需的
-	完整 memory barriers。
-	由这些 memory barriers 导致的任何延迟都会为共享核心的
+	完整内存屏障。
+	由这些内存屏障导致的任何延迟都会为共享核心的
 	另一个硬件线程提供可用时间，
 	导致以每硬件线程性能为代价获得更大的可扩展性。
 }\QuickQuizEndB
@@ -314,7 +334,7 @@ Pre-BSD 路由示例可以使用风险指针，
 	其次，该论文使用轻量加载的哈希表（hash table），而
 	\cref{fig:defer:Pre-BSD Routing Table Protected by Hazard Pointers}
 	使用 10 元素的简单链表，这意味着风险指针
-	在这个工作负载中面临比该论文中更大的 memory-barrier 惩罚。
+	在这个工作负载中面临比该论文中更大的内存屏障惩罚。
 	最后，该论文使用了一个较旧的中等规模 x86 系统，
 	而生成\cref{fig:defer:Pre-BSD Routing Table Protected by Hazard Pointers}
 	数据使用了一个更新更大的系统。
@@ -322,12 +342,12 @@ Pre-BSD 路由示例可以使用风险指针，
 	此外，已有人提议使用成对的非对称
 	barriers~\cite{Windows2008FlushProcessWriteBuffers,JonathanCorbet2010sys-membarrier,Linuxmanpage2018sys-membarrier}
 	在支持此概念的系统上消除读侧风险指针
-	memory barriers~\cite{DavidGoldblatt2018asymmetricFences}，
+	内存屏障~\cite{DavidGoldblatt2018asymmetricFences}，
 	这可能将风险指针的性能提升到超出图中所示的水平。
 
 	一如既往，结果因人而异。
 	鉴于性能差异，很明显风险指针在以下情况下
-	给你最佳性能：非常大的数据结构（其中 memory-barrier 开销
+	给你最佳性能：非常大的数据结构（其中内存屏障开销
 	至少部分与缓存未命中（cache miss）惩罚重叠）或像哈希表这样的数据结构，
 	其中查找操作只需要最少数量的风险指针。
 }\QuickQuizEndM
@@ -352,11 +372,12 @@ Pre-BSD 路由示例可以使用风险指针，
 }
 
 2023 年 6 月 17 日，ISO C++ 标准委员会投票将风险指针
-纳入 C++26~\cite{MagedMichael2023C++26Hazptr3}。
+纳入 C++26~\cite{MagedMichael2023C++26Hazptr3}，
+并且进一步的改进工作仍在进行中~\cite{MagedMichael2025C++29hazptrSyncRec,MagedMichael2025C++29hazptrBatches}。
 Daniel Anderson 基于风险指针制作了一个 C++ 原子
 shared-pointer 实现的原型~\cite{DanielAnderson2023HazptrSharedPtr}。
 
 风险指针就是本章开头在\cpageref{sec:defer:Mysteries hazard pointers}
 提到的并发引用计数器。
 下一节试图通过使用顺序锁来改进风险指针，
-顺序锁既避免了读侧写操作，也避免了每对象的 memory barriers。
+顺序锁既避免了读侧写操作，也避免了每对象的内存屏障。

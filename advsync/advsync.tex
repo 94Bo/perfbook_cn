@@ -6,7 +6,7 @@
 %
 \Epigraph{如果一知半解是件危险的事，想想拥有丰富的知识能做出什么！}{佚名}
 
-本章涵盖了用于无锁（lock-free）算法和并行real-time系统的同步技术。
+本章涵盖了用于无锁（lock-free）算法和并行实时系统的同步技术。
 
 虽然无锁算法在面临极端需求时可以提供很大帮助，但它们绝不是万能的。
 例如，正如\cref{chp:Counting}末尾所指出的，
@@ -19,12 +19,12 @@
 \cref{sec:advsync:Avoiding Locks}
 总结了迄今为止用于避免锁的技术，
 \cref{sec:advsync:Non-Blocking Synchronization}
-给出了non-blocking synchronization的简要概述。
+给出了非阻塞同步（non-blocking synchronization）的简要概述。
 内存排序也非常重要，但它值得拥有自己的
 \lcnamecref{chp:Advanced Synchronization: Memory Ordering}，即
 \cref{chp:Advanced Synchronization: Memory Ordering}。
 
-高级同步的第二种形式提供了并行real-time计算所需的更强的
+高级同步的第二种形式提供了并行实时计算所需的更强的
 前进保证，这是
 \cref{sec:advsync:Parallel Real-Time Computing}的主题。
 
@@ -35,7 +35,7 @@
 	 {Walt Kelly}
 
 虽然锁是生产环境中并行处理的主力，但在许多情况下，
-性能、可扩展性和real-time响应都可以通过使用无锁技术来大大提升。
+性能、可扩展性和实时响应都可以通过使用无锁技术来大大提升。
 这种无锁技术的一个特别令人印象深刻的例子是
 \cref{sec:count:Statistical Counters}中描述的统计计数器（statistical counter），
 它不仅避免了锁，还避免了读-修改-写原子操作（atomic operation）、
@@ -48,7 +48,7 @@
 	资源分配器缓存的快速路径。
 \item	\cref{sec:SMPdesign:Beyond Partitioning}中的迷宫求解器。
 \item	\cref{chp:Data Ownership}中的数据所有权（data ownership）技术。
-\item	\cref{chp:Deferred Processing}中的引用计数（reference counting）、hazard pointer和RCU技术。
+\item	\cref{chp:Deferred Processing}中的引用计数（reference counting）、风险指针（hazard pointer）和RCU技术。
 \item	\cref{chp:Data Structures}中的查找代码路径。
 \item	\cref{chp:Putting It All Together}中的许多技术。
 \end{enumerate}
@@ -70,36 +70,36 @@
 	 {Robert A. Heinlein}
 
 术语\IXBacrfst{nbs}~\cite{MauriceHerlihy90a}
-描述了具有不同\emph{\IXBpl{forward-progress guarantee}}的
-八类\IX{linearizable}算法~\cite{DanAlitarh2013PracticalProgress}，
+描述了具有不同\emph{前进保证（\IXBpl{forward-progress guarantee}）}的
+八类可线性化（\IX{linearizable}）算法~\cite{DanAlitarh2013PracticalProgress}，
 具体如下：
 
 \begin{enumerate}
-\item	\emph{\IXalth{Bounded population-oblivious wait-free}{bounded population-oblivious}{wait free}同步}：
+\item	\emph{有界人口无关无等待同步}（\IXalth{Bounded population-oblivious wait-free}{bounded population-oblivious}{wait free}）：
 	每个线程（thread）都将在特定的有限时间内取得进展，
 	且该时间段与线程数量无关~\cite{HerlihyShavit2008Textbook}。
-	人们普遍认为这个层次甚至比bounded wait-free同步更难实现。
-\item	\emph{\IXalth{Bounded wait-free}{bounded}{wait free}同步}：
+	人们普遍认为这个层次甚至比有界无等待同步更难实现。
+\item	\emph{有界无等待同步}（\IXalth{Bounded wait-free}{bounded}{wait free}）：
 	每个线程都将在
 	特定的有限时间内取得进展~\cite{Herlihy91}。
 	人们普遍认为这个层次是不可实现的，这也许是
 	Alitarh等人将其省略的原因~\cite{DanAlitarh2013PracticalProgress}。
-\item	\emph{\IXalt{Wait-free}{wait free}同步}：
+\item	\emph{无等待同步}（\IXalt{Wait-free}{wait free}）：
 	每个线程都将在
 	有限时间内取得进展~\cite{Herlihy93}。
-\item	\emph{\IXalt{Lock-free}{lock free}同步}：
+\item	\emph{无锁同步}（\IXalt{Lock-free}{lock free}）：
 	至少有一个线程将在
 	有限时间内取得进展~\cite{Herlihy93}。
-\item	\emph{\IXalt{Obstruction-free}{obstruction free}同步}：
+\item	\emph{无阻碍同步}（\IXalt{Obstruction-free}{obstruction free}）：
 	在没有竞争的情况下，每个线程都将在有限时间内
 	取得进展~\cite{HerlihyLM03}。
-\item	\emph{\IXalt{Clash-free}{clash free}同步}：
+\item	\emph{无冲突同步}（\IXalt{Clash-free}{clash free}）：
 	在没有竞争的情况下，至少有一个线程将在有限时间内
 	取得进展~\cite{DanAlitarh2013PracticalProgress}。
-\item	\emph{\IXalt{Starvation-free}{starvation free}同步}：
+\item	\emph{无饥饿同步}（\IXalt{Starvation-free}{starvation free}）：
 	在没有故障的情况下，每个线程都将在有限时间内
 	取得进展~\cite{DanAlitarh2013PracticalProgress}。
-\item	\emph{\IXalt{Deadlock-free}{deadlock free}同步}：
+\item	\emph{无死锁同步}（\IXalt{Deadlock-free}{deadlock free}）：
 	在没有故障的情况下，至少有一个线程将在有限时间内
 	取得进展~\cite{DanAlitarh2013PracticalProgress}。
 \end{enumerate}
@@ -113,24 +113,24 @@ NBS第1类是在2015年之前的某个时期提出的，
 
 \QuickQuiz{
 	考虑到可用的CPU数量总是有严格限制的，
-	population obliviousness真的有用吗？
+	人口无关性（population obliviousness）真的有用吗？
 }\QuickQuizAnswer{
 	考虑到许多NBS算法令人惊讶的有限可扩展性，
-	population obliviousness可以出乎意料地有用。
+	人口无关性可以出乎意料地有用。
 	尽管如此，这个问题的总体观点是正确的。
 	一个算法的扩展能力超过它将要运行的最大系统的规模，
 	通常是没有帮助的。
 }\QuickQuizEnd
 
-从原理上讲，任何并行算法都可以转换为wait-free形式，
+从原理上讲，任何并行算法都可以转换为无等待形式，
 但实际中常用的NBS算法只是一个相对较小的子集。
 下一节列出了其中的一些。
 
 \subsection{简单NBS}
 \label{sec:advsync:Simple NBS}
 
-也许最简单的NBS算法是使用fetch-and-add
-（\co{atomic_add_return()}）原语对整数计数器进行原子更新。
+也许最简单的NBS算法是使用取并加原语
+（fetch-and-add，\co{atomic_add_return()}）对整数计数器进行原子更新。
 本节按大致递增的复杂度列出了一些其他常用的NBS算法。
 
 \subsubsection{NBS集合}
@@ -139,10 +139,10 @@ NBS第1类是在2015年之前的某个时期提出的，
 一种简单的NBS算法使用数组实现整数集合。
 这里数组索引表示可能属于集合成员的值，
 数组元素表示该值是否确实是集合成员。
-NBS算法的linearizability准则要求对数组的读取和更新
+NBS算法的线性一致性准则要求对数组的读取和更新
 要么使用原子指令，要么配合内存屏障，
-但在linearizability不重要的常见情况下，
-简单的volatile加载和存储就足够了，
+但在线性一致性不重要的常见情况下，
+简单的volatile load和store就足够了，
 例如使用\co{READ_ONCE()}和\co{WRITE_ONCE()}。
 
 NBS集合也可以使用位图来实现，其中每个可能属于集合成员的值
@@ -155,16 +155,16 @@ NBS集合也可以使用位图来实现，其中每个可能属于集合成员�
 \label{sec:advsync:NBS Counters}
 
 \cref{sec:count:Statistical Counters}中讨论的统计计数器算法
-可以被认为是bounded-wait-free的，但这只是通过一个巧妙的
+可以被认为是有界无等待的，但这只是通过一个巧妙的
 定义技巧实现的，即将求和视为近似值
 而非精确值。\footnote{
 	需要引用来源。
 	我从Mark Moir口中听到了这个技巧。}
 给定足够宽的误差范围（该范围是\co{read_count()}函数
 对计数器求和所需时间的函数），
-就不可能证明任何非linearizable行为发生了。
+就不可能证明任何非可线性化行为发生了。
 这确实（虽然有些人为地）将统计计数器算法
-归类为bounded wait-free。
+归类为有界无等待。
 这个算法可能是Linux内核中使用最广泛的NBS算法。
 
 \subsubsection{半NBS队列}
@@ -173,7 +173,7 @@ NBS集合也可以使用位图来实现，其中每个可能属于集合成员�
 \begin{fcvref}[ln:advsync:NBS Enqueue Algorithm]
 另一种常见的NBS算法是原子队列，其中元素使用原子交换指令
 入队~\cite{MagedMichael1993JPDC}，
-然后存储到新元素的前驱节点的\co{->next}指针中，
+然后对新元素的前驱节点的\co{->next}指针执行store，
 如\cref{lst:advsync:NBS Enqueue Algorithm}所示，
 该图展示了用户空间RCU库的
 实现~\cite{MathieuDesnoyers2009URCU}。
@@ -222,7 +222,7 @@ _cds_wfcq_enqueue(struct cds_wfcq_head *head,
 这导致了一种半NBS算法，其中入队是NBS的，
 但出队是阻塞的。
 尽管如此，这个算法在实践中被大量使用，部分原因是
-大多数生产软件不需要容忍任意的fail-stop错误。
+大多数生产软件不需要容忍任意的故障停止（fail-stop）错误。
 \end{fcvref}
 
 \QuickQuiz{
@@ -254,8 +254,8 @@ _cds_wfcq_enqueue(struct cds_wfcq_head *head,
 
 \begin{fcvref}[ln:advsync:lifo_push:whole]
 \Cref{lst:advsync:NBS Stack Algorithm}
-展示了LIFO push算法，该算法具有lock-free的push和
-bounded wait-free的pop（\path{lifo-push.c}），形成了一个NBS栈。
+展示了LIFO压入算法，该算法具有无锁的压入和
+有界无等待的弹出（\path{lifo-push.c}），形成了一个NBS栈。
 这个算法的起源未知，但在1975年授予的一项专利中
 被引用过~\cite{PaulJBrown1975LIFOpush}。
 该专利于1973年提交，比本书编辑第一次见到计算机
@@ -292,7 +292,7 @@ bounded wait-free的pop（\path{lifo-push.c}），形成了一个NBS栈。
 其中一个将获得列表，另一个获得\co{NULL}指针，
 至少假设没有对\co{list_push()}的并发调用。
 
-获得非空列表的\co{list_pop_all()}实例
+在\co{p}中获得非空列表的\co{list_pop_all()}实例
 在跨越\clnrefrange{popall:loop:b}{popall:loop:e}的循环中
 处理此列表。
 \Clnref{popall:next}预取\co{->next}指针，
@@ -306,8 +306,8 @@ bounded wait-free的pop（\path{lifo-push.c}），形成了一个NBS栈。
 
 \begin{enumerate}
 \item	第一个\co{list_push()}实例压入一个新的\Node{B}，
-	执行到\clnref{push:next}，刚刚将
-	指向\Node{A}的指针存储到\Node{B}的\co{->next}指针中。
+	执行到\clnref{push:next}，刚刚对\Node{B}的\co{->next}
+	指针执行了store，使其指向\Node{A}。
 \item	\co{list_pop_all()}实例运行完成，
 	将\co{top}设置为\co{NULL}并释放\Node{A}。
 \item	第二个\co{list_push()}实例运行完成，
@@ -321,7 +321,7 @@ bounded wait-free的pop（\path{lifo-push.c}），形成了一个NBS栈。
 \end{enumerate}
 
 注意，尽管\Node{A}的内存被重新使用，
-两次push和一次popall都成功运行了。
+两次压入和一次全部弹出都成功运行了。
 这是一个不寻常的属性：
 大多数数据结构需要对通常称为ABA问题的情况进行保护。
 
@@ -360,31 +360,31 @@ C和C++标准委员会中都有正在进行的工作来解决这个
 \subsection{NBS优势的适用性}
 \label{sec:advsync:Applicability of NBS Benefits}
 
-NBS最被广泛引用的优势来源于其前进保证、
-对fail-stop错误的容忍以及其linearizability。
+NBS最常被引用的优势来源于其前进保证、
+对故障停止（fail-stop）错误的容忍以及其线性一致性。
 以下各节分别讨论其中每一项。
 
 \subsubsection{NBS前进保证}
 \label{sec:advsync:NBS Forward Progress Guarantees}
 
-NBS的前进保证使许多人建议将其用于real-time系统，
+NBS的前进保证使许多人建议将其用于实时系统，
 NBS算法事实上也在大量此类系统中使用。
-然而，重要的是要注意，前进保证与构成real-time编程基础的
+然而，重要的是要注意，前进保证与构成实时编程基础的
 保证在很大程度上是正交的：
 
 \begin{enumerate}
-\item	Real-time前进保证通常有某个确定的时间与之关联，
-	例如，``\IXh{scheduling}{latency}必须小于100微秒。''
+\item	实时前进保证通常有某个确定的时间与之关联，
+	例如，``调度延迟（\IXh{scheduling}{latency}）必须小于100微秒。''
 	相比之下，最流行的NBS形式只保证
 	将在有限时间内取得进展，没有确定的界限。
-\item	Real-time前进保证通常是概率性的，
-	如soft-real-time保证
+\item	实时前进保证通常是概率性的，
+	如软实时（soft-real-time）保证
 	``至少99.9\pct{}的时间，调度延迟必须
 	小于100微秒。''
 	相比之下，许多NBS的前进保证是
 	无条件的，这可能带来额外的不必要复杂性
 	和性能下降。
-\item	Real-time前进保证通常以环境约束为条件，
+\item	实时前进保证通常以环境约束为条件，
 	例如，仅在以下情况下才被尊重：
 	\begin{enumerate*}[(1)]
 	\item 对于最高优先级的任务，
@@ -398,20 +398,20 @@ NBS算法事实上也在大量此类系统中使用。
 	另一方面，一些近期的NBS工作适应了某些
 	有条件的
 	保证~\cite{DanAlitarh2013PracticalProgress}。
-\item	Real-time程序环境的一个重要组成部分
+\item	实时程序环境的一个重要组成部分
 	是调度器。
-	NBS算法假设最坏情况下的\emph{恶魔调度器}，
+	NBS算法假设最坏情况下的\emph{恶魔调度器}（demonic scheduler），
 	尽管出于某种原因，不会假设调度器恶魔到
 	完全拒绝运行包含NBS算法的应用程序。
-	相比之下，real-time系统假设调度器
+	相比之下，实时系统假设调度器
 	正在尽最大努力满足它所知道的任何调度约束，
 	并且在没有此类约束的情况下，
 	尽最大努力尊重进程优先级并为
 	相同优先级的进程提供公平调度。
-	非恶魔调度器允许real-time程序使用比
+	非恶魔调度器允许实时程序使用比
 	NBS所需的更简单的
 	算法~\cite{DanAlitarh2013PracticalProgress,BjoernBrandenburgPhD}。
-\item	Non-blocking synchronization提供的前进保证
+\item	非阻塞同步提供的前进保证
 	在过载条件下最为有用。
 	然而，过载条件最有可能导致排队
 	延迟，在许多实际系统中，这会导致程序
@@ -428,22 +428,22 @@ NBS算法事实上也在大量此类系统中使用。
 	常见情况下，使用超时可以使阻塞操作具有
 	在实践中通常足够的非阻塞属性。
 \item	NBS前进保证类别假设许多底层操作（如系统调用）
-	是lock-free甚至wait-free的，
+	是无锁甚至无等待的，
 	但事实上这些操作在常见的计算机系统上是阻塞的。
 \item	NBS前进保证通常通过细分操作来实现。
 	例如，为了避免阻塞的出队操作，
 	NBS算法可能会用非阻塞的轮询操作来替代。
 	这在理论上是可以的，但对于需要元素及时通过队列
 	传播的实际程序来说并没有帮助。
-\item	Real-time前进保证通常仅在
+\item	实时前进保证通常仅在
 	没有软件bug的情况下适用。
 	相比之下，许多类别的NBS保证即使在
-	面对fail-stop错误时也适用，尽管显然不适用于
+	面对故障停止错误时也适用，尽管显然不适用于
 	一般性的任意错误行为的软件bug。
-\item	NBS前进保证类别隐含着linearizability。
-	相比之下，real-time前进保证通常不需要
-	linearizability这样的排序约束。
-	同样，在不需要linearizability时提供它
+\item	NBS前进保证类别隐含着线性一致性。
+	相比之下，实时前进保证通常不需要
+	线性一致性这样的排序约束。
+	同样，在不需要线性一致性时提供它
 	可能会不必要地增加复杂性并降低性能。
 \item	虽然更简单的NBS算法兼具典范的简洁性、
 	前进保证和性能，但其他NBS算法相当复杂。
@@ -502,7 +502,7 @@ NBS算法事实上也在大量此类系统中使用。
 在数量惊人的案例中，实践中并非如此。
 
 例如，非阻塞算法通常分配内存。
-理论上，这没问题，因为存在lock-free的
+理论上，这没问题，因为存在无锁的
 内存分配器~\cite{MagedMichael04NBSmalloc}。
 但在实践中，大多数环境最终必须从操作系统内核获取内存，
 而内核通常使用锁。
@@ -514,13 +514,13 @@ NBS算法事实上也在大量此类系统中使用。
 与环境交互的算法。
 
 也许令人惊讶的是，这一点也适用于表面上只进行
-普通加载和存储的非阻塞算法，例如
+普通load和store的非阻塞算法，例如
 \cref{sec:advsync:NBS Counters}中讨论的计数器。
-乍一看，那些可以分别编译为单个加载和存储指令的
-加载和存储，似乎不仅是非阻塞的，
-而且是bounded population-oblivious wait free的。
+乍一看，那些可以分别编译为单个load和store指令的
+load和store，似乎不仅是非阻塞的，
+而且是有界人口无关无等待的。
 
-然而，加载和存储指令不一定是快速的或确定性的。
+然而，load和store指令不一定是快速的或确定性的。
 例如，正如\cref{chp:Hardware and its Habits}中所指出的，
 缓存未命中可能消耗数千个CPU周期。
 更糟糕的是，测量到的缓存未命中延迟可能是
@@ -528,14 +528,14 @@ CPU数量的函数，如
 \cref{fig:count:Atomic Increment Scalability on x86}所示。
 可以合理地假设这些延迟还取决于系统互连的细节。
 此外，鉴于硬件供应商通常不公布缓存未命中延迟的上界，
-假设内存引用指令在现代计算机系统中实际上是wait-free的
+假设内存引用指令在现代计算机系统中实际上是无等待的
 似乎是勇敢的。
 而那些可获得此类上界的古老系统则存在
 深刻的整体慢速问题。
 
 此外，硬件不是内存引用指令慢速的唯一来源。
 例如，在典型的计算机系统上运行时，
-加载和存储都可能导致页面错误。
+load和store都可能导致页面错误。
 这会导致内核中的页面错误处理程序被调用。
 处理程序可能获取锁，甚至执行I/O，
 可能甚至使用网络文件系统（NFS）之类的东西\@。
@@ -577,7 +577,7 @@ CPU数量的函数，如
 	这可能会严重限制吞吐量。
 \end{enumerate}
 
-鉴于这些考虑，non-blocking synchronization
+鉴于这些考虑，非阻塞同步
 在理论上远比在实践中重要也就不足为奇了。
 
 \subsubsection{NBS细分操作}
@@ -585,13 +585,13 @@ CPU数量的函数，如
 
 一种常见的技巧是通过将阻塞操作替换为轮询API来使
 给定算法在NBS排名中获得更高的位置\@。
-例如，不是提供一个可能仅仅是lock-free甚至是阻塞的
-可靠出队操作，而是提供一个会以wait-free方式
-虚假失败的出队操作，而不是展示
-可怕的lock-free或阻塞行为。
+例如，与其提供一个可能仅仅是无锁甚至是阻塞的
+可靠出队操作，不如提供一个会以无等待方式
+虚假失败的出队操作，而不是表现出
+可怕的无锁或阻塞行为。
 
 这在理论上可以很好地工作，但在实践中的一个常见效果是
-仅仅将lock-free或阻塞行为从特定算法中
+仅仅将无锁或阻塞行为从特定算法中
 移到使用该算法的不幸代码中。
 在这种情况下，这个技巧不仅没有带来任何收益，
 而且增加了该算法所有用户的复杂性。
@@ -599,49 +599,49 @@ CPU数量的函数，如
 与并发算法中的其他情况一样，最大化特定指标
 不能替代对用户需求的仔细思考。
 
-\subsubsection{NBS Fail-Stop容忍}
+\subsubsection{NBS故障停止容忍}
 \label{sec:advsync:NBS Fail-Stop Tolerance}
 
-在NBS算法的各类中，wait-free同步（不论是否有界）、
-lock-free同步、obstruction-free同步
-和clash-free同步即使在存在fail-stop错误的情况下
+在NBS算法的各类中，无等待同步（不论是否有界）、
+无锁同步、无阻碍同步
+和无冲突同步即使在存在故障停止错误的情况下
 也能保证前进。
-一个fail-stop错误的例子可能导致某个线程被无限期地抢占。
-正如我们将看到的，这种fail-stop容忍属性可以是有用的，
-但事实是，组合一组fail-stop容忍机制
-不一定会产生一个fail-stop容忍系统。
-为了说明这一点，考虑一个由一系列wait-free队列组成的系统，
+一个故障停止错误的例子可能导致某个线程被无限期地抢占。
+正如我们将看到的，这种故障停止容忍属性可以是有用的，
+但事实是，组合一组故障停止容忍机制
+不一定会产生一个故障停止容忍系统。
+为了说明这一点，考虑一个由一系列无等待队列组成的系统，
 其中一个元素从系列中的一个队列中移除、处理，
 然后添加到下一个队列。
 
 如果一个线程在队列操作过程中被抢占，理论上
-一切都好，因为队列的wait-free性质将保证
+一切都好，因为队列的无等待性质将保证
 前进。
 但在实践中，正在处理的元素会丢失，因为
-wait-free队列的fail-stop容忍性质不会扩展到
+无等待队列的故障停止容忍性质不会扩展到
 使用这些队列的代码。
 
 尽管如此，仍有少数应用程序中NBS相当有限的
-fail-stop容忍性是有用的。
+故障停止容忍性是有用的。
 例如，在某些基于网络或Web的应用程序中，
-fail-stop事件最终会导致重传，
-这将重新启动因fail-stop事件而丢失的任何工作。
+故障停止事件最终会导致重传，
+这将重新启动因故障停止事件而丢失的任何工作。
 因此，运行此类应用程序的系统可以承受很重的负载，
 甚至到调度器不再能提供任何合理的
 公平性保证的程度。
-相比之下，如果一个线程在持有锁时fail-stop，
+相比之下，如果一个线程在持有锁时故障停止，
 应用程序可能需要重新启动。
 尽管如此，即使在这个受限的领域内，NBS也不是万能的，
 因为纯调度延迟可能导致虚假重传。
 在某些情况下，降低负载以避免排队延迟
 可能更有效，这也将改善调度器提供公平访问的能力，
-减少甚至消除fail-stop事件，
+减少甚至消除故障停止事件，
 从而减少重试操作的数量，进而进一步降低负载。
 
-\subsubsection{NBS 线性一致性}
+\subsubsection{NBS线性一致性}
 \label{sec:advsync:NBS Linearizability}
 
-重要的是要注意，linearizability可以非常有用，
+重要的是要注意，线性化可以非常有用，
 特别是在分析由严格锁定和完全有序原子操作
 组成的并发代码时。\footnote{
 	例如，Linux内核的返回值原子操作。}
@@ -651,30 +651,30 @@ fail-stop事件最终会导致重传，
 然而，复杂NBS算法的线性化点通常
 深埋在算法内部，因此对实现此类算法一部分的
 库函数的用户来说不可见。
-因此，任何声称用户从复杂NBS算法的linearizability属性
+因此，任何声称用户从复杂NBS算法的线性化属性
 中受益的说法都应该被深度
 怀疑~\cite{AndreasHaas2012FIFOisnt}。
 
-有时有人断言linearizability是开发者
+有时有人断言线性化是开发者
 为其并发代码生成正确性证明所必需的。
 然而，此类证明是例外而非常规，现代开发者
 如果确实生成证明，通常使用不依赖于
-linearizability的现代证明技术。
+线性化的现代证明技术。
 此外，开发者经常使用不需要完整规约的
 现代证明技术，因为开发者通常是在事后才了解
 其规约的，每次一个bug。
 \cref{chp:Formal Verification}中讨论了
 一些这样的证明技术。\footnote{
-	与一位linearizability的倡导者进行的一次令人难忘的口头讨论
+	与一位线性化的倡导者进行的一次令人难忘的口头讨论
 	产生了这个问题：
-	``所以linearizability重要的原因是为了
+	``所以线性化重要的原因是为了
 	挽救1980年代的证明技术？''
 	该倡导者立即肯定地回答，然后花了一些时间
 	贬低某种特定的现代证明技术。
 	奇怪的是，那种技术正是成功应用于
 	Linux内核RCU的技术之一\@。}
 
-经常有人断言linearizability很好地映射到顺序规约，
+经常有人断言线性化很好地映射到顺序规约，
 据称这比并发规约更
 自然~\cite{SergioRajsbaum2020HistoryLinearizability}。
 但这种断言未能考虑到我们高度并发的客观世界。
@@ -688,18 +688,18 @@ linearizability的现代证明技术。
 因此，只关注一种证明技术不太可能是
 一条好的前进道路。
 
-再次强调，请理解linearizability在许多情况下
+再次强调，请理解线性化在许多情况下
 非常有用。
 话虽如此，那个古老的工具——锤子——也是如此。
 但在计算领域总有一个时刻，人们应该放下
 锤子，拿起键盘。
-同样，似乎在某些时候linearizability不是
+同样，似乎在某些时候线性化不是
 最适合工作的工具。
 
-值得赞扬的是，一些linearizability的倡导者意识到了
+值得赞扬的是，一些线性化的倡导者意识到了
 它的一些缺点~\cite{SergioRajsbaum2020HistoryLinearizability}。
-也有扩展linearizability的提议，例如，
-interval-linearizability，旨在处理操作需要
+也有扩展线性化的提议，例如，
+区间线性化（interval-linearizability），旨在处理操作需要
 非零时间才能完成的常见
 情况~\cite{10.1145/3266457}。
 这些提议是否会产生能够处理现代并发软件制品的理论
@@ -719,11 +719,11 @@ Verification}中讨论的几种证明技术已经能处理
 最近的研究指出了另一种放宽需求的重要方式。
 结果表明，不管是从理论上~\cite{DanAlitarh2013PracticalProgress}
 还是从实践上~\cite{SamyAlBahra2013NBS}来说，
-提供公平调度的系统可以获得wait-free同步的大部分好处，
+提供公平调度的系统可以获得无等待同步的大部分好处，
 即使其运行的算法仅提供non-blocking同步。
 事实上，由于大多数生产环境中使用的调度器确实提供公平性，
-提供wait-free同步的更复杂算法通常与更简单、
-更快的非wait-free算法相比并没有实际优势。
+提供无等待同步的更复杂算法通常与更简单、
+更快的非无等待算法相比并没有实际优势。
 
 有趣的是，公平调度仅仅是一个在实践中经常得到满足的
 有益约束。
@@ -732,8 +732,7 @@ Verification}中讨论的几种证明技术已经能处理
 例如，给定：
 \begin{enumerate*}[(1)]
 \item 在给定优先级内按FIFO顺序授予的公平锁，
-\item priority inversion避免（例如，priority
-inheritance~\cite{Takada:1995:RSN:527074.828566,Cai-DongWang1996PrioInherLock}
+\item 优先级反转避免（例如，优先级继承~\cite{Takada:1995:RSN:527074.828566,Cai-DongWang1996PrioInherLock}
 或priority ceiling），
 \item 有界的线程数，
 \item 有界的临界区（critical section）持续时间，
@@ -743,7 +742,7 @@ inheritance~\cite{Takada:1995:RSN:527074.828566,Cai-DongWang1996PrioInherLock}
 \end{enumerate*}
 基于锁的应用程序可以提供确定性的
 响应时间~\cite{BjoernBrandenburgPhD,DipankarSarma2004OLSscalability}。
-这种方法当然模糊了阻塞和wait-free同步之间的区别，
+这种方法当然模糊了阻塞和无等待同步之间的区别，
 这无疑是一件好事。
 期望理论框架持续改进，进一步提高其描述
 实际使用的软件的能力。
@@ -779,7 +778,7 @@ inheritance~\cite{Takada:1995:RSN:527074.828566,Cai-DongWang1996PrioInherLock}
 	因为很多人知道它，并且模糊地意识到
 	它与real-time计算有某种关系。
 	他们对你精心设计的real-time约束的反应
-	很可能是``呸，用wait-free算法就行了！''
+	很可能是``呸，用无等待算法就行了！''
 	在他们对你的管理层非常有说服力的
 	常见情况下，你需要理解NBS才能
 	将讨论拉回现实。

@@ -7,8 +7,8 @@
 \Epigraph{如果并行编程真的那么难，为什么会有这么多并行程序？}{佚名}
 
 并行编程已被视为黑客所能面临的最难领域之一。
-论文和教科书警告人们注意 \IX{deadlock}、\IX{livelock}、
-\IXpl{race condition}、非确定性、
+论文和教科书警告人们注意 \IXalt{死锁}{deadlock}、\IXalt{活锁}{livelock}、
+\IXalt{竞态条件}{race condition}、非确定性、
 \IXaltr{Amdahl's-Law}{Amdahl's Law} 对扩展性的限制，
 以及过高的实时延迟等种种危险。
 这些危险确实真实存在；本书作者们已经积累了数不清的
@@ -59,7 +59,7 @@
 \item	典型研究人员和从业者缺乏并行系统的经验。
 \item	公开可用的并行代码匮乏。
 \item	缺乏广泛认可的并行编程工程学科。
-\item	即使在紧耦合的共享内存计算机中，通信的 \IX{overhead} 相对于处理开销也很高。
+\item	即使在紧耦合的共享内存计算机中，通信的 \IXalt{开销}{overhead} 相对于处理开销也很高。
 \end{enumerate}
 
 这些历史遗留的困难大多已被克服。
@@ -196,9 +196,9 @@ Sun 随后在2005年底推出了多核/多线程的 Niagara。
 并行编程的三大目标（在顺序编程目标之外）如下：
 
 \begin{enumerate}
-\item	\IX{Performance}（性能）。
-\item	\IX{Productivity}（生产力）。
-\item	\IX{Generality}（通用性）。
+\item	\IXalt{性能}{Performance}（性能）。
+\item	\IXalt{生产力}{Productivity}（生产力）。
+\item	\IXalt{通用性}{Generality}（通用性）。
 \end{enumerate}
 
 不幸的是，鉴于当前的技术水平，对于任何给定的并行程序，
@@ -236,6 +236,17 @@ Sun 随后在2005年底推出了多核/多线程的 Niagara。
 	它被归入``生产力''的范畴之下。
 }\QuickQuizEndM
 %
+\QuickQuizM{
+	鉴于最近出现了能够快速生成代码的大语言模型（LLM），
+	谁还会关心生产力？
+}\QuickQuizAnswerM{
+	从 2026 年开始，代码生成大语言模型确实变得相当惊艳，
+	尽管还不如擅长数学的大语言模型那么惊艳。
+	然而，LLM 的 token 并非免费，
+	而且验证 LLM 生成的代码也并非免费。
+	最后，关于 LLM 生成代码的长期维护成本，目前尚无定论。
+}\QuickQuizEndM
+%
 \QuickQuizE{
 	纯粹的乐趣呢？
 }\QuickQuizAnswerE{
@@ -268,7 +279,7 @@ Sun 随后在2005年底推出了多核/多线程的 Niagara。
 }\QuickQuizEnd
 
 请注意，这里的``性能''是广义的，
-包括例如 \IX{scalability}（每个 CPU 的性能）和 \IX{efficiency}（每瓦性能）。
+包括例如 \IXalt{可扩展性}{scalability}（每个 CPU 的性能）和 \IXalt{效率}{efficiency}（每瓦性能）。
 
 \begin{figure}
 \centering
@@ -344,7 +355,7 @@ Sun 随后在2005年底推出了多核/多线程的 Niagara。
 	你应该手工做而不是用计算机！
 }\EQuickQuizEnd
 
-近几十年来，\IX{Productivity} 变得愈发重要。
+近几十年来，\IXalt{生产力}{Productivity} 变得愈发重要。
 不妨想想，早期计算机的价格高达数百万美元，
 而当时工程师的年薪不过几千美元。
 假如为这样一台机器配备一个十人工程师团队，
@@ -419,7 +430,7 @@ CSIRAC 和 Z80 是一个长期趋势中的两个点，这可以从
 \label{sec:intro:Generality}
 
 证明并行软件高开发成本合理的一种方法是
-追求最大程度的 \IX{generality}。
+追求最大程度的 \IXalt{通用性}{generality}。
 在其他条件相同的情况下，更通用的软件制品能将成本
 分摊到更多用户身上。
 事实上，这种经济力量解释了为何人们对可移植性如此狂热——
@@ -433,8 +444,8 @@ CSIRAC 和 Z80 是一个长期趋势中的两个点，这可以从
 
 \begin{description}
 \item[C/C++ ``Locking Plus Threads''：] 这一类别包括
-	POSIX Threads (pthreads)~\cite{OpenGroup1997pthreads}、
-	Windows Threads 以及众多操作系统内核环境，
+	POSIX 线程 (pthreads)~\cite{OpenGroup1997pthreads}、
+	Windows 线程以及众多操作系统内核环境，
 	提供出色的性能（至少在单个 SMP 系统的范围内），
 	同时也提供良好的通用性。
 	可惜生产力相对较低。
@@ -446,10 +457,10 @@ CSIRAC 和 Z80 是一个长期趋势中的两个点，这可以从
 	驱动着世界上最大的科学和技术计算集群，
 	提供无与伦比的性能和可扩展性。
 	理论上它是通用的，但主要用于科学和技术计算。
-	许多人认为它的生产力甚至低于 C/C++ ``Locking Plus Threads'' 环境。
+	许多人认为它的生产力甚至低于 C/C++ ``加锁 Plus 线程'' 环境。
 \item[OpenMP：] 这组编译器指令可用于并行化循环。
 	因此它非常专注于这项任务，而这种专注性通常限制了它的性能。
-	然而，它比 MPI 或 C/C++ ``locking plus threads'' 容易使用得多。
+	然而，它比 MPI 或 C/C++ ``加锁 plus 线程'' 容易使用得多。
 \item[SQL：] Structured Query Language~\cite{DIS9075SQL92}
 	专用于关系数据库查询。
 	然而，根据事务处理性能委员会（TPC）基准测试结果~\cite{TPC}
@@ -593,7 +604,7 @@ YAGNI，即``You Ain't Gonna Need It''（你不会需要它的）。
 在某些情况下，这种方法可以轻松扩展到机器集群。
 
 这种方法看起来可能像作弊，事实上有些人贬低这类程序为
-``\IX{embarrassingly parallel}''（令人尴尬的并行）。
+``\IXalt{令人尴尬的并行}{embarrassingly parallel}''（令人尴尬的并行）。
 诚然，这种方法确实有一些潜在缺点，
 包括内存消耗增加、浪费 CPU 周期重复计算公共中间结果以及数据复制增多。
 然而，它往往极其富有成效，只需很少甚至无需额外努力
@@ -669,23 +680,23 @@ YAGNI，即``You Ain't Gonna Need It''（你不会需要它的）。
 	有许多潜在的瓶颈：
 	\begin{enumerate}
 	\item	主存。
-		如果单个 thread 消耗了所有可用内存，
-		额外的 thread 只会不停地进行页面交换。
-	\item	Cache。
-		如果单个 thread 的 cache 占用完全填满了任何共享 CPU cache，
-		那么添加更多 thread 只会使这些 cache 严重抖动，
+		如果单个线程消耗了所有可用内存，
+		额外的线程只会不停地进行页面交换。
+	\item	缓存。
+		如果单个线程的缓存占用完全填满了任何共享 CPU 缓存，
+		那么添加更多线程只会使这些缓存严重抖动，
 		正如 \cref{chp:Data Structures} 中将要看到的。
 	\item	内存带宽。
-		如果单个 thread 消耗了所有可用的内存带宽，
-		额外的 thread 只会导致系统互连上的额外排队。
+		如果单个线程消耗了所有可用的内存带宽，
+		额外的线程只会导致系统互连上的额外排队。
 	\item	I/O 带宽。
-		如果单个 thread 是 I/O 受限的，
-		添加更多 thread 只会导致它们都在排队
+		如果单个线程是 I/O 受限的，
+		添加更多线程只会导致它们都在排队
 		等待受影响的 I/O 资源。
 	\end{enumerate}
 
 	特定的硬件系统可能有许多额外的瓶颈。
-	事实上，多个 CPU 或 thread 之间共享的
+	事实上，多个 CPU 或线程之间共享的
 	每个资源都是潜在的瓶颈。
 }\QuickQuizEnd
 
@@ -759,44 +770,44 @@ LorinHochstein2005SC,DuaneSzafron1994PEMPDS}，但这些研究
 并行程序可能需要执行非平凡的同步操作
 才能安全地处理此类全局事件。
 更一般地，每个分区都需要某种形式的通信：
-毕竟，如果一个 thread 完全不进行通信，
+毕竟，如果一个线程完全不进行通信，
 那么即使不执行它也没有任何影响。
 然而，由于通信会产生开销，不谨慎的划分选择
 可能导致严重的性能下降。
 
-此外，并发 thread 的数量通常必须加以控制，
-因为每个 thread 都会占用公共资源，例如 CPU cache 中的空间。
-如果允许太多 thread 并发执行，CPU cache 将溢出，
-导致 cache miss 率升高，进而降低性能。
-反之，通常需要大量 thread 来重叠计算和 I/O
+此外，并发线程的数量通常必须加以控制，
+因为每个线程都会占用公共资源，例如 CPU 缓存中的空间。
+如果允许太多线程并发执行，CPU 缓存将溢出，
+导致缓存未命中率升高，进而降低性能。
+反之，通常需要大量线程来重叠计算和 I/O
 以充分利用 I/O 设备。
 
 \QuickQuiz{
-	除了 CPU cache 容量之外，还有什么可能需要限制
-	并发 thread 的数量？
+	除了 CPU 缓存容量之外，还有什么可能需要限制
+	并发线程的数量？
 }\QuickQuizAnswer{
-	有许多对 thread 数量的潜在限制：
+	有许多对线程数量的潜在限制：
 	\begin{enumerate}
 	\item	主存。
-		每个 thread 消耗一些内存（至少是它的栈），
-		因此过多的 thread 可能耗尽内存，
+		每个线程消耗一些内存（至少是它的栈），
+		因此过多的线程可能耗尽内存，
 		导致过度的页面交换或内存分配失败。
 	\item	I/O 带宽。
-		如果每个 thread 发起一定量的大容量存储 I/O
-		或网络流量，过多的 thread 会导致严重的
+		如果每个线程发起一定量的大容量存储 I/O
+		或网络流量，过多的线程会导致严重的
 		I/O 排队延迟，同样降低性能。
-		某些网络协议如果有太多 thread 导致
+		某些网络协议如果有太多线程导致
 		网络事件无法及时响应，可能会
 		超时或出现其他故障。
 	\item	同步开销。
-		对于许多同步协议，过多的 thread
+		对于许多同步协议，过多的线程
 		可能导致过度的自旋、阻塞或回滚，从而降低性能。
 	\end{enumerate}
 
 	特定的应用程序和平台可能有许多额外的限制因素。
 }\QuickQuizEnd
 
-最后，允许 thread 并发执行会大大增加程序的状态空间，
+最后，允许线程并发执行会大大增加程序的状态空间，
 使程序难以理解和调试，从而降低生产力。
 在其他条件相同的情况下，状态空间更小且结构更规则的程序
 更容易理解，但这既是技术或数学上的陈述，
@@ -806,7 +817,7 @@ LorinHochstein2005SC,DuaneSzafron1994PEMPDS}，但这些研究
 而糟糕的设计即使状态空间相对较小也可能晦涩难懂。
 最好的设计利用令人尴尬的并行性（embarrassingly parallel），
 或将问题转化为具有令人尴尬并行性解决方案的问题。
-在任一情况下，``embarrassingly parallel'' 实际上是
+在任一情况下，``令人尴尬的并行'' 实际上是
 一种令人艳羡的财富。
 目前的技术水平能枚举好的设计；
 但对状态空间大小和结构做出更一般的判断还需要更多工作。
@@ -814,28 +825,28 @@ LorinHochstein2005SC,DuaneSzafron1994PEMPDS}，但这些研究
 \subsection{并行访问控制}
 \label{sec:Parallel Access Control}
 
-给定一个单线程顺序程序，该单个 thread 对程序的所有资源具有完全访问权限。
-这些资源通常是内存中的数据结构，但也可以是 CPU、内存（包括 cache）、
+给定一个单线程顺序程序，该单个线程对程序的所有资源具有完全访问权限。
+这些资源通常是内存中的数据结构，但也可以是 CPU、内存（包括缓存）、
 I/O 设备、计算加速器、文件和许多其他东西。
 
 第一个并行访问控制问题是：对给定资源的访问形式是否取决于该资源的位置。
 例如，在许多消息传递环境中，局部变量通过表达式和赋值访问，
 而远程变量则使用完全不同的语法，通常涉及消息传递。
-POSIX Threads 环境~\cite{OpenGroup1997pthreads}、
+POSIX 线程环境~\cite{OpenGroup1997pthreads}、
 Structured Query Language (SQL)~\cite{DIS9075SQL92} 以及
 分区全局地址空间 (PGAS) 环境
-如 Universal Parallel C (UPC)~\cite{ElGhazawi2003UPC,UPCConsortium2013}
+如 Universal 并行 C (UPC)~\cite{ElGhazawi2003UPC,UPCConsortium2013}
 提供隐式访问，
 而 Message Passing Interface (MPI)~\cite{MPIForum2008} 提供
 显式访问，因为访问远程数据需要显式的消息传递。
 
-另一个并行访问控制问题是 thread 如何协调对资源的访问。
+另一个并行访问控制问题是线程如何协调对资源的访问。
 这种协调通过各种并行语言和环境提供的
 大量同步机制来实现，
 包括消息传递、加锁、事务、
 引用计数、显式定时、共享原子变量和数据所有权。
-许多传统的并行编程关注点如 \IX{deadlock}、
-\IX{livelock} 和事务回滚都源于这种协调。
+许多传统的并行编程关注点如 \IXalt{死锁}{deadlock}、
+\IXalt{活锁}{livelock} 和事务回滚都源于这种协调。
 这个框架可以扩展为包含这些同步机制的比较，
 例如加锁与事务内存~\cite{McKenney2007PLOSTM}
 之间的比较，但这种扩展超出了本节的范围。
@@ -846,10 +857,10 @@ sec:future:Hardware Transactional Memory}
 \QuickQuiz{
 	``显式定时''到底是什么？？？
 }\QuickQuizAnswer{
-	每个 thread 在约定的时间槽内被授予对一组资源的访问权限。
-	例如，一个有八个 thread 的并行程序可以组织为
-	八毫秒的时间间隔，使得第一个 thread 在每个间隔的
-	第一个毫秒内被授予访问权限，第二个 thread 在第二个毫秒，
+	每个线程在约定的时间槽内被授予对一组资源的访问权限。
+	例如，一个有八个线程的并行程序可以组织为
+	八毫秒的时间间隔，使得第一个线程在每个间隔的
+	第一个毫秒内被授予访问权限，第二个线程在第二个毫秒，
 	以此类推。
 	这种方法显然需要精确同步的时钟和对执行时间的仔细控制，
 	因此应该谨慎使用。
@@ -869,7 +880,7 @@ sec:future:Hardware Transactional Memory}
 大容量存储设备、\IXplr{NUMA node}、CPU 核心（或裸片或硬件线程）、
 页面、cache line、同步原语实例或代码临界区之间进行划分。
 例如，在加锁原语上的划分被称为
-``\IXh{data}{locking}''~\cite{Beck85}。
+``\IXalth{数据锁}{data}{locking}''~\cite{Beck85}。
 
 资源划分通常取决于应用程序。
 例如，数值应用程序常按行、列或子矩阵划分矩阵，
@@ -913,7 +924,7 @@ sec:future:Hardware Transactional Memory}
 与硬件的交互通常是操作系统、编译器、库或其他软件基础设施的领域。
 然而，使用新型硬件特性和组件的开发人员往往需要直接与此类硬件打交道。
 此外，当要从给定系统中榨取最后一滴性能时，可能需要直接访问硬件。
-此时，开发人员可能需要根据目标硬件的 cache 几何结构、
+此时，开发人员可能需要根据目标硬件的缓存几何结构、
 系统拓扑或互连协议来定制或配置应用程序。
 
 在某些情况下，硬件可以被视为一种资源，
@@ -933,8 +944,8 @@ sec:future:Hardware Transactional Memory}
 但良好的工程实践会组合使用它们。
 例如，数据并行方法首先划分数据以最小化分区间通信需求，
 相应地划分代码，
-最后映射数据分区和 thread 以最大化吞吐量
-同时最小化 thread 间通信，
+最后映射数据分区和线程以最大化吞吐量
+同时最小化线程间通信，
 如 \cref{fig:intro:Ordering of Parallel-Programming Tasks} 所示。
 然后开发人员每次只需单独考虑一个分区，
 大幅减少了相关状态空间的大小，进而提高生产力。
@@ -1021,7 +1032,7 @@ struct htab *hash_lookup(int key);
 		只在顺序硬件上运行，
 		那么它无疑至少有其份额的对并行不友好的代码。
 	\item	项目在实现时未遵循良好的软件开发实践。
-		残酷的事实是，shared-memory 并行环境
+		残酷的事实是，共享内存并行环境
 		通常比顺序环境对草率的开发实践
 		更不宽容。
 		在尝试并行化之前清理现有的设计和代码
@@ -1072,6 +1083,22 @@ struct htab *hash_lookup(int key);
 并行编程的挑战。
 因此，在21世纪的今天，
 根本没有借口回避并行编程的挑战！
+
+本章的要点包括：
+
+\begin{itemize}
+\item	\cref{sec:intro:Historic Parallel Programming Difficulties}
+	中指出的许多历史上的并行编程困难已经被克服，
+	尤其是现在多核硬件和并发软件已经廉价且易于获得。
+\item	一个给定的项目必须在性能、生产力和通用性中至多选择两项
+	（见\cref{sec:intro:Parallel Programming Goals}）。
+\item	使用多核硬件只是众多优化方法之一，
+	而且针对这种硬件有许多优化方式，\footnote{
+		需要优化的对象还包括电池寿命。}
+	如\cref{sec:intro:Alternatives to Parallel Programming}所述。
+\item	先进行分区，之后再考虑同步和访问控制，
+	如\cref{sec:intro:What Makes Parallel Programming Hard?}所述。
+\end{itemize}
 
 现在让我们进入下一章，深入探讨并行软件底层的
 并行硬件的相关属性。

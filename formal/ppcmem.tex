@@ -9,18 +9,18 @@
 
 虽然 Promela 和 Spin 几乎允许你验证任何（较小的）算法，
 但有时候它们的通用性反而成为一种负担。
-例如，Promela 不理解 \IX{memory model} 或任何类型的
+例如，Promela 不理解 \IXalt{内存模型}{memory model} 或任何类型的
 重排序语义。
-因此，本节描述了一些理解实际系统中使用的 memory model 的
+因此，本节描述了一些理解实际系统中使用的内存模型的
 状态空间搜索工具，大大简化了对弱序代码的验证。
 
 例如，
 \cref{sec:formal:Promela Example: QRCU}
 展示了如何让 Promela 识别弱内存排序。
 虽然这种方法可以正常运行，但它要求开发者
-彻底理解系统的 memory model。
+彻底理解系统的内存模型。
 不幸的是，很少有（如果有的话）开发者能彻底理解
-现代 CPU 的复杂 memory model。
+现代 CPU 的复杂内存模型。
 
 因此，另一种方法是使用已经理解内存排序的工具，
 例如由剑桥大学的 \ppl{Peter}{Sewell} 和 \ppl{Susmit}{Sarkar}、
@@ -29,16 +29,16 @@ INRIA 的 \ppl{Luc}{Maranget}、\ppl{Francesco Zappa}{Nardelli}
 与 IBM 的 \ppl{Derek}{Williams} 合作产生的
 PPCMEM 工具~\cite{JadeAlglave2011ppcmem}。
 这个团队形式化了 Power、\ARM、x86 以及
-C/C++11 标准~\cite{RichardSmith2019N4800}的 memory model，
+C/C++11 标准~\cite{RichardSmith2019N4800}的内存模型，
 并基于 Power 和 \ARM\ 形式化产生了 PPCMEM 工具。
 
 \QuickQuiz{
 	但 x86 有强内存排序，为什么要形式化它的
-	memory model？
+	内存模型？
 }\QuickQuizAnswer{
-	实际上，学术界认为 x86 的 memory model 是弱的，
+	实际上，学术界认为 x86 的内存模型是弱的，
 	因为它可以允许先前的存储与后续的加载重排序。
-	从学术角度来看，强 memory model 是完全不允许
+	从学术角度来看，强内存模型是完全不允许
 	重排序的，这样所有线程（thread）都同意它们可见的所有操作的顺序。
 
 	而且确实存在开发者有时对 x86 内存排序
@@ -245,9 +245,9 @@ void P1(void)
 
 如前所述，litmus test 可以通过
 \url{https://www.cl.cam.ac.uk/~pes20/ppcmem/}交互式运行，
-这有助于建立对 \IX{memory model} 的理解。
+这有助于建立对 \IXalt{内存模型}{memory model} 的理解。
 然而，这种方法要求用户手动进行
-完整的 状态空间搜索。
+完整的状态空间搜索。
 因为很难确保你已经检查了每种可能的事件序列，
 所以为此目的提供了一个单独的工具~\cite{PaulEMcKenney2011ppcmem}。
 
@@ -382,9 +382,9 @@ Observation SB+lwsync-RMW-lwsync+sync Never 0 5
 	此外，该工具不处理 \ARM\ 内存屏障指令的某些
 	较弱变体，也不处理算术运算。
 \item	这些工具仅限于在少量线程上运行的小型无循环代码片段。
-	更大的例子会导致 状态空间爆炸，
+	更大的例子会导致状态空间爆炸，
 	就像 Promela 和 Spin 等类似工具一样。
-\item	完整的 状态空间搜索 不会指出
+\item	完整的状态空间搜索不会指出
 	每个有问题的状态是如何达到的。
 	话虽如此，一旦你意识到该状态实际上是可达的，
 	使用交互式工具找到该状态通常不会太难。

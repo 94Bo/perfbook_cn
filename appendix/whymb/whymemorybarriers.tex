@@ -8,7 +8,7 @@
 	  法庭上肃静！}
 	 {Unknown}
 
-那么是什么驱使CPU设计者将\IXBpl{memory barrier}强加给毫无戒备的SMP软件设计者呢？
+那么是什么驱使CPU设计者将\IXBalt{内存屏障}{memory barrier}强加给毫无戒备的SMP软件设计者呢？
 
 简而言之，因为重排内存引用可以带来更好的性能，这归功于
 \cref{sec:cpu:Overheads}中提到的有限的光速和原子的非零大小，
@@ -45,32 +45,31 @@
 \end{figure}
 
 数据以固定长度的块在CPU缓存和内存之间流动，
-这些块被称为``\IXpl{cache line}''，通常大小为2的幂次方，
+这些块被称为``\IXpl{cache line}''（缓存行），通常大小为2的幂次方，
 范围从16到256字节。
 当某个数据项首次被某个CPU访问时，它不会出现在该CPU的缓存中，
 这意味着发生了``缓存未命中（cache miss）''（更具体地说，是``预热''缓存未命中）。
 缓存未命中意味着CPU将不得不等待（或被``阻塞''）数百个周期，
 以便从内存中获取该数据项。
-然而，该数据项将被加载到该CPU的缓存中，因此后续的访问将在缓存中找到它，
+然而，该数据项将被load到该CPU的缓存中，因此后续的访问将在缓存中找到它，
 从而以全速运行。
 
 经过一段时间后，CPU的缓存将被填满，后续的未命中可能需要从缓存中逐出一个条目，
 以便为新获取的条目腾出空间。
-这种缓存未命中被称为``\IXalth{capacity miss}
-{capacity}{cache miss}''（容量未命中），因为它是由缓存容量有限造成的。
+这种缓存未命中被称为``\IXalth{容量未命中}{capacity}{cache miss}''（容量未命中），因为它是由缓存容量有限造成的。
 然而，大多数缓存即使在尚未填满时也可能被迫逐出旧条目以为新条目腾出空间。
 这是因为大型缓存被实现为具有固定大小哈希桶（CPU设计者称之为``组''）
 且没有链接的硬件哈希表（hash table），如\cref{fig:app:whymb:CPU Cache Structure}所示。
 
 这个缓存有16个``组''和两个``路''，共有32个``行''，
 每个条目包含一个256字节的``cache line''，即一个256字节对齐的内存块。
-这个缓存行大小略偏大，但使十六进制算术变得更简单。
+这个cache line大小略偏大，但使十六进制算术变得更简单。
 用硬件术语来说，这是一个二路组相联缓存，
 类似于一个具有16个桶的软件哈希表，
 每个桶的哈希链最多限制为两个元素。
-大小（在本例中为32个缓存行）和
-\IXalt{associativity}{cache associativity}（相联度，
-在本例中为2）统称为缓存的``\IXalt{geometry}{cache geometry}''（几何结构）。
+大小（在本例中为32个cache line）和
+\IXalt{相联度}{cache associativity}（相联度，
+在本例中为2）统称为缓存的``\IXalt{几何结构}{cache geometry}''（几何结构）。
 由于这个缓存是用硬件实现的，哈希函数极其简单：
 从内存地址中提取四个比特。
 
@@ -144,10 +143,10 @@
 \end{figure}
 
 在\cref{fig:app:whymb:CPU Cache Structure}中，
-每个方框对应一个缓存条目，可以包含一个256字节的缓存行。
+每个方框对应一个缓存条目，可以包含一个256字节的cache line。
 然而，缓存条目可以为空，如图中的空方框所示。
-其余方框标注了它们所包含的缓存行的内存地址。
-由于缓存行必须是256字节对齐的，每个地址的低八位为零，
+其余方框标注了它们所包含的cache line的内存地址。
+由于cache line必须是256字节对齐的，每个地址的低八位为零，
 而硬件哈希函数的选择意味着紧接着的高四位与哈希行号匹配。
 
 图中所描绘的情况可能出现在程序代码位于地址0x43210E00到0x43210EFF，
@@ -156,28 +155,26 @@
 该位置哈希到行0xF，而该行的两路都为空，
 因此对应的256字节行可以被容纳。
 如果程序要访问位置0x1233000（哈希到行0x0），
-对应的256字节缓存行可以被容纳在路1中。
+对应的256字节cache line可以被容纳在路1中。
 然而，如果程序要访问位置0x1233E00（哈希到行0xE），
-则必须从缓存中逐出一个现有行以为新缓存行腾出空间。
+则必须从缓存中逐出一个现有行以为新cache line腾出空间。
 如果这个被逐出的行稍后被访问，将导致缓存未命中。
-这种缓存未命中被称为``\IXalth{associativity miss}
-{associativity}{cache miss}''（相联未命中）。
+这种缓存未命中被称为``\IXalth{相联未命中}{associativity}{cache miss}''（相联未命中）。
 
 到目前为止，我们只考虑了CPU读取数据项的情况。
 当CPU进行写入时会发生什么？
 由于所有CPU必须就给定数据项的值达成一致，
 因此在某个CPU写入该数据项之前，它必须首先使该数据项从其他CPU的缓存中
 被移除，即``无效化''。
-一旦\IX{invalidation}（无效化）完成，CPU就可以安全地修改该数据项。
+一旦\IXalt{无效化}{invalidation}（无效化）完成，CPU就可以安全地修改该数据项。
 如果该数据项存在于此CPU的缓存中但是只读的，
-这个过程被称为``\IXalth{write miss}{write}{cache miss}''（写未命中）。
+这个过程被称为``\IXalth{写未命中}{write}{cache miss}''（写未命中）。
 一旦某个CPU完成了将某个数据项从其他CPU缓存中无效化的操作，
 该CPU就可以反复写入（和读取）该数据项。
 
 之后，如果另一个CPU试图访问该数据项，它将产生缓存未命中，
 这次是因为第一个CPU为了写入而将该数据项无效化了。
-这种类型的缓存未命中被称为``\IXalth{communication miss}
-{communication}{cache miss}''（通信未命中），因为它通常是由于
+这种类型的缓存未命中被称为``\IXalth{通信未命中}{communication}{cache miss}''（通信未命中），因为它通常是由于
 多个CPU使用数据项进行通信引起的
 （例如，锁就是一种用于CPU之间通过互斥算法进行通信的数据项）。
 
@@ -189,52 +186,52 @@
 \section{缓存一致性协议}
 \label{sec:app:whymb:Cache-Coherence Protocols}
 
-\IXpl{Cache-coherence protocol}管理缓存行状态，以防止数据不一致或丢失。
+\IXalt{缓存一致性协议}{Cache-coherence protocol}管理cache line状态，以防止数据不一致或丢失。
 这些协议可能非常复杂，具有数十种状态，\footnote{
 	参见Culler等人~\cite{DavidECuller1999}第670和671页，
 	分别是SGI Origin2000和Sequent（现IBM）NUMA-Q的
 	九状态和26状态图。
 	两个图都比实际情况简单得多。}
 但就我们的目的而言，只需关注四状态的
-\IXaltr{MESI cache-coherence protocol}{MESI protocol}。
+\IXaltr{MESI 缓存一致性协议}{MESI protocol}。
 
 \subsection{MESI状态}
 \label{sec:app:whymb:MESI States}
 
 MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''（共享）
 和``invalid''（无效），
-这是使用此协议时给定缓存行可以处于的四种状态。
-因此，使用此协议的缓存在每个缓存行上除了该行的物理地址和数据外，
+这是使用此协议时给定cache line可以处于的四种状态。
+因此，使用此协议的缓存在每个cache line上除了该行的物理地址和数据外，
 还维护一个两位的状态``标签''。
 % cite Schimmel's book on virtual caches.
 
-处于``modified''状态的行最近被相应CPU进行了内存存储操作，
+处于``modified''状态的行最近由相应CPU执行了一次内存store，
 并且保证对应的内存不会出现在任何其他CPU的缓存中。
-因此，处于``modified''状态的缓存行可以说被该CPU``拥有''。\@
+因此，处于``modified''状态的cache line可以说被该CPU``拥有''。\@
 由于此缓存持有数据的唯一最新副本，
 该缓存最终负责将其写回内存或转交给其他缓存，
 并且必须在重新使用该行来存放其他数据之前完成此操作。
 
 ``exclusive''状态与``modified''状态非常相似，
-唯一的区别是缓存行尚未被相应CPU修改，
-这意味着驻留在内存中的缓存行数据副本是最新的。
-然而，由于CPU可以随时向该行存储数据而无需咨询其他CPU，
+唯一的区别是cache line尚未被相应CPU修改，
+这意味着驻留在内存中的cache line数据副本是最新的。
+然而，由于CPU可以随时向该行store数据而无需咨询其他CPU，
 处于``exclusive''状态的行仍然可以说被相应CPU拥有\@。
 也就是说，因为内存中对应的值是最新的，
 此缓存可以丢弃这些数据而无需将其写回内存或转交给其他CPU\@。
 
 处于``shared''状态的行可能被复制在至少一个其他CPU的缓存中，
-因此该CPU不允许在未先咨询其他CPU的情况下向该行存储数据。
+因此该CPU不允许在未先咨询其他CPU的情况下向该行store数据。
 与``exclusive''状态一样，因为内存中对应的值是最新的，
 此缓存可以丢弃这些数据而无需将其写回内存或转交给其他CPU\@。
 
 处于``invalid''状态的行是空的，换句话说，它不持有任何数据。
-当新数据进入缓存时，如果可能的话，它会被放置到处于``invalid''状态的缓存行中。
+当新数据进入缓存时，如果可能的话，它会被放置到处于``invalid''状态的cache line中。
 这种方法更优，因为替换任何其他状态的行
 可能会在将来引用被替换的行时导致代价高昂的缓存未命中。
 
-由于所有CPU都必须维持缓存行中数据的一致视图，
-缓存一致性协议提供了协调缓存行在系统中移动的消息。
+由于所有CPU都必须维持cache line中数据的一致视图，
+缓存一致性协议提供了协调cache line在系统中移动的消息。
 
 \subsection{MESI协议消息}
 \label{sec:app:whymb:MESI Protocol Messages}
@@ -243,20 +240,20 @@ MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''�
 如果CPU在单一共享总线上，以下消息就足够了：
 \begin{description}[style=nextline]
 \item	[Read（读取）:]
-	``read''消息包含要读取的缓存行的物理地址。
+	``read''消息包含要读取的cache line的物理地址。
 \item	[Read Response（读取响应）:]
 	``read response''消息包含由早先的``read''消息请求的数据。
 	此``read response''消息可能由内存或其他缓存之一提供。
 	例如，如果其中一个缓存拥有所需的处于``modified''状态的数据，
 	该缓存必须提供``read response''消息。
 \item	[Invalidate（无效化）:]
-	``invalidate''消息包含要无效化的缓存行的物理地址。
+	``invalidate''消息包含要无效化的cache line的物理地址。
 	所有其他缓存必须从其缓存中移除相应数据并进行响应。
 \item	[Invalidate Acknowledge（无效化确认）:]
 	接收到``invalidate''消息的CPU必须在从其缓存中移除指定数据后，
 	以``invalidate acknowledge''消息进行响应。
 \item	[Read Invalidate（读取无效化）:]
-	``read invalidate''消息包含要读取的缓存行的物理地址，
+	``read invalidate''消息包含要读取的cache line的物理地址，
 	同时指示其他缓存移除该数据。
 	因此，它是``read''和``invalidate''的组合，
 	正如其名称所示。
@@ -303,10 +300,10 @@ MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''�
 
 \QuickQuizSeries{%
 \QuickQuizB{
-	如果两个CPU同时试图无效化同一缓存行，会发生什么？
+	如果两个CPU同时试图无效化同一cache line，会发生什么？
 }\QuickQuizAnswerB{
 	其中一个CPU首先获得对共享总线的访问权，该CPU``获胜''。
-	另一个CPU必须无效化其缓存行副本，
+	另一个CPU必须无效化其cache line副本，
 	并向另一个CPU发送``invalidate acknowledge''消息\@。
 
 	当然，失败的CPU可以预期会立即发出一个``read invalidate''事务，
@@ -342,7 +339,7 @@ MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''�
 \subsection{MESI状态图}
 \label{sec:app:whymb:MESI State Diagram}
 
-给定缓存行的状态随着协议消息的发送和接收而改变，
+给定cache line的状态随着协议消息的发送和接收而改变，
 如\cref{fig:app:whymb:MESI Cache-Coherency State Diagram}所示。
 
 \begin{figure}
@@ -356,19 +353,19 @@ MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''�
 此图中的转换弧线如下：
 \begin{description}[style=nextline]
 \item	[转换 (a):]
-	缓存行被写回内存，但CPU将其保留在缓存中，
+	cache line被写回内存，但CPU将其保留在缓存中，
 	并进一步保留修改它的权利。
 	此转换需要一个``writeback''消息。
 \item	[转换 (b):]
-	CPU写入它已经拥有独占访问权的缓存行。
+	CPU写入它已经拥有独占访问权的cache line。
 	此转换不需要发送或接收任何消息。
 \item	[转换 (c):]
-	CPU接收到针对其已修改的缓存行的``read invalidate''消息。
+	CPU接收到针对其已修改的cache line的``read invalidate''消息。
 	CPU必须无效化其本地副本，然后以``read response''和
 	``invalidate acknowledge''消息进行响应，
 	将数据发送给请求CPU并表明它不再拥有本地副本。
 \item	[转换 (d):]
-	CPU对不在其缓存中的数据项执行\IX{atomic read-modify-write operation}（原子读-修改-写操作）。
+	CPU对不在其缓存中的数据项执行\IXalt{原子读-修改-写操作}{atomic read-modify-write operation}（原子读-修改-写操作）。
 	它发送一个``read invalidate''，通过``read response''接收数据。
 	CPU在收到全部``invalidate acknowledge''响应后才能完成转换。
 \item	[转换 (e):]
@@ -376,41 +373,41 @@ MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''�
 	它必须发送``invalidate''消息，
 	并且必须等待收到全部``invalidate acknowledge''响应后才能完成转换。
 \item	[转换 (f):]
-	其他某个CPU读取缓存行，数据从此CPU的缓存提供，
+	其他某个CPU读取cache line，数据从此CPU的缓存提供，
 	此CPU保留一个只读副本，可能还会将其写回内存。
 	此转换由接收到``read''消息发起，
 	此CPU以包含所请求数据的``read response''消息进行响应。
 \item	[转换 (g):]
-	其他某个CPU读取此缓存行中的数据项，
+	其他某个CPU读取此cache line中的数据项，
 	数据从此CPU的缓存或从内存提供。
 	无论哪种情况，此CPU都保留一个只读副本。
 	此转换由接收到``read''消息发起，
 	此CPU以包含所请求数据的``read response''消息进行响应。
 \item	[转换 (h):]
-	此CPU意识到它很快需要写入此缓存行中的某个数据项，
+	此CPU意识到它很快需要写入此cache line中的某个数据项，
 	因此发送一个``invalidate''消息。
 	CPU在收到全部``invalidate acknowledge''响应（表明没有其他CPU
-	在其缓存中拥有此缓存行）之前无法完成转换。
+	在其缓存中拥有此cache line）之前无法完成转换。
 	换句话说，此CPU是唯一缓存它的CPU。
 \item	[转换 (i):]
-	其他某个CPU对仅在此CPU缓存中持有的缓存行中的数据项
+	其他某个CPU对仅在此CPU缓存中持有的cache line中的数据项
 	执行原子读-修改-写操作，因此此CPU将其从缓存中无效化。
 	此转换由接收到``read invalidate''消息发起，
 	此CPU以``read response''和``invalidate acknowledge''消息进行响应。
 \item	[转换 (j):]
-	此CPU对不在其缓存中的缓存行中的数据项执行存储操作，
+	此CPU对不在其缓存中的cache line中的数据项执行store操作，
 	因此发送一个``read invalidate''消息。
 	CPU在收到``read response''和全部``invalidate acknowledge''消息
 	之前无法完成转换。
-	一旦实际存储完成，缓存行大概会通过转换 (b) 转变到``modified''状态。
+	一旦实际store完成，cache line大概会通过转换 (b) 转变到``modified''状态。
 \item	[转换 (k):]
-	此CPU加载不在其缓存中的缓存行中的数据项。
+	此CPU load不在其缓存中的cache line中的数据项。
 	CPU发送一个``read''消息，
 	在收到对应的``read response''后完成转换。
 \item	[转换 (l):]
-	其他某个CPU对此缓存行中的数据项执行存储操作，
-	但由于该缓存行被其他CPU的缓存（如当前CPU的缓存）持有，
-	因此以只读状态持有此缓存行。
+	其他某个CPU对此cache line中的数据项执行store操作，
+	但由于该cache line被其他CPU的缓存（如当前CPU的缓存）持有，
+	因此以只读状态持有此cache line。
 	此转换由接收到``invalidate''消息发起，
 	此CPU以``invalidate acknowledge''消息进行响应。
 \end{description}
@@ -418,7 +415,7 @@ MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''�
 \QuickQuiz{
 	硬件如何处理上述延迟转换？
 }\QuickQuizAnswer{
-	通常通过添加额外的状态来处理，不过这些额外的状态不需要实际存储在缓存行中，
+	通常通过添加额外的状态来处理，不过这些额外的状态不需要实际存储在cache line中，
 	因为同一时间只有少数行在进行转换。
 	延迟转换的需要只是导致现实世界中缓存一致性协议
 	比本附录中描述的过度简化的MESI协议复杂得多的问题之一。
@@ -429,13 +426,13 @@ MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''�
 \subsection{MESI协议示例}
 \label{sec:app:whymb:MESI Protocol Example}
 
-现在让我们从几个缓存行数据的角度来看看，
+现在让我们从几个cache line数据的角度来看看，
 这些数据最初位于内存地址~0和~8处，
-经过四CPU系统中各个单行\IXhpl{direct-mapped}{cache}的传输过程。
+经过四CPU系统中各个单行\IXalth{直接映射缓存}{direct-mapped}{cache}的传输过程。
 \Cref{tab:app:whymb:Cache Coherence Example}
 展示了这个数据流动过程，第一列显示每个操作所需的步骤，
 第二列是执行操作的CPU，第三列是正在执行的操作，
-接下来四列是每个CPU缓存行的状态（内存地址后跟MESI状态），
+接下来四列是每个CPU的cache line的状态（内存地址后跟MESI状态），
 最后两列表示对应的内存内容是有效（``V''）还是无效（``I''）\@。
 我们将看到，单条机器指令可能需要多个步骤来保持缓存和内存状态的一致性。
 
@@ -451,37 +448,37 @@ MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''�
 \rowcolors{6}{}{lightgray}
 \begin{tabular}{lclcccccc}
 	\toprule
-	& & & \multicolumn{4}{c}{CPU Cache} & \multicolumn{2}{c}{Memory} \\
+	& & & \multicolumn{4}{c}{CPU缓存} & \multicolumn{2}{c}{内存} \\
 	\cmidrule(lr){4-7} \cmidrule(l){8-9}
-	Step~\# & CPU \# & Operation & 0 & 1 & 2 & 3 & 0 & 8 \\
+	步骤~\# & CPU \# & 操作 & 0 & 1 & 2 & 3 & 0 & 8 \\
 	\cmidrule(r){1-3} \cmidrule(lr){4-7} \cmidrule(l){8-9}
 %	Step CPU Operation	------------- CPU -------------   - Memory -
 %				   0	   1	   2	   3	    0   8
-	    &   & Initial State	& $-$/I & $-$/I & $-$/I & $-$/I   & V & V \\
-	1.1 & 0 & Load 0 (read miss)
+	    &   & 初始状态	& $-$/I & $-$/I & $-$/I & $-$/I   & V & V \\
+	1.1 & 0 & Load 0（读未命中）
 				& 0/S   & $-$/I & $-$/I & $-$/I   & V & V \\
-	2.1 & 2 & Load 0 (read miss)
+	2.1 & 2 & Load 0（读未命中）
 				& 0/S   & $-$/I & 0/S   & $-$/I   & V & V \\
-	3.1 & 0 & Load 8 (collision, invalidation)
+	3.1 & 0 & Load 8（冲突、无效化）
 				& $-$/I & $-$/I & 0/S   & $-$/I   & V & V \\
-	3.2 & 0 & Load 8 (read miss)
+	3.2 & 0 & Load 8（读未命中）
 				& 8/S   & $-$/I & 0/S   & $-$/I   & V & V \\
-	4.1 & 3 & Load 0 (read miss)
+	4.1 & 3 & Load 0（读未命中）
 				& 8/S   & $-$/I & 0/S   & 0/S     & V & V \\
-	5.1 & 3 & CAS 0 (cache hit)
+	5.1 & 3 & CAS 0（缓存命中）
 				& 8/S   & $-$/I & 0/S   & 0/S     & V & V \\
-	5.2 & 3 & CAS 0 (write miss)
+	5.2 & 3 & CAS 0（写未命中）
 				& 8/S   & $-$/I & $-$/I & 0/E     & V & V \\
 	5.3 & 3 & CAS 0		& 8/S   & $-$/I & $-$/I & 0/M     & I & V \\
-	6.1 & 1 & Store 8 (read miss and also write miss)
+	6.1 & 1 & Store 8（读未命中且写未命中）
 				& $-$/I & 8/E   & $-$/I & 0/M     & I & V \\
 	6.2 & 1 & Store 8 	& $-$/I & 8/M   & $-$/I & 0/M     & I & I \\
 	7.1 & 3 & CAS 0		& $-$/I & 8/M   & $-$/I & 0/M     & I & I \\
-	8.1 & 1 & Load 0 (collision, flush)
+	8.1 & 1 & Load 0（冲突、刷新）
 				& $-$/I & $-$/I & $-$/I & 0/M     & I & V \\
-	8.2 & 1 & Load 0 (cache miss)
+	8.2 & 1 & Load 0（缓存未命中）
 				& $-$/I & 0/S   & $-$/I & 0/S     & I & V \\
-	9.1 & 3 & Load 0 (cache hit)
+	9.1 & 3 & Load 0（缓存命中）
 				& $-$/I & 0/S   & $-$/I & 0/S     & I & V \\
 	\bottomrule
 \end{tabular}
@@ -490,25 +487,25 @@ MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''�
 \label{tab:app:whymb:Cache Coherence Example}
 \end{table*}
 
-最初，数据可能驻留的CPU缓存行处于``invalid''状态，
+最初，数据可能驻留的CPU cache line处于``invalid''状态，
 数据在内存中有效，如第一行所示。
-在步骤~1.1中，CPU~0加载地址~0处的数据，产生缓存未命中，
-将值加载到其缓存中，并将该缓存行转换为``shared''状态。
+在步骤~1.1中，CPU~0 load地址~0处的数据，产生缓存未命中，
+将该值load到其缓存中，并将该cache line转换为``shared''状态。
 地址~0处的内存内容保持有效。
-在步骤~2.1中，CPU~2也加载地址~0处的数据，同样产生缓存未命中，
-将数据加载到其缓存中，并将该缓存行转换为``shared''状态。
-对应地址~0的缓存行现在在两个CPU的缓存中都处于``shared''状态，
+在步骤~2.1中，CPU~2也load地址~0处的数据，同样产生缓存未命中，
+将数据load到其缓存中，并将该cache line转换为``shared''状态。
+对应地址~0的cache line现在在两个CPU的缓存中都处于``shared''状态，
 地址~0处的内存内容保持有效。
 
-在步骤~3.1中，CPU~0加载地址~8处的数据。
+在步骤~3.1中，CPU~0 load地址~8处的数据。
 然而，它的缓存仍然包含地址~0的值，而其单行直接映射缓存无法同时容纳两个值。
 因此CPU通过无效化强制将地址~0的数据逐出缓存，
 然后步骤~3.2用地址~8的数据替换它。
-对应地址~8的缓存行现在在CPU~0的缓存中处于``shared''状态，
+对应地址~8的cache line现在在CPU~0的缓存中处于``shared''状态，
 两个地址处的内存内容保持有效。
 
-在步骤~4.1中，CPU~3加载地址~0处的数据，产生缓存未命中，
-从内存或CPU~2的缓存加载数据。
+在步骤~4.1中，CPU~3 load地址~0处的数据，产生缓存未命中，
+从内存或CPU~2的缓存load数据。
 地址~8的数据现在在CPU~0的缓存中，地址~0的数据在CPU~2和~3的缓存中，
 内存状态保持不变。
 
@@ -516,34 +513,34 @@ MESI代表``modified''（已修改）、``exclusive''（独占）、``shared''�
 然而，在步骤~5.2中，CPU~3遇到了可以被视为缓存写未命中的情况：
 数据存在，但CPU~3没有完成其CAS操作的内存写入部分所需的权限。
 因此它使CPU~2从其缓存中无效化该地址，
-将CPU~3的缓存行转换为``exclusive''状态。
+将CPU~3的cache line转换为``exclusive''状态。
 这确保CPU~3的缓存包含地址~0数据的唯一副本，
-允许步骤~5.3完成CPU~3的CAS，将其缓存行转换为``modified''状态。
+允许步骤~5.3完成CPU~3的CAS，将其cache line转换为``modified''状态。
 请注意，驻留在内存地址~0处的数据现在无效。
 
-在步骤~6.1中，CPU~1开始对地址~8进行单字节存储，
-这必须保持其他七个字节不变。
-因此CPU~1必须加载这些数据（从CPU~0或从内存），
-产生缓存未命中，将数据加载到其缓存中（从CPU~0或从内存获取数据），
-并将该缓存行直接转换为exclusive状态，同时无效化CPU~0的缓存。
-这再次确保CPU~1的缓存包含地址~8数据的唯一副本，
-允许步骤~6.2完成CPU~1的存储，将其缓存行转换为``modified''状态。
+在步骤~6.1中，CPU~1开始对地址~8进行单字节store，
+	这必须保持其他七个字节不变。
+因此CPU~1必须load这些数据（从CPU~0或从内存），
+产生缓存未命中，将数据load到其缓存中（从CPU~0或从内存获取数据），
+	并将该cache line直接转换为exclusive状态，同时无效化CPU~0的缓存。
+	这再次确保CPU~1的缓存包含地址~8数据的唯一副本，
+	允许步骤~6.2完成CPU~1的store，将其cache line转换为``modified''状态。
 请注意，驻留在内存地址~0和地址~8处的数据现在都无效。
 
 在步骤~7.1中，CPU~3对地址~0的数据执行另一个CAS操作。
 然而，由于其缓存以``modified''状态持有该数据，
 CPU~3可以立即执行该CAS，而不改变缓存或内存状态。
 
-在步骤~8.1中，CPU~1加载地址~0处的数据，产生缓存未命中，
+在步骤~8.1中，CPU~1 load地址~0处的数据，产生缓存未命中，
 同时也是写未命中。
 由于地址~8的数据在其缓存中已被修改，它必须首先将该数据刷新到内存，
-将其缓存行转换为``shared''状态，并使地址~8处的内存再次有效。
+将其cache line转换为``shared''状态，并使地址~8处的内存再次有效。
 步骤~8.2必须从CPU~3获取值，注意内存中地址~0处的数据是无效的。
 CPU~1和~3都将其缓存状态转换为``shared''，
 地址~0处的内存内容保持无效。
 
-最后，在步骤~9.1中，CPU~0加载地址~0处的数据，但由于该数据已经在其缓存中，
-加载完成而不改变缓存或内存状态。
+最后，在步骤~9.1中，CPU~0 load地址~0处的数据，但由于该数据已经在其缓存中，
+load完成而不改变缓存或内存状态。
 
 请注意，我们最终在某些CPU的缓存中留有数据。
 
@@ -559,13 +556,13 @@ CPU~1和~3都将其缓存状态转换为``shared''，
 
 虽然\cref{fig:app:whymb:Modern Computer System Cache Structure}中所示的
 缓存结构为给定CPU对给定数据项的重复读写提供了良好的性能，
-但它对给定缓存行的首次写入性能相当差。
+但它对给定cache line的首次写入性能相当差。
 要了解这一点，请考虑
 \cref{fig:app:whymb:Writes See Unnecessary Stalls}，
-它显示了CPU~0写入CPU~1缓存中持有的缓存行的时间线。
-由于CPU~0必须等待缓存行到达后才能写入，
+它显示了CPU~0写入CPU~1缓存中持有的cache line的时间线。
+由于CPU~0必须等待cache line到达后才能写入，
 CPU~0必须停顿相当长的时间。\footnote{
-	将缓存行从一个CPU的缓存传输到另一个CPU的缓存所需的时间
+	将cache line从一个CPU的缓存传输到另一个CPU的缓存所需的时间
 	通常比执行简单的寄存器到寄存器指令所需的时间多几个数量级。}
 
 \begin{figure}
@@ -577,7 +574,7 @@ CPU~0必须停顿相当长的时间。\footnote{
 \end{figure}
 
 但没有真正的理由强迫CPU~0停顿这么长时间——毕竟，
-无论CPU~1发送的缓存行中碰巧有什么数据，CPU~0都会无条件地覆盖它。
+无论CPU~1发送的cache line中碰巧有什么数据，CPU~0都会无条件地覆盖它。
 
 \subsection{存储缓冲区}
 \label{sec:app:whymb:Store Buffers}
@@ -585,8 +582,8 @@ CPU~0必须停顿相当长的时间。\footnote{
 防止这种不必要的写停顿的一种方法是在每个CPU和其缓存之间添加
 ``存储缓冲区''，如\cref{fig:app:whymb:Caches With Store Buffers}所示。
 有了这些存储缓冲区，CPU~0可以简单地将其写入记录在存储缓冲区中并继续执行。
-当缓存行最终从CPU~1到达CPU~0时，
-数据将从存储缓冲区移动到缓存行中。
+当cache line最终从CPU~1到达CPU~0时，
+数据将从存储缓冲区移动到cache line中。
 
 \QuickQuiz{
 	但那为什么单处理器也有存储缓冲区呢？
@@ -597,13 +594,13 @@ CPU~0必须停顿相当长的时间。\footnote{
 	单处理器上的存储缓冲区可以帮助隐藏写未命中的内存延迟。
 }\QuickQuizEnd
 
-请注意，存储缓冲区不一定在完整缓存行上操作。
+请注意，存储缓冲区不一定在完整cache line上操作。
 原因是给定的存储缓冲区条目只需要包含存储的值，
-而不需要包含对应缓存行中的其他数据。
+而不需要包含对应cache line中的其他数据。
 这是件好事，因为执行存储的CPU不知道其他数据可能是什么！
-但是一旦对应的缓存行到达，存储缓冲区中更新该缓存行的任何值
+但是一旦对应的cache line到达，存储缓冲区中更新该cache line的任何值
 都可以合并到其中，相应的条目就可以从存储缓冲区中移除。
-该缓存行中的任何其他数据当然保持不变。
+该cache line中的任何其他数据当然保持不变。
 
 \QuickQuiz{
 	那么存储缓冲区条目是可变长度的吗？
@@ -615,12 +612,12 @@ CPU~0必须停顿相当长的时间。\footnote{
 	那么一个64位存储将消耗八个存储缓冲区条目。
 	这种方法简单灵活，但一个缺点是每个条目需要复制大部分存储地址。
 
-	其次，每个存储缓冲区条目可以是缓存行大小的两倍，
+	其次，每个存储缓冲区条目可以是cache line大小的两倍，
 	一半的位包含存储的值，另一半指示哪些位已被存储。
-	因此，假设32位缓存行，对给定缓存行的低位字节进行0x5a的单字节存储
+	因此，假设32位cache line，对给定cache line的低位字节进行0x5a的单字节存储
 	将导致前半部分为\co{0xXXXXXX5a}，后半部分为\co{0x000000ff}，
 	其中标记为\co{X}的值是任意的，因为它们将被忽略。
-	这种方法允许将对应于给定缓存行的多个连续存储
+	这种方法允许将对应于给定cache line的多个连续存储
 	合并到单个存储缓冲区条目中，
 	但对于单字节的随机存储而言空间效率不高。
 
@@ -650,8 +647,8 @@ CPU~0不能访问CPU~1的存储缓冲区，反之亦然。
 
 要看到第一个复杂问题——违反自一致性——请考虑以下代码，
 其中变量\qco{a}和\qco{b}最初都为零，
-包含变量\qco{a}的缓存行最初由CPU~1拥有，
-包含\qco{b}的缓存行最初由CPU~0拥有：
+包含变量\qco{a}的cache line最初由CPU~1拥有，
+包含\qco{b}的cache line最初由CPU~0拥有：
 
 \begin{VerbatimN}[fontsize=\footnotesize,samepage=true]
 a = 1;
@@ -667,18 +664,18 @@ assert(b == 2);
 \item	CPU~0开始执行\co{a = 1}。
 \item	CPU~0在缓存中查找\qco{a}，发现它不存在。
 \item	CPU~0因此发送一个``read invalidate''消息，
-	以获取包含\qco{a}的缓存行的独占所有权。
+	以获取包含\qco{a}的cache line的独占所有权。
 \item	CPU~0将对\qco{a}的存储记录在其存储缓冲区中。
-\item	CPU~1接收到``read invalidate''消息，通过发送缓存行
-	并从其缓存中移除该缓存行来响应。
+\item	CPU~1接收到``read invalidate''消息，通过发送cache line
+	并从其缓存中移除该cache line来响应。
 \item	CPU~0开始执行\co{b = a + 1}。
-\item	CPU~0从CPU~1接收到缓存行，其中\qco{a}的值仍为零。
+\item	CPU~0从CPU~1接收到cache line，其中\qco{a}的值仍为零。
 \item	CPU~0从其缓存加载\qco{a}，发现值为零。
 	\label{item:app:whymb:Need Store Buffer}
-\item	CPU~0将其存储缓冲区中的条目应用到新到达的缓存行，
+\item	CPU~0将其存储缓冲区中的条目应用到新到达的cache line，
 	将其缓存中\qco{a}的值设置为1。
 \item	CPU~0将上面加载的\qco{a}的零值加1，
-	并将其存储到包含\qco{b}的缓存行中
+	并将其存储到包含\qco{b}的cache line中
 	（我们假设该行已经由CPU~0拥有）。
 \item	CPU~0执行\co{assert(b == 2)}，断言失败。
 \end{sequence}
@@ -727,34 +724,34 @@ void bar(void)
 \end{VerbatimN}
 
 假设CPU~0执行\co{foo()}，CPU~1执行\co{bar()}。
-进一步假设包含\qco{a}的缓存行仅驻留在CPU~1的缓存中，
-而包含\qco{b}的缓存行由CPU~0拥有。
+进一步假设包含\qco{a}的cache line仅驻留在CPU~1的缓存中，
+而包含\qco{b}的cache line由CPU~0拥有。
 那么操作序列可能如下：
 \begin{sequence}
 \item	CPU~0执行\co{a = 1}。
-	缓存行不在CPU~0的缓存中，因此CPU~0将\qco{a}的新值
+	cache line不在CPU~0的缓存中，因此CPU~0将\qco{a}的新值
 	放入其存储缓冲区并发送一个``read invalidate''消息。
 	\label{seq:app:whymb:Store Buffers and Memory Barriers}
-\item	CPU~1执行\co{while (b == 0) continue}，但包含\qco{b}的缓存行
+\item	CPU~1执行\co{while (b == 0) continue}，但包含\qco{b}的cache line
 	不在其缓存中。因此它发送一个``read''消息。
 \item	CPU~0执行\co{b = 1}。
-	它已经拥有这个缓存行（换句话说，缓存行已经处于
+	它已经拥有这个cache line（换句话说，cache line已经处于
 	``modified''或``exclusive''状态），
-	因此它将\qco{b}的新值存储在其缓存行中。
+	因此它将\qco{b}的新值存储在其cache line中。
 \item	CPU~0接收到``read''消息，将包含\qco{b}的现已更新值的
-	缓存行发送给CPU~1，同时将该行在自己的缓存中标记为``shared''
+	cache line发送给CPU~1，同时将该行在自己的缓存中标记为``shared''
 	（但只在将包含\qco{b}的行写回主内存之后）。
 	\label{seq:app:whymb:Store Buffers and Memory Barriers store}
-\item	CPU~1接收到包含\qco{b}的缓存行并将其安装在自己的缓存中。
+\item	CPU~1接收到包含\qco{b}的cache line并将其安装在自己的缓存中。
 \item	CPU~1现在可以完成执行\co{while (b == 0) continue}，
 	由于它发现\qco{b}的值为1，它继续执行下一条语句。
 \item	CPU~1执行\co{assert(a == 1)}，由于CPU~1使用的是
 	\qco{a}的旧值，此断言失败。
 \item	CPU~1接收到``read invalidate''消息，
-	将包含\qco{a}的缓存行发送给CPU~0，
-	并从自己的缓存中无效化此缓存行。
+	将包含\qco{a}的cache line发送给CPU~0，
+	并从自己的缓存中无效化此cache line。
 	但为时已晚。
-\item	CPU~0接收到包含\qco{a}的缓存行，并应用缓冲的存储，
+\item	CPU~0接收到包含\qco{a}的cache line，并应用缓冲的存储，
 	刚好赶上CPU~1断言失败的牺牲品。
 	\label{seq:app:whymb:Store Buffers and Memory Barriers victim}
 \end{sequence}
@@ -766,7 +763,7 @@ void bar(void)
 	毕竟，\co{foo()}无论如何都会覆盖变量\co{a}，
 	那为什么要关心\co{a}的旧值呢？
 }\EQuickQuizAnswer{
-	因为相关的缓存行包含的数据不仅仅是变量\co{a}。
+	因为相关的cache line包含的数据不仅仅是变量\co{a}。
 	发出``invalidate''而不是所需的``read invalidate''
 	会导致其他数据丢失，这将构成硬件中的严重错误。
 }\EQuickQuizEnd
@@ -810,7 +807,7 @@ void bar(void)
 }
 \end{VerbatimN}
 
-内存屏障\co{smp_mb()}将导致CPU在将每个后续存储应用到其变量的缓存行之前
+内存屏障\co{smp_mb()}将导致CPU在将每个后续存储应用到其变量的cache line之前
 刷新其存储缓冲区。
 CPU可以简单地停顿直到存储缓冲区为空后再继续，
 或者它可以使用存储缓冲区来保持后续的存储，
@@ -819,50 +816,50 @@ CPU可以简单地停顿直到存储缓冲区为空后再继续，
 使用后一种方法，操作序列可能如下：
 \begin{sequence}
 \item	CPU~0执行\co{a = 1}。
-	缓存行不在CPU~0的缓存中，因此CPU~0将\qco{a}的新值
+	cache line不在CPU~0的缓存中，因此CPU~0将\qco{a}的新值
 	放入其存储缓冲区并发送一个``read invalidate''消息。
 \item	CPU~1执行\co{while (b == 0) continue}，但包含\qco{b}的
-	缓存行不在其缓存中。因此它发送一个``read''消息。
+	cache line不在其缓存中。因此它发送一个``read''消息。
 \item	CPU~0执行\co{smp_mb()}，并标记所有当前存储缓冲区条目
 	（即\co{a = 1}）。
 \item	CPU~0执行\co{b = 1}。
-	它已经拥有这个缓存行（换句话说，缓存行已经处于
+	它已经拥有这个cache line（换句话说，cache line已经处于
 	``modified''或``exclusive''状态），
 	但存储缓冲区中有一个被标记的条目。
-	因此，它不是将\qco{b}的新值存储在缓存行中，
+	因此，它不是将\qco{b}的新值存储在cache line中，
 	而是将其放入存储缓冲区（但放在一个\emph{未标记}的条目中）。
 \item	CPU~0接收到``read''消息，将包含\qco{b}原始值的
-	缓存行发送给CPU~1。
-	它同时将自己的此缓存行副本标记为``shared''。
-\item	CPU~1接收到包含\qco{b}的缓存行并将其安装在自己的缓存中。
+	cache line发送给CPU~1。
+	它同时将自己的此cache line副本标记为``shared''。
+\item	CPU~1接收到包含\qco{b}的cache line并将其安装在自己的缓存中。
 \item	CPU~1现在可以加载\qco{b}的值，
 	但由于它发现\qco{b}的值仍为0，它重复执行\co{while}语句。
 	\qco{b}的新值安全地隐藏在CPU~0的存储缓冲区中。
 \item	CPU~1接收到``read invalidate''消息，
-	将包含\qco{a}的缓存行发送给CPU~0，
-	并从自己的缓存中无效化此缓存行。
-\item	CPU~0接收到包含\qco{a}的缓存行并应用缓冲的存储，
+	将包含\qco{a}的cache line发送给CPU~0，
+	并从自己的缓存中无效化此cache line。
+\item	CPU~0接收到包含\qco{a}的cache line并应用缓冲的存储，
 	将此行置于``modified''状态。
 \item	由于对\qco{a}的存储是存储缓冲区中被\co{smp_mb()}
 	标记的唯一条目，CPU~0现在也可以存储\qco{b}的新值——
-	但问题是包含\qco{b}的缓存行现在处于``shared''状态。
+	但问题是包含\qco{b}的cache line现在处于``shared''状态。
 \item	因此CPU~0向CPU~1发送一个``invalidate''消息。
 \item	CPU~1接收到``invalidate''消息，从其缓存中无效化包含\qco{b}的
-	缓存行，并向CPU~0发送``acknowledgement''消息。
-\item	CPU~1执行\co{while (b == 0) continue}，但包含\qco{b}的缓存行
+	cache line，并向CPU~0发送``acknowledgement''消息。
+\item	CPU~1执行\co{while (b == 0) continue}，但包含\qco{b}的cache line
 	不在其缓存中。因此它向CPU~0发送一个``read''消息。
 \item	CPU~0接收到``acknowledgement''消息，
-	将包含\qco{b}的缓存行置于``exclusive''状态。
-	CPU~0现在将\qco{b}的新值存储到缓存行中。
+	将包含\qco{b}的cache line置于``exclusive''状态。
+	CPU~0现在将\qco{b}的新值存储到cache line中。
 \item	CPU~0接收到``read''消息，将包含\qco{b}新值的
-	缓存行发送给CPU~1。
-	它同时将自己的此缓存行副本标记为``shared''。%
+	cache line发送给CPU~1。
+	它同时将自己的此cache line副本标记为``shared''。%
 	\label{seq:app:whymb:Store buffers: All copies shared}
-\item	CPU~1接收到包含\qco{b}的缓存行并将其安装在自己的缓存中。
+\item	CPU~1接收到包含\qco{b}的cache line并将其安装在自己的缓存中。
 \item	CPU~1现在可以加载\qco{b}的值，
 	由于它发现\qco{b}的值为1，它退出\co{while}循环
 	并继续执行下一条语句。
-\item	CPU~1执行\co{assert(a == 1)}，但包含\qco{a}的缓存行
+\item	CPU~1执行\co{assert(a == 1)}，但包含\qco{a}的cache line
 	不再在其缓存中。
 	一旦它从CPU~0获取到此缓存，它将使用\qco{a}的最新值，
 	因此断言通过。
@@ -872,13 +869,13 @@ CPU可以简单地停顿直到存储缓冲区为空后再继续，
 	在\cref{sec:app:whymb:Store Buffers and Memory Barriers}
 	\cpageref{seq:app:whymb:Store buffers: All copies shared}的
 	\cref{seq:app:whymb:Store buffers: All copies shared}之后，
-	两个CPU都可能丢弃包含\qco{b}新值的缓存行。
+	两个CPU都可能丢弃包含\qco{b}新值的cache line。
 	这不会导致新值丢失吗？
 }\QuickQuizAnswer{
 	可能会，这就是为什么实际硬件会采取措施避免这个问题。
-	Vasilevsky Alexander指出的一种传统方法是在将缓存行标记为``shared''
+	Vasilevsky Alexander指出的一种传统方法是在将cache line标记为``shared''
 	之前将其写回主内存。
-	一种更高效（尽管更复杂）的方法是使用额外的状态来指示缓存行
+	一种更高效（尽管更复杂）的方法是使用额外的状态来指示cache line
 	是否为``脏''的，允许写回发生。
 	2000年代的系统更进一步，使用更多状态来避免冗余写回~\cite[Figure 8.42]{DavidECuller1999}。
 	合理的假设是复杂性在此期间并未减少。
@@ -893,32 +890,32 @@ CPU可以简单地停顿直到存储缓冲区为空后再继续，
 
 不幸的是，每个存储缓冲区必须相对较小，这意味着CPU执行一系列适度的存储操作
 就可以填满其存储缓冲区（例如，如果所有操作都导致缓存未命中）。
-此时，CPU必须再次等待\IXpl{invalidation}完成以清空其存储缓冲区，
+此时，CPU必须再次等待\IXalt{无效化}{invalidation}完成以清空其存储缓冲区，
 然后才能继续执行。
 同样的情况可能在内存屏障之后立即出现，此时\emph{所有}后续存储指令
 都必须等待无效化完成，无论这些存储是否导致缓存未命中。
 
 通过使无效化确认消息更快到达可以改善这种情况。
-实现这一目标的一种方法是使用每CPU的无效化消息队列，
+实现这一目标的一种方法是使用per-CPU的无效化消息队列，
 即``无效化队列''。
 
 \subsection{无效化队列}
 \label{sec:app:whymb:Invalidate Queues}
 
 无效化确认消息可能需要这么长时间的一个原因是它们必须确保
-对应的缓存行确实被无效化了，而如果缓存正忙，
+对应的cache line确实被无效化了，而如果缓存正忙，
 这种无效化可能会被延迟，例如，如果CPU正在密集地加载和存储数据，
 而所有这些数据都驻留在缓存中。
 此外，如果大量无效化消息在短时间内到达，
 给定的CPU可能会在处理它们方面落后，
 从而可能使所有其他CPU停顿。
 
-然而，在实际系统中，CPU可能不会在发送确认之前真正无效化缓存行。
+然而，在实际系统中，CPU可能不会在发送确认之前真正无效化cache line。
 相反，它可能会将无效化消息排队，
-前提是该消息将在CPU发送关于该缓存行的任何后续消息之前被处理。
+前提是该消息将在CPU发送关于该cache line的任何后续消息之前被处理。
 
 \QuickQuiz{
-	CPU怎么可能在实际无效化相应缓存行之前就发送无效化确认，
+	CPU怎么可能在实际无效化相应cache line之前就发送无效化确认，
 	而不会造成各种混乱，包括不同的CPU同时看到
 	同一变量的多个不同值？？？
 }\QuickQuizAnswer{
@@ -928,18 +925,18 @@ CPU可以简单地停顿直到存储缓冲区为空后再继续，
 	此外，在弱排序架构上，几乎没有什么保证，
 	因此如果CPU能够证明缓存一致性协议允许CPU将后续加载
 	排在另一个CPU的存储（导致发送无效化消息的那个）之前，
-	那么它可以继续从注定要被淘汰的缓存行提供加载。
+	那么它可以继续从注定要被淘汰的cache line提供加载。
 
 	此外，CPU可能能够开始推测执行，
 	如果需要可以将其取消。
 	简而言之，推测执行允许CPU违反规则，
 	前提是（且仅限于！\@）它能够对用户代码隐藏任何此类违规。
 
-	然而，如果缓存行在接收到无效化消息时处于``modified''或``exclusive''状态，
+	然而，如果cache line在接收到无效化消息时处于``modified''或``exclusive''状态，
 	则有必要在发送无效化确认消息之前将其状态转换为至少``shared''。
 	否则，存储可能会丢失，或者另一个CPU上的原子读-修改-写操作
 	可能会被错误执行。
-	即便如此，CPU仍需要跟踪缓存行注定要被淘汰的事实，
+	即便如此，CPU仍需要跟踪cache line注定要被淘汰的事实，
 	这意味着我们使用的不是严格的MESI\@。
 	另一方面，硬件架构师可以且确实使用比MESI复杂得多的
 	缓存一致性协议，这些协议反过来允许更多的优化，
@@ -961,7 +958,7 @@ CPU可以简单地停顿直到存储缓冲区为空后再继续，
 具有无效化队列的CPU可以在消息被放入队列后立即确认无效化消息，
 而不必等待相应的行实际被无效化。
 当然，CPU在准备发送无效化消息时必须参考其无效化队列——
-如果相应缓存行的条目在无效化队列中，
+如果相应cache line的条目在无效化队列中，
 CPU不能立即发送无效化消息；
 它必须等待无效化队列条目被处理后才能发送。
 
@@ -972,7 +969,7 @@ CPU不能立即发送无效化消息；
 \label{fig:app:whymb:Caches With Invalidate Queues}
 \end{figure}
 
-将条目放入无效化队列本质上是CPU承诺在发送关于该缓存行的
+将条目放入无效化队列本质上是CPU承诺在发送关于该cache line的
 任何MESI协议消息之前处理该条目。
 只要对应的数据结构没有被高度争用，
 CPU很少会因为这样的承诺而受到不便。
@@ -985,7 +982,7 @@ CPU很少会因为这样的承诺而受到不便。
 \label{sec:app:whymb:Invalidate Queues and Memory Barriers}
 
 让我们假设CPU将无效化请求排队，但立即对它们进行响应。
-这种方法最小化了执行存储的CPU所看到的\IXh{cache-invalidation}{latency}，
+这种方法最小化了执行存储的CPU所看到的\IXalth{缓存无效化延迟}{cache-invalidation}{latency}，
 但可以击败内存屏障，如以下示例所示。
 
 假设\qco{a}和\qco{b}的值最初为零，
@@ -1015,30 +1012,30 @@ void bar(void)
 \begin{fcvref}[ln:app:whymb:Breaking mb]
 \begin{sequence}
 \item	CPU~0执行\co{a = 1}。
-	对应的缓存行在CPU~0的缓存中为只读，因此CPU~0将\qco{a}的新值
+	对应的cache line在CPU~0的缓存中为只读，因此CPU~0将\qco{a}的新值
 	放入其存储缓冲区，并发送一个``invalidate''消息
-	以从CPU~1的缓存中刷新对应的缓存行。
+	以从CPU~1的缓存中刷新对应的cache line。
 	\label{seq:app:whymb:Invalidate Queues and Memory Barriers}
-\item	CPU~1执行\co{while (b == 0) continue}，但包含\qco{b}的缓存行
+\item	CPU~1执行\co{while (b == 0) continue}，但包含\qco{b}的cache line
 	不在其缓存中。因此它发送一个``read''消息。
 \item	CPU~1接收到CPU~0的``invalidate''消息，将其排队，
 	并立即对其进行响应。
 \item	CPU~0接收到CPU~1的响应，因此可以自由地通过上面
 	\clnref{mb}上的\co{smp_mb()}，
-	将\qco{a}的值从其存储缓冲区移动到其缓存行。
+	将\qco{a}的值从其存储缓冲区移动到其cache line。
 \item	CPU~0执行\co{b = 1}。
-	它已经拥有这个缓存行（换句话说，缓存行已经处于
+	它已经拥有这个cache line（换句话说，cache line已经处于
 	``modified''或``exclusive''状态），
-	因此它将\qco{b}的新值存储在其缓存行中。
+	因此它将\qco{b}的新值存储在其cache line中。
 \item	CPU~0接收到``read''消息，将包含\qco{b}的现已更新值的
-	缓存行发送给CPU~1，同时将该行在自己的缓存中标记为``shared''。
-\item	CPU~1接收到包含\qco{b}的缓存行并将其安装在自己的缓存中。
+	cache line发送给CPU~1，同时将该行在自己的缓存中标记为``shared''。
+\item	CPU~1接收到包含\qco{b}的cache line并将其安装在自己的缓存中。
 \item	CPU~1现在可以完成执行\co{while (b == 0) continue}，
 	由于它发现\qco{b}的值为1，它继续执行下一条语句。
 \item	CPU~1执行\co{assert(a == 1)}，由于\qco{a}的旧值
 	仍在CPU~1的缓存中，此断言失败。
 \item	尽管断言失败，CPU~1处理了排队的``invalidate''消息，
-	并（迟来地）从自己的缓存中无效化了包含\qco{a}的缓存行。
+	并（迟来地）从自己的缓存中无效化了包含\qco{a}的cache line。
 \end{sequence}
 \end{fcvref}
 
@@ -1046,10 +1043,10 @@ void bar(void)
 	在\cref{sec:app:whymb:Invalidate Queues and Memory Barriers}
 	第一个场景的\cref{seq:app:whymb:Invalidate Queues and Memory Barriers}中，
 	为什么发送的是``invalidate''而不是``read invalidate''消息？
-	CPU~0难道不需要与\qco{a}共享此缓存行的其他变量的值吗？
+	CPU~0难道不需要与\qco{a}共享此cache line的其他变量的值吗？
 }\QuickQuizAnswer{
-	CPU~0已经拥有这些变量的值，因为它有包含\qco{a}的缓存行的只读副本。
-	因此，CPU~0需要做的只是让其他CPU丢弃它们的此缓存行副本。
+	CPU~0已经拥有这些变量的值，因为它有包含\qco{a}的cache line的只读副本。
+	因此，CPU~0需要做的只是让其他CPU丢弃它们的此cache line副本。
 	一个``invalidate''消息就足够了。
 }\QuickQuizEnd
 
@@ -1131,33 +1128,33 @@ void bar(void)
 有了这个改变，操作序列可能如下：
 \begin{sequence}
 \item	CPU~0执行\co{a = 1}。
-	对应的缓存行在CPU~0的缓存中为只读，
+	对应的cache line在CPU~0的缓存中为只读，
 	因此CPU~0将\qco{a}的新值放入其存储缓冲区，
-	并发送一个``invalidate''消息以从CPU~1的缓存中刷新对应的缓存行。
-\item	CPU~1执行\co{while (b == 0) continue}，但包含\qco{b}的缓存行
+	并发送一个``invalidate''消息以从CPU~1的缓存中刷新对应的cache line。
+\item	CPU~1执行\co{while (b == 0) continue}，但包含\qco{b}的cache line
 	不在其缓存中。因此它发送一个``read''消息。
 \item	CPU~1接收到CPU~0的``invalidate''消息，将其排队，
 	并立即对其进行响应。
 \item	CPU~0接收到CPU~1的响应，因此可以自由地通过上面
 	\clnref{mb1}上的\co{smp_mb()}，
-	将\qco{a}的值从其存储缓冲区移动到其缓存行。
+	将\qco{a}的值从其存储缓冲区移动到其cache line。
 \item	CPU~0执行\co{b = 1}。
-	它已经拥有这个缓存行（换句话说，缓存行已经处于
+	它已经拥有这个cache line（换句话说，cache line已经处于
 	``modified''或``exclusive''状态），
-	因此它将\qco{b}的新值存储在其缓存行中。
+	因此它将\qco{b}的新值存储在其cache line中。
 \item	CPU~0接收到``read''消息，将包含\qco{b}的现已更新值的
-	缓存行发送给CPU~1，同时将该行在自己的缓存中标记为``shared''。
-\item	CPU~1接收到包含\qco{b}的缓存行并将其安装在自己的缓存中。
+	cache line发送给CPU~1，同时将该行在自己的缓存中标记为``shared''。
+\item	CPU~1接收到包含\qco{b}的cache line并将其安装在自己的缓存中。
 \item	CPU~1现在可以完成执行\co{while (b == 0) continue}，
 	由于它发现\qco{b}的值为1，它继续执行下一条语句，
 	现在是一个内存屏障。
 \item	CPU~1现在必须停顿，直到它处理了其无效化队列中所有预先存在的消息。
 \item	CPU~1现在处理排队的``invalidate''消息，
-	并从自己的缓存中无效化包含\qco{a}的缓存行。
-\item	CPU~1执行\co{assert(a == 1)}，由于包含\qco{a}的缓存行
+	并从自己的缓存中无效化包含\qco{a}的cache line。
+\item	CPU~1执行\co{assert(a == 1)}，由于包含\qco{a}的cache line
 	不再在CPU~1的缓存中，它发送一个``read''消息。
-\item	CPU~0以包含\qco{a}新值的缓存行响应此``read''消息。
-\item	CPU~1接收到此缓存行，其中包含\qco{a}的值为1，
+\item	CPU~0以包含\qco{a}新值的cache line响应此``read''消息。
+\item	CPU~1接收到此cache line，其中包含\qco{a}的值为1，
 	因此断言不会触发。
 \end{sequence}
 \end{fcvref}
@@ -1190,8 +1187,8 @@ void bar(void)
 
 因此，许多CPU架构提供了较弱的内存屏障指令，
 只执行这两者中的一个或另一个。
-粗略地说，``\IXBh{read}{memory barrier}''（读内存屏障）只标记无效化队列
-（并窥探存储缓冲区中的条目），而``\IXBh{write}{memory
+粗略地说，``\IXBalth{读内存屏障}{read}{memory barrier}''（读内存屏障）只标记无效化队列
+（并窥探存储缓冲区中的条目），而``\IXBalth{写内存屏障}{write}{memory
 barrier}''（写内存屏障）只标记存储缓冲区，而完整的内存屏障则执行上述所有操作。
 
 这些硬件机制的软件可见效果是，读内存屏障只在执行它的CPU上排序加载，
@@ -1293,14 +1290,14 @@ void bar(void)
 
 想象一个大型\IXacrf{nuca}系统，
 为了向给定节点中的CPU公平分配互联带宽，
-在每个节点的互联接口中提供了每CPU队列，
+在每个节点的互联接口中提供了per-CPU队列，
 如\cref{fig:app:whymb:Example Ordering-Hostile Architecture}所示。
 尽管给定CPU的访问按该CPU执行的内存屏障指定的顺序排列，
 然而，给定一对CPU的访问的相对顺序可能会被严重重排，
 正如我们将看到的。\footnote{
 	任何真正的硬件架构师或设计者无疑会强烈反对，
 	因为他们可能对搞清楚哪个队列应该处理涉及两个CPU
-	都访问过的缓存行的消息感到有些不安，
+	都访问过的cache line的消息感到有些不安，
 	更不用说这个例子带来的许多竞态条件（race condition）了。
 	我只能说``给我一个更好的例子''。}
 
@@ -1569,16 +1566,16 @@ Linux内核的\co{synchronize_rcu()}原语使用了与此示例中所示类似�
 
 	这听起来可能足够无害——毕竟，中断不是内存引用，对吧？
 	但想象一个具有分体缓存的CPU，其中一个体非常繁忙，
-	因此持有输入缓冲区的最后一个缓存行。
+	因此持有输入缓冲区的最后一个cache line。
 	如果相应的I/O完成中断到达此CPU，
-	那么该CPU对缓冲区最后一个缓存行的内存引用可能返回旧数据，
+	那么该CPU对缓冲区最后一个cache line的内存引用可能返回旧数据，
 	再次导致数据损坏，但这种形式在后续的崩溃转储中将不可见。
 	到系统开始转储有问题的输入缓冲区时，
 	DMA很可能已经完成。
 
 \item	忽略缓存一致性的\IXAcrfpl{ipi}。
 
-	如果IPI在对应消息缓冲区中的所有缓存行都已提交到内存之前
+	如果IPI在对应消息缓冲区中的所有cache line都已提交到内存之前
 	到达其目的地，这可能会产生问题。
 
 \item	领先于缓存一致性的上下文切换。

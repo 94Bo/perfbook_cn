@@ -43,6 +43,8 @@
   应谨慎使用。
 \item 标识符使用 \verb|\co{}|，URL使用 \verb|\url{}|，
   文件名使用 \verb|\path{}|。
+  要添加到 API 索引中的标识符的特殊情况列在
+  \cref{sec:app:styleguide:Identifier} 中。
 \item 日期应使用无歧义的格式。
   不要用``mm/dd/yy''或``dd/mm/yy''，而应使用``July 26, 2016''
   或``26 July 2016''或``26-Jul-2016''或``2016/07/26''。
@@ -68,7 +70,7 @@
   \begin{quote}
     If I take the cow, the pig, the horse, etc., George will be upset.
   \end{quote}
-\item 我不喜欢在标题中使用 \& 符号（``\&''），但如果使用它
+\item 我不喜欢在标题中使用 \& 符号（ampersand），但如果使用它
   能避免标题中出现换行，我有时也会使用。
 \item 提及词语时，我使用引号。
   引入新词时，我使用 \verb|\emph{}|。
@@ -132,7 +134,7 @@ NIST风格指南~\cite[Chapter 5]{NIST:SP:330:2019}
 \subsubsection{非SI单位符号}
 \label{sec:app:styleguide:Non-SI Unit Symbol}
 
-虽然NIST风格指南不涵盖非SI单位符号如"KB"、"MB"和"GB"，但应遵循相同的规则。
+虽然NIST风格指南不涵盖非SI单位符号如``KB''、``MB''和``GB''，但应遵循相同的规则。
 
 例如：
 
@@ -244,8 +246,8 @@ NIST风格指南将百分号（\%）视为与SI单位
 
 \begin{quote}
 \begin{tabular}{ll}
-  NIST Example:& 15\,739.012\,53\,ms\\
-  Our convention:& 15,739.01253\,ms\\
+  NIST 示例：& 15\,739.012\,53\,ms\\
+  我们的约定：& 15,739.01253\,ms\\
 \end{tabular}
 \end{quote}
 
@@ -263,21 +265,21 @@ NIST风格指南将百分号（\%）视为与SI单位
 \begin{table}
 \small\centering
 \begin{tabular}{lrrr}\toprule
-  Style & \multicolumn{3}{c}{Outputs of \texttt{\textbackslash num\{\}}} \\
+  样式 & \multicolumn{3}{c}{\texttt{\textbackslash num\{\}} 的输出} \\
   \midrule
-  NIST/SI (English) & \num[group-separator={\,},group-digits=integer]{\NumDigitGrpA} &
+  NIST/SI（英文） & \num[group-separator={\,},group-digits=integer]{\NumDigitGrpA} &
     \num[group-separator={\,},group-digits=integer]{\NumDigitGrpB} &
       \num[group-separator={\,},group-digits=integer]{\NumDigitGrp} \\
-  SI (French) & \num[locale=FR,group-separator={\,}]{\NumDigitGrpA} &
+  SI（法文） & \num[locale=FR,group-separator={\,}]{\NumDigitGrpA} &
     \num[locale=FR,group-separator={\,}]{\NumDigitGrpB} &
       \num[locale=FR,group-separator={\,}]{\NumDigitGrp} \\
-  English & \num[group-separator={,},group-digits=integer]{\NumDigitGrpA} &
+  英文 & \num[group-separator={,},group-digits=integer]{\NumDigitGrpA} &
     \num[group-separator={,},group-digits=integer]{\NumDigitGrpB} &
       \num[group-separator={,},group-digits=integer]{\NumDigitGrp} \\
-  French & \num[locale=FR,group-separator={\,}]{\NumDigitGrpA} &
+  法文 & \num[locale=FR,group-separator={\,}]{\NumDigitGrpA} &
     \num[locale=FR,group-separator={\,}]{\NumDigitGrpB} &
       \num[locale=FR,group-separator={\,}]{\NumDigitGrp} \\
-  Other Europe & \num[group-separator={.},output-decimal-marker={,},group-digits=integer]{\NumDigitGrpA} &
+  其他欧洲 & \num[group-separator={.},output-decimal-marker={,},group-digits=integer]{\NumDigitGrpA} &
     \num[group-separator={.},output-decimal-marker={,},group-digits=integer]{\NumDigitGrpB} &
       \num[group-separator={.},output-decimal-marker={,},group-digits=integer]{\NumDigitGrp} \\
 \bottomrule
@@ -290,7 +292,7 @@ NIST风格指南将百分号（\%）视为与SI单位
 将句号和逗号用作小数点以外的用途会造成混淆，
 应该避免，尤其是在面向全球读者的文档中。
 
-通过使用 \verb|\num{}| 命令来标记常量小数值，
+通过使用 \verb|\num{}| 命令来标记常量十进制数值，
 \LaTeX\ 源代码可以不受任何特定约定的约束。
 
 由于其开源策略，这种方法应该能为perfbook提供
@@ -670,9 +672,7 @@ exists (1:r2=0 /\ 0:r2=0)  \lnlbl{exists_}
 两个连续的下划线（\tco{__}）、空格或
 运算符 \tco{->} 处换行。
 
-\subsubsection{表格和标题中的标识符}
-\label{sec:app:styleguide:Identifier inside Table and Heading}
-要添加到API索引中的标识符的特殊情况如下：
+要添加到 API 索引中的标识符的特殊情况如下：
 
 \begin{itemize}
 	\item	\verb|\apic{}| 用于C11 API成员。
@@ -691,7 +691,8 @@ exists (1:r2=0 /\ 0:r2=0)  \lnlbl{exists_}
 	\item	\verb|\apiur{}| 用于用户空间RCU API成员。
 \end{itemize}
 
-
+\subsubsection{表格和标题中的标识符}
+\label{sec:app:styleguide:Identifier inside Table and Heading}
 虽然 \verb|\co{}| 命令在正文中内联使用很方便，
 但由于其换行功能，它是脆弱的。
 当它在 \qco{tabular} 环境或其派生环境（如 \qco{tabularx}）中使用时，
@@ -732,7 +733,7 @@ exists (1:r2=0 /\ 0:r2=0)  \lnlbl{exists_}
 \begin{table}
 \renewcommand*{\arraystretch}{1.2}\centering\footnotesize
 \begin{tabular}{@{}lll@{}}\toprule
-  Macro &  Need Escape & Should Avoid \\
+  宏 &  需要转义 & 应避免 \\
   \midrule
   \texttt{\textbackslash co}, \texttt{\textbackslash nbco} & \texttt{\textbackslash}, \%, \{, \} & \\
   \texttt{\textbackslash tco}  & \# & \%, \{, \}, \texttt{\textbackslash} \\
@@ -803,7 +804,7 @@ examples of cross\-/references.
 当前设置对 \verb|\Cref{}| 和 \verb|\cref{}| 都生成首字母大写的名称，
 但前者应在句首使用。
 
-我们正在进行向 \co{cleveref} 风格交叉引用的转换。
+我们正处于向 \co{cleveref} 风格交叉引用转换的过程中。
 
 对代码片段行号的交叉引用可以通过
 \verb|\Clnref{}| 和 \verb|\clnref{}| 宏以类似方式完成，
@@ -817,8 +818,8 @@ examples of cross\-/references.
 \label{sec:app:styleguide:Non Breakable Spaces}
 
 在 \LaTeX\ 的惯例中，强烈建议正确使用不可断空格。
-它们可以防止单个数字或短变量名成为孤儿或寡妇，
-否则会导致文本乍看之下令人困惑。
+它们可以防止单个数字或短变量名出现孤行或寡行，
+否则文本乍看之下会令人困惑。
 
 前面提到的放在单位符号前面的窄空格是不可断的。
 
@@ -830,7 +831,7 @@ examples of cross\-/references.
   \begin{quote}
     Please refer to \cref{sec:app:styleguide:NIST Style Guide}.
   \end{quote}
-\item 指明 CPU 编号或 Thread 名称：
+\item 指明 CPU 编号或线程名称：
   \begin{quote}
     After they load the pointer, CPUs~1 and~2 will see the stored
     value.
@@ -1115,23 +1116,23 @@ perfbook 过去的版本没有遵循这一规则，而是使用
 \rowcolors{1}{}{lightgray}
 \renewcommand*{\arraystretch}{1.2}\centering\small
 \begin{tabular}{lrrr}\toprule
-Situation
+情形
 	& $T$ (K)
-		& $\CPf$ & \parbox[b]{.75in}{\raggedleft Power per watt\par waste heat (W)} \\
+		& $\CPf$ & \parbox[b]{.75in}{\raggedleft 每瓦废热\par 所需功率（W）} \\
 \midrule
-Dry Ice
+干冰
 	& $195$
 		& $1.990$
 			& 0.5 \\
-Liquid N$_2$
+液氮
 	& $77$
 		& $0.356$
 			& 2.8 \\
-Liquid H$_2$
+液氢
 	& $20$
 		& $0.073$
 			& 13.7 \\
-Liquid He
+液氦
 	& $4$
 		& $0.0138$
 			& 72.3 \\
@@ -1189,7 +1190,7 @@ IBM~Q	& $0.015$
 \end{figure*}
 
 \begin{listing*}%
-\caption{消息传递石蕊测试（使用 subfig）}%
+\caption{消息传递 litmus 测试（使用 subfig）}%
 \label{lst:app:styleguide:Message-Passing Litmus Test (subfig)}%
 {\scriptsize%
 \begin{verbbox}[\LstLineNo]
@@ -1322,20 +1323,20 @@ fig:app:styleguide:Timer Wheel at 100kHz}
     l
     S[table-format = 9.1]
     S[table-format = 9.1]
-  }
+	}
 	\toprule
-	Operation		& \multicolumn{1}{r}{Cost (ns)}
-			& {\parbox[b]{.7in}{\raggedleft Ratio\\(cost/clock)}} \\
+	操作		& \multicolumn{1}{r}{开销（ns）}
+			& {\parbox[b]{.7in}{\raggedleft 比率\\(开销/时钟周期)}} \\
 	\midrule
-	Clock period		&           0.5	&           1.0 \\
-	Best-case CAS		&           7.0	&          14.6 \\
-	Best-case lock		&          15.4	&          32.3 \\
+	时钟周期		&           0.5	&           1.0 \\
+	最佳情况 CAS		&           7.0	&          14.6 \\
+	最佳情况加锁		&          15.4	&          32.3 \\
 	Blind CAS		&           7.2	&          15.2 \\
 	CAS			&          18.0	&          37.7 \\
-	Blind CAS (off-core)	&          47.5	&          99.8 \\
-	CAS (off-core)		&         101.9	&         214.0 \\
-	Blind CAS (off-socket)	&         148.8	&         312.5 \\
-	CAS (off-socket)	&         442.9	&         930.1 \\
+	Blind CAS（跨核）	&          47.5	&          99.8 \\
+	CAS（跨核）		&         101.9	&         214.0 \\
+	Blind CAS（跨 socket）	&         148.8	&         312.5 \\
+	CAS（跨 socket）	&         442.9	&         930.1 \\
 	Comms Fabric		&       5 000	&      10 500	\\
 	Global Comms		& 195 000 000	& 409 500 000   \\
 	\bottomrule
@@ -1365,17 +1366,17 @@ fig:app:styleguide:Timer Wheel at 100kHz}
 \centering
 \begin{tabular}{lcccc}
 	\toprule
-	& \multicolumn{4}{c}{Release} \\
+	& \multicolumn{4}{c}{释放} \\
 	\cmidrule(l){2-5}
-	Acquisition	& Locks
-				& \parbox[c]{.5in}{Reference\\Counts}
-					& \parbox[c]{.5in}{Hazard\\Pointers}
+	获取	& 锁
+				& \parbox[c]{.5in}{引用\\计数}
+					& \parbox[c]{.5in}{风险\\指针}
 						& RCU \\
 	\cmidrule{1-1} \cmidrule(l){2-5}
-	Locks		& $-$	& CAM\textsubscript{R}	& M	& CA  \\
-	\parbox[c][6ex]{.6in}{Reference\\Counts}
+	锁		& $-$	& CAM\textsubscript{R}	& M	& CA  \\
+	\parbox[c][6ex]{.6in}{引用\\计数}
 			& A	& AM\textsubscript{R}    & M	& A   \\
-	\parbox[c][6ex]{.6in}{Hazard\\Pointers}
+	\parbox[c][6ex]{.6in}{风险\\指针}
 			& M	& M	& M	& M   \\
 	RCU		& CA	& M\textsubscript{A}CA	& M	& CA  \\
 	\bottomrule
@@ -1385,279 +1386,16 @@ fig:app:styleguide:Timer Wheel at 100kHz}
 \framebox[\width]{\footnotesize\setlength{\tabcolsep}{3pt}
 \rowcolors{1}{}{}
   \begin{tabular}{lrp{2in}}
-	Key:	& A: & Atomic counting \\
-		& C: & Check combined with the atomic acquisition operation \\
-		& M: & Full memory barriers required \\
-		& M\textsubscript{R}: & Memory barriers required only on release \\
-		& M\textsubscript{A}: & Memory barriers required on acquire \\
+	图例：	& A: & 原子计数 \\
+		& C: & 与原子获取操作结合的检查 \\
+		& M: & 需要完整内存屏障 \\
+		& M\textsubscript{R}: & 仅在释放时需要内存屏障 \\
+		& M\textsubscript{A}: & 在获取时需要内存屏障 \\
   \end{tabular}
 }
 \caption{同步与引用计数}
 \label{tab:app:styleguide:Synchronization and Reference Counting}
 \end{table}
-
-\Cref{tab:app:styleguide:Cache Coherence Example}
-（对应于\cref{tab:app:whymb:Cache Coherence Example}）
-是以表格形式绘制的序列图。
-
-\begin{table*}
-\small
-\centering
-\renewcommand*{\arraystretch}{1.2}
-\rowcolors{6}{}{lightgray}
-% "6" is chosen due to disturbance of row count by cmidrule.
-% The command definition is:
-%     \rowcolors{<row>}{<odd-row color>}{<even-row color>}
-% Here, <row> specifies the row count where the coloring start.
-% In this table, the "Seq = 0" row is the 3rd row, so a "3" would
-% be a right choice.
-% However, because of the \cmidrule{} commands used in the heading,
-% internal row count of the "Seq = 0" row becomes "6".
-% This is why the 3rd row has the background color of <even-row color>.
-%
-% \cline of plain LaTeX also interfares the row count.
-\ebresizewidth{
-\begin{tabular}{rclcccccc}
-	\toprule
-	& & & \multicolumn{4}{c}{CPU Cache} & \multicolumn{2}{c}{Memory} \\
-	\cmidrule(lr){4-7} \cmidrule(l){8-9}
-	Sequence \# & CPU \# & Operation & 0 & 1 & 2 & 3 & 0 & 8 \\
-	\cmidrule(r){1-3} \cmidrule(lr){4-7} \cmidrule(l){8-9}
-%	Seq CPU Operation	------------- CPU -------------   - Memory -
-%				   0	   1	   2	   3	    0   8
-	0   &   & Initial State	& $-$/I & $-$/I & $-$/I & $-$/I   & V & V \\
-	1   & 0 & Load 0 (cache value miss)
-				& 0/S   & $-$/I & $-$/I & $-$/I   & V & V \\
-	2   & 2 & Load 0 (cache value miss)
-				& 0/S   & $-$/I & 0/S   & $-$/I   & V & V \\
-	3.1 & 0 & Load 8 (collision, invalidation)
-				& $-$/I & $-$/I & 0/S   & $-$/I   & V & V \\
-	3.2 & 0 & Load 8 (cache value miss)
-				& 8/S   & $-$/I & 0/S   & $-$/I   & V & V \\
-	4   & 3 & Load 0 (cache value miss)
-				& 8/S   & $-$/I & 0/S   & 0/S     & V & V \\
-	5.1 & 3 & CAS 0 (cache value hit)
-				& 8/S   & $-$/I & 0/S   & 0/S     & V & V \\
-	5.2 & 3 & CAS 0 (cache permission miss)
-				& 8/S   & $-$/I & $-$/I & 0/E     & V & V \\
-	5.3 & 3 & CAS 0		& 8/S   & $-$/I & $-$/I & 0/M     & I & V \\
-	6.1 & 1 & Store 8 (cache value miss)
-				& $-$/I & 8/E   & $-$/I & 0/M     & I & V \\
-	6.2 & 1 & Store 8 	& $-$/I & 8/M   & $-$/I & 0/M     & I & I \\
-	7   & 3 & CAS 0		& $-$/I & 8/M   & $-$/I & 0/M     & I & I \\
-	8.1 & 1 & Load 0 (collision, flush)
-				& $-$/I & $-$/I & $-$/I & 0/M     & I & V \\
-	8.2 & 1 & Load 0 (cache value miss)
-				& $-$/I & 0/S   & $-$/I & 0/S     & I & V \\
-	9   & 3 & Load 0 (cache value hit)
-				& $-$/I & 0/S   & $-$/I & 0/S     & I & V \\
-	\bottomrule
-\end{tabular}
-}
-\caption{缓存一致性示例}
-\label{tab:app:styleguide:Cache Coherence Example}
-\end{table*}
-
-\Cref{tab:app:styleguide:RCU Publish-Subscribe and Version Maintenance APIs}
-是\cref{tab:defer:RCU Publish-Subscribe and Version Maintenance APIs}的调整版本。
-此处移除了原表中的 ``Category'' 列，
-改为在中线下方以粗体字行来表示类别。
-这一改动使得 ``xcolor'' 包的 \verb|\rowcolors{}| 命令更容易正常工作。
-
-\Cref{tab:app:styleguide:RCU Publish-Subscribe and Version Maintenance APIs (colortbl)}
-是另一个版本，它保留了原始列，且仅在某类别有多行时才对行着色。
-这是通过组合 ``xcolor'' 的 \verb|\rowcolors{}| 和
-``colortbl'' 包的 \verb|\cellcolor{}| 命令实现的
-（\verb|\cellcolor{}| 会覆盖 \verb|\rowcolors{}|）。
-
-在\cref{tab:defer:RCU Publish-Subscribe and Version Maintenance APIs}中，
-为简洁起见选择了后一种不带部分行着色的布局。
-
-\begin{table*}
-\rowcolors{2}{}{blue!15}
-\renewcommand*{\arraystretch}{1.1}
-\footnotesize
-\centering
-\ebresizewidth{
-\begin{tabular}{lll}
-\toprule
-	Primitives &
-		Availability &
-			Overhead \\
-\midrule
-	\multicolumn{3}{l}{\bfseries List traversal} \\
-	\tco{list_for_each_entry_rcu()} &
-		2.5.59 &
-			Simple instructions (memory barrier on Alpha) \\
-\midrule
-	\multicolumn{3}{l}{\bfseries List update} \\
-	\tco{list_add_rcu()} &
-		2.5.44 &
-			Memory barrier \\
-	\rowcolor{lightgray}\tco{list_add_tail_rcu()} &
-		2.5.44 &
-			Memory barrier \\
-	\tco{list_del_rcu()} &
-		2.5.44 &
-			Simple instructions \\
-	\rowcolor{lightgray}\tco{list_replace_rcu()} &
-		2.6.9 &
-			Memory barrier \\
-	\tco{list_splice_init_rcu()} &
-		2.6.21 &
-			Grace-period latency \\
-\midrule
-	\multicolumn{3}{l}{\bfseries Hlist traversal} \\
-	\tco{hlist_for_each_entry_rcu()} &
-		2.6.8 &
-			Simple instructions (memory barrier on Alpha) \\
-\midrule
-	\multicolumn{3}{l}{\bfseries Hlist update} \\
-	\tco{hlist_add_after_rcu()} &
-		2.6.14 &
-			Memory barrier \\
-	\rowcolor{lightgray}\tco{hlist_add_before_rcu()} &
-		2.6.14 &
-			Memory barrier \\
-	\tco{hlist_add_head_rcu()} &
-		2.5.64 &
-			Memory barrier \\
-	\rowcolor{lightgray}\tco{hlist_del_rcu()} &
-		2.5.64 &
-			Simple instructions \\
-	\tco{hlist_replace_rcu()} &
-		2.6.15 &
-			Memory barrier \\
-\midrule
-	\multicolumn{3}{l}{\bfseries Pointer traversal} \\
-	\tco{rcu_dereference()} &
-		2.6.9 &
-			Simple instructions (memory barrier on Alpha) \\
-\midrule
-	\multicolumn{3}{l}{\bfseries Pointer update} \\
-	\tco{rcu_assign_pointer()} &
-		2.6.10 &
-			Memory barrier \\
-\bottomrule
-\end{tabular}
-}
-\caption{RCU 发布-订阅和版本维护 API}
-\label{tab:app:styleguide:RCU Publish-Subscribe and Version Maintenance APIs}
-\end{table*}
-
-\begin{table*}
-\renewcommand*{\arraystretch}{1.2}
-\rowcolors{3}{lightgray}{}
-\footnotesize
-\centering
-\ebresizewidth{
-\begin{tabular}{lllp{1.2in}}\toprule
-Category &
-	Primitives &
-		Availability &
-			Overhead \\
-\midrule
-List traversal &
-	\tco{list_for_each_entry_rcu()} &
-		2.5.59 &
-			Simple instructions (memory barrier on Alpha) \\
-\midrule
-\cellcolor{white}List update &
-	\tco{list_add_rcu()} &
-		2.5.44 &
-			Memory barrier \\
-&
-	\tco{list_add_tail_rcu()} &
-		2.5.44 &
-			Memory barrier \\
-\cellcolor{white} &
-	\tco{list_del_rcu()} &
-		2.5.44 &
-			Simple instructions \\
-&
-	\tco{list_replace_rcu()} &
-		2.6.9 &
-			Memory barrier \\
-\cellcolor{white} &
-	\tco{list_splice_init_rcu()} &
-		2.6.21 &
-			Grace-period latency \\
-\midrule
-Hlist traversal &
-	\tco{hlist_for_each_entry_rcu()} &
-		2.6.8 &
-			Simple instructions (memory barrier on Alpha) \\
-\midrule
-\cellcolor{white}Hlist update &
-	\tco{hlist_add_after_rcu()} &
-		2.6.14 &
-			Memory barrier \\
-&
-	\tco{hlist_add_before_rcu()} &
-		2.6.14 &
-			Memory barrier \\
-\cellcolor{white} &
-	\tco{hlist_add_head_rcu()} &
-		2.5.64 &
-			Memory barrier \\
-&
-	\tco{hlist_del_rcu()} &
-		2.5.64 &
-			Simple instructions \\
-\cellcolor{white} &
-	\tco{hlist_replace_rcu()} &
-		2.6.15 &
-			Memory barrier \\
-\midrule\hiderowcolors
-Pointer traversal &
-	\tco{rcu_dereference()} &
-		2.6.9 &
-			Simple instructions (memory barrier on Alpha) \\
-\midrule
-Pointer update &
-	\tco{rcu_assign_pointer()} &
-		2.6.10 &
-			Memory barrier \\
-\bottomrule
-\end{tabular}
-}
-\caption{RCU 发布-订阅和版本维护 API}
-\label{tab:app:styleguide:RCU Publish-Subscribe and Version Maintenance APIs (colortbl)}
-\end{table*}
-
-\Cref{tab:app:styleguide:Memory Misordering: Store-Buffering Sequence of Events}
-（对应于\cref{tab:memorder:Memory Misordering: Store-Buffering Sequence of Events}）
-也是以表格对象形式绘制的序列图。
-
-\begin{table*}
-\rowcolors{6}{}{lightgray}
-\renewcommand*{\arraystretch}{1.1}
-\small
-\centering\OneColumnHSpace{-0.1in}
-\ebresizewidth{
-\begin{tabular}{rllllll}
-	\toprule
-	& \multicolumn{3}{c}{CPU 0} & \multicolumn{3}{c}{CPU 1} \\
-	\cmidrule(l){2-4} \cmidrule(l){5-7}
-	& Instruction & Store Buffer & Cache &
-		Instruction & Store Buffer & Cache \\
-	\cmidrule{1-1} \cmidrule(l){2-4} \cmidrule(l){5-7}
-	1 & (Initial state) & & \tco{x1==0} &
-		(Initial state) & & \tco{x0==0} \\
-	2 & \tco{x0 = 2;} & \tco{x0==2} & \tco{x1==0} &
-		\tco{x1 = 2;} & \tco{x1==2} & \tco{x0==0} \\
-	3 & \tco{r2 = x1;} (0) & \tco{x0==2} & \tco{x1==0} &
-		\tco{r2 = x0;} (0) & \tco{x1==2} & \tco{x0==0} \\
-	4 & (Read-invalidate) & \tco{x0==2} & \tco{x0==0} &
-		(Read-invalidate) & \tco{x1==2} & \tco{x1==0} \\
-	5 & (Finish store) & & \tco{x0==2} &
-		(Finish store) & & \tco{x1==2} \\
-	\bottomrule
-\end{tabular}
-}
-\caption{内存乱序：Store-Buffering 事件序列}
-\label{tab:app:styleguide:Memory Misordering: Store-Buffering Sequence of Events}
-\end{table*}
 
 \IfTblCpTop{}{
 \floatstyle{plain}

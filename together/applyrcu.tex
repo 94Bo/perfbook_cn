@@ -13,6 +13,27 @@
 另一些情况下，提供更好的性能和可扩展性；
 还有一些情况下，同时提供两者的优势。
 
+\subsection{RCU转换指南}
+\label{sec:together:RCU Conversion Guide}
+
+将代码从读写锁转换为RCU取决于具体的使用场景，
+但通常需要以下步骤：
+
+\begin{enumerate}
+\item	对指针遍历应用\tco{rcu_dereference()}，
+	对指针更新应用\tco{rcu_assign_pointer()}（或使用更高层的列表API），
+\item	一旦从数据结构中移除某个节点，就将其退役，
+	例如把它传给\tco{call_rcu()}或调用\co{synchronize_rcu()}，
+\item	如果该节点被传给\co{call_rcu()}，
+	就在节点中添加一个\tco{rcu_head}结构，以及
+\item	仔细审查代码，找出任何依赖互斥的地方。
+\end{enumerate}
+
+能够容忍完整grace period延迟的使用场景，
+可以很好地采用\crefrange{lst:defer:Converting Reader-Writer Locking to RCU: Data}{lst:defer:Converting Reader-Writer Locking to RCU: Deletion}
+中所示的示例；该示例从第~\cpageref{lst:defer:Converting Reader-Writer Locking to RCU: Data}页开始。
+
+
 \subsection{RCU 与基于每线程变量的统计计数器}
 \label{sec:together:RCU and Per-Thread-Variable-Based Statistical Counters}
 
@@ -151,7 +172,7 @@
 \clnref{null} 将退出线程的 \co{counterp[]} 数组元素置为 \co{NULL}。
 \Clnref{retain} 保留指向当前（即将变为旧的）\co{countarray} 结构的指针，
 \clnref{assign} 使用 \co{rcu_assign_pointer()} 安装新版本的 \co{countarray} 结构。
-\Clnref{sync} 等待一个宽限期过去，
+\Clnref{sync} 等待一个grace period过去，
 这样任何可能正在 \co{read_count()} 中并发执行、
 并且可能持有对旧 \co{countarray} 结构引用的线程，
 都能退出其 RCU 读侧临界区，从而放弃对该结构的引用。
@@ -269,6 +290,105 @@ remove_device();
 \end{fcvref}
 
 \FloatBarrier
+\subsection{新鲜且一致的数据}
+\label{sec:together:Fresh and Consistent Data}
+
+如\cref{sec:defer:RCU Usage Summary}所述，
+RCU读者访问的数据可能是过时或不一致的。
+然而，新鲜度和一致性常常可以在事后恢复。
+
+例如，考虑\cref{sec:defer:RCU for Pre-BSD Routing}中介绍的
+受RCU保护的Pre-BSD路由结构。
+可以通过给每个对象添加一个初始化为\co{false}的\co{->removed}标志
+和一个自旋锁来恢复新鲜度和一致性。
+在插入期间，就在对象对RCU读者可见之前，
+\co{->removed}标志被初始化为零，自旋锁也照常初始化。
+删除对象时，在持有其锁的情况下把它的\co{->removed}标志设为一。
+搜索找到对象时，会获取该对象的锁。
+如果\co{->removed}标志已设置，搜索只需释放锁，
+然后像搜索失败一样继续执行。
+
+\begin{listing}
+\input{CodeSamples/defer/route_cacm@data.fcv}
+\caption{RCU新鲜数据路由表的数据结构}
+\label{lst:defer:RCU Fresh-Data Routing Table Data Structures}
+\end{listing}
+
+\begin{fcvref}[ln:defer:route_cacm:data]
+例如，\cref{lst:defer:RCU Fresh-Data Routing Table Data Structures}中的
+\co{route_entry}结构可以按如下方式修改，以提供新鲜且一致的数据：
+\clnref{re_removed}处为\co{->removed}字段，
+\clnref{re_lock}处为\co{->route_entry_lock}字段，
+二者都位于\co{#ifdef FRESH}之下。
+\end{fcvref}
+
+\begin{listing}
+\input{CodeSamples/defer/route_cacm@lookup.fcv}
+\caption{RCU新鲜数据路由表的查找}
+\label{lst:defer:RCU Fresh-Data Routing Table Lookup}
+\end{listing}
+
+\begin{fcvref}[ln:defer:route_cacm:lookup]
+\cref{lst:defer:RCU Fresh-Data Routing Table Lookup}中的
+\co{route_lookup()}函数也可以按\co{#ifdef FRESH}下的代码所示进行修改，
+以提供新鲜且一致的数据。
+\Clnref{call_check}调用定义在\clnrefrange{rlc:b}{rlc:e}上的
+新函数\co{route_lookup_check}，向它传入指向当前\co{route_entry}结构的指针
+以及当前返回值。
+该函数的返回值用于更新局部变量\co{ret}，
+从而使\co{route_lookup()}函数能够改变返回值。
+
+\co{route_lookup_check()}函数在\clnref{rlc:acq}处获取自旋锁；
+如果\clnref{rlc:ckrem}判断该元素已被删除，
+\clnref{rlc:retfail}就把局部变量\co{ret1}的值设为\co{ULONG_MAX}，
+以表示查找失败。
+当然，\clnref{rlc:rel}一旦释放锁，其他线程就可能调用
+\co{route_del()}删除同一个对象，从而使返回值变得过时。
+因此，任何需要新鲜且一致数据的代码都应放在
+\clnref{rlc:dsw}处调用的\co{do_something_with()}函数中；
+在该函数中，对象的\co{->route_entry_lock}会排除这种删除。
+无论哪种情况，\clnref{rlc:ret}都会返回传入的接口值或失败指示。
+
+本列表的代码结构是为了便于与
+\cref{lst:defer:RCU Pre-BSD Routing Table Lookup}比较而设计的。
+细心的读者会注意到，这种结构在模块化、抽象和信息隐藏方面并不特别好。
+建议这些读者考虑其他API，例如向\co{route_lookup()}传入一个函数，
+或者在返回时仍持有\co{->route_entry_lock}。
+\end{fcvref}
+
+\begin{listing}
+\input{CodeSamples/defer/route_cacm@add_del.fcv}
+\caption{RCU新鲜数据路由表的数据更新}
+\label{lst:defer:RCU Fresh-Data Routing Table Data Update}
+\end{listing}
+
+\begin{fcvref}[ln:defer:route_cacm:add_del]
+至于\cref{lst:defer:RCU Fresh-Data Routing Table Data Update}中所示的
+\co{route_add()}和\co{route_del()}函数，
+也可以按\co{#ifdef FRESH}下的代码所示轻松地修改，
+以提供新鲜且一致的数据。
+在\co{route_add()}中，\clnref{ra:irem}将新的\co{->removed}字段初始化为零，
+\clnref{ra:isl}初始化新的每元素自旋锁。
+在\co{route_del()}中，\clnref{rd:acq}获取互斥锁，
+\clnref{rd:rem}将\co{->removed}字段设为值一，
+\clnref{rd:rel}释放互斥锁。
+\end{fcvref}
+
+Linux内核使用了这种技术~\cite{Arcangeli03}，但极易过度使用。
+永远不要忘记，尽管持有\co{->route_entry_lock}
+可以防止内存中的路由项发生变化，
+但它完全无法阻止外部网络配置的变化。
+例如，如果一艘船的锚割断了一条海底光纤电缆，
+那么无论有多少系统持有保护受影响路由数据的互斥锁，
+数据都需要重新路由。
+
+因此，这种技术往往不用于网络路由，
+而用于对目标对象的操作需要加锁的情形。
+例子包括内核对POSIX文件描述符和System-V信号量的操作。
+在这种情况下，RCU提供对搜索结构快速且可扩展的遍历，
+而每对象（而非全局）锁提供所需的互斥，
+同时避免不必要的锁竞争引起的性能损失。
+
 \subsection{数组和长度}
 \label{sec:together:Array and Length}
 
@@ -276,7 +396,7 @@ remove_device();
 如 \cref{lst:together:RCU-Protected Variable-Length Array} 所示。
 数组 \co{->a[]} 的长度可以动态变化，
 在任意时刻，其长度由字段 \co{->length} 表示。
-当然，这带来了以下竞争条件（\IX{race condition}）：
+当然，这带来了以下竞态条件（\IX{race condition}）：
 
 \begin{listing}
 \begin{VerbatimL}[tabsize=8]
@@ -345,7 +465,7 @@ struct foo {
 \end{enumerate}
 
 当然，在所有情况下，CPU~1 都必须在释放旧数组之前
-等待一个宽限期。
+等待一个grace period。
 
 这种方法更通用的版本将在下一节中介绍。
 
@@ -422,7 +542,7 @@ struct animal {
 并使用 \co{rcu_assign_pointer()}
 更新 \co{animal} 结构的 \co{->mp} 字段使其指向这个新的
 \co{measurement} 结构。
-在一个宽限期过去后，旧的 \co{measurement} 结构可以被释放。
+在一个grace period过去后，旧的 \co{measurement} 结构可以被释放。
 
 \QuickQuiz{
 	但 \cref{lst:together:Correlated Measurement Fields}
@@ -464,13 +584,13 @@ struct animal {
 		并将新的测量值放入其中。
 	\item	使用 \co{rcu_assign_pointer()} 将 \co{->mp}
 		指向此新结构。
-	\item	等待宽限期过去，例如使用
+	\item	等待grace period过去，例如使用
 		\co{synchronize_rcu()} 或 \co{call_rcu()}。
 	\item	将新 \co{measurement} 结构中的测量值
 		复制到嵌入的 \co{->meas} 字段中。
 	\item	使用 \co{rcu_assign_pointer()} 将 \co{->mp}
 		指回旧的嵌入 \co{->meas} 字段。
-	\item	在另一个宽限期过去后，
+	\item	在另一个grace period过去后，
 		释放新的 \co{measurement} 结构。
 	\end{enumerate}
 
@@ -490,7 +610,7 @@ struct animal {
 \subsection{更新友好型遍历}
 \label{sec:together:Update-Friendly Traversal}
 
-假设需要对 hash table 中所有元素进行统计扫描。
+假设需要对哈希表中所有元素进行统计扫描。
 例如，Schr\"odinger 可能希望计算其所有动物的
 平均体长体重比。\footnote{
 	为什么这样的量会有用？
@@ -498,56 +618,56 @@ struct animal {
 	但分组统计通常是有用的。}
 进一步假设 Schr\"odinger 愿意忽略
 由于在统计扫描进行期间，动物被添加到
-hash table 或从中删除而引起的轻微误差。
+哈希表或从中删除而引起的轻微误差。
 Schr\"odinger 应当怎么来控制并发性？
 
 一种方法是将统计扫描置于 RCU 读侧临界区之内。
 这允许更新并发地进行，而不影响扫描过程。
 特别是，扫描过程不会阻塞更新，反之亦然，
 这允许即使面对高频率的更新，
-也能对包含大量数据元素的 hash table 进行优雅的扫描。
+也能对包含大量数据元素的哈希表进行优雅的扫描。
 
 \QuickQuiz{
-	但在调整 hash table 大小时，此扫描如何工作？
-	在那种情况下，旧的和新的 hash table
-	都不能保证包含 hash table 中的所有元素！
+	但在调整哈希表大小时，此扫描如何工作？
+	在那种情况下，旧的和新的哈希表
+	都不能保证包含哈希表中的所有元素！
 }\QuickQuizAnswer{
 	确实，如
 	\cref{sec:datastruct:Non-Partitionable Data Structures}
-	中描述的可调整大小的 hash table
+	中描述的可调整大小的哈希表
 	在调整大小期间不能被完全扫描。
 	一个简单的解决方法是在扫描时获取
 	\co{hashtab} 结构的 \co{->ht_lock}，
 	但这会阻止多个扫描同时进行。
 
 	另一种方法是让更新在调整大小进行中时
-	同时修改旧的和新的 hash table。
-	这将允许扫描在旧 hash table 中找到所有元素。
+	同时修改旧的和新的哈希表。
+	这将允许扫描在旧哈希表中找到所有元素。
 	实现这一点留给读者作为练习。
 }\QuickQuizEnd
 
 \subsection{可扩展引用计数之二}
 \label{sec:together:Scalable Reference Count Two}
 
-假设\IX{reference count}正在成为性能或可扩展性的瓶颈。
+假设\IXalt{引用计数}{reference count}正在成为性能或可扩展性的瓶颈。
 你能做什么？
 
-一种方法是为每个引用计数使用每 CPU 计数器，
+一种方法是为每个引用计数使用per-CPU 计数器，
 与 \cref{chp:Counting} 中的算法类似，
 特别是 \cref{sec:count:Exact Limit Counters}
 中描述的精确限制计数器。
-需要在这些计数器的每 CPU 和全局模式之间切换，
+需要在这些计数器的per-CPU 和全局模式之间切换，
 这导致要么递增和递减开销高
 （\cref{sec:count:Atomic Limit Counter Implementation}），
 要么使用 POSIX 信号
 （\cref{sec:count:Signal-Theft Limit Counter Design}）。
 
-另一种方法是使用 RCU 来调解每 CPU 和全局计数模式之间的切换。
+另一种方法是使用 RCU 来调解per-CPU 和全局计数模式之间的切换。
 每个更新在 RCU 读侧临界区内进行，
 每个更新检查一个标志以确定是更新
-每 CPU 计数器还是全局计数器。
-要切换模式，更新标志，等待宽限期，
-然后将任何剩余的计数从每 CPU 计数器
+per-CPU 计数器还是全局计数器。
+要切换模式，更新标志，等待grace period，
+然后将任何剩余的计数从per-CPU 计数器
 移到全局计数器，反之亦然。
 
 Linux 内核在其 \co{percpu_ref} 引用计数器风格中使用了
@@ -557,10 +677,10 @@ Linux 内核在其 \co{percpu_ref} 引用计数器风格中使用了
 该函数接受的参数包括：指向结构的指针、
 引用计数达到零时调用的函数的指针、
 一组模式标志和一组 \co{kmalloc()} \co{GFP_} 标志。
-正常初始化后，结构具有一个引用并处于每 CPU 模式。
+正常初始化后，结构具有一个引用并处于per-CPU 模式。
 
 模式标志通常为零，但如果计数器要从
-慢速非每 CPU（即原子）模式开始，
+慢速非per-CPU（即原子）模式开始，
 可以包含 \co{PERCPU_REF_INIT_ATOMIC} 位。
 还有一个 \co{PERCPU_REF_ALLOW_REINIT} 位，
 允许给定的 \co{percpu_ref} 计数器通过调用
@@ -570,7 +690,7 @@ Linux 内核在其 \co{percpu_ref} 引用计数器风格中使用了
 都可以使用 \co{percpu_ref_get()} 获取引用，
 使用 \co{percpu_ref_put()} 释放引用。
 
-在每 CPU 模式下，\co{percpu_ref} 结构
+在per-CPU 模式下，\co{percpu_ref} 结构
 无法确定其值是否已达到零。
 当需要这样的判断时，可以调用 \co{percpu_ref_kill()}。
 此函数将结构切换到原子模式，
@@ -582,7 +702,7 @@ Linux 内核在其 \co{percpu_ref} 引用计数器风格中使用了
 希望了解更多 \co{percpu_ref} 信息的读者
 请参阅 Linux 内核文档和源代码。
 
-\subsection{重触发宽限期}
+\subsection{重触发grace period}
 \label{sec:together:Retriggered Grace Periods}
 
 没有 \co{call_rcu_cancel()}，
@@ -598,24 +718,24 @@ Linux 内核在其 \co{percpu_ref} 引用计数器风格中使用了
 对数据结构的新访问，
 但很可能有读者正在完成其遍历。
 这种情况可以用通常的方式处理：
-在 \co{close()} 调用之后等待一个宽限期，
+在 \co{close()} 调用之后等待一个grace period，
 然后再释放数据结构。
 
-但如果在宽限期结束前调用了 \co{open()} 怎么办？
+但如果在grace period结束前调用了 \co{open()} 怎么办？
 
 同样，没有 \co{call_rcu_cancel()}，
 所以另一种方法是设置一个由回调函数检查的标志，
 回调函数可以选择不实际释放任何东西。
 问题解决了！
 
-但如果在宽限期结束前先调用了 \co{open()}
+但如果在grace period结束前先调用了 \co{open()}
 然后又调用了 \co{close()} 怎么办？
 
 一种方法是为标志设置第二个值，
 使回调重新将自身排队。
 
 但如果不仅有 \co{open()} 然后 \co{close()}，
-还有在宽限期结束前的另一个 \co{open()} 呢？
+还有在grace period结束前的另一个 \co{open()} 呢？
 
 在这种情况下，回调需要设置状态来反映
 最后一个 \co{open()} 仍然有效。
@@ -623,7 +743,7 @@ Linux 内核在其 \co{percpu_ref} 引用计数器风格中使用了
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{together/retriggergp}}
-\caption{重触发宽限期状态机}
+\caption{重触发grace period状态机}
 \label{fig:count:Retrigger-Grace-Period State Machine}
 \end{figure}
 
@@ -637,11 +757,11 @@ Linux 内核在其 \co{percpu_ref} 引用计数器风格中使用了
 通过此状态机的正常路径遍历状态 CLOSED、
 OPEN、CLOSING（调用 \co{call_rcu()}），
 然后在回调被调用后回到 CLOSED。
-如果在宽限期完成之前调用了 \co{open()}，
+如果在grace period完成之前调用了 \co{open()}，
 状态机遍历循环 OPEN、CLOSING（调用
 \co{call_rcu()}）、REOPENING，
 然后在回调被调用后回到 OPEN。
-如果在宽限期完成之前调用了 \co{open()} 然后 \co{close()}，
+如果在grace period完成之前调用了 \co{open()} 然后 \co{close()}，
 状态机遍历循环 OPEN、CLOSING（调用
 \co{call_rcu()}）、REOPENING、RECLOSING，
 然后在回调被调用后回到 CLOSING。
@@ -649,13 +769,13 @@ OPEN、CLOSING（调用 \co{call_rcu()}），
 给定一个无限的 \co{close()} 和 \co{open()} 交替调用序列，
 状态机将遍历 OPEN 和 CLOSING（调用 \co{call_rcu()}），
 然后交替停留在 REOPENING 和 RECLOSING 状态。
-一旦宽限期结束，状态机将转换到
+一旦grace period结束，状态机将转换到
 CLOSING 或 OPEN 状态，
 取决于回调是在 RECLOSING 还是 REOPENING 状态中被调用。
 
 \begin{listing}
 \ebresizeverb{.88}{\input{CodeSamples/together/retrigger-gp@whole.fcv}}
-\caption{重触发宽限期（伪代码）}
+\caption{重触发grace period（伪代码）}
 \label{lst:together:Retriggering a Grace Period}
 \end{listing}
 
@@ -711,32 +831,32 @@ CLOSING 或 OPEN 状态，
 然而，转换为 RCU 并不总是足够的。
 例如，代码可能在单个 RCU 读侧临界区内
 遍历一个极其大的链式数据结构，
-这可能极大地延长 RCU 宽限期，导致系统内存耗尽。
+这可能极大地延长 RCU grace period，导致系统内存耗尽。
 这些情况可以用几种不同的方式处理：
 \begin{enumerate*}[(1)]
 \item	使用 SRCU 代替 RCU，
-\item	在退出 RCU 读者之前获取引用（可能是每 CPU 的），或者
-\item	在退出 RCU 读者之前获取 hazard pointer。
+\item	在退出 RCU 读者之前获取引用（可能是per-CPU 的），或者
+\item	在退出 RCU 读者之前获取风险指针。
 \end{enumerate*}
 
 \QuickQuiz{
-	但如果无论如何都要使用 hazard pointer，为什么不直接
+	但如果无论如何都要使用风险指针，为什么不直接
 	到处使用它们而完全放弃 RCU 呢？
 }\QuickQuizAnswer{
-	在许多情况下，完全切换到 hazard pointer 是非常合理的。
+	在许多情况下，完全切换到风险指针是非常合理的。
 
-	然而，请记住 hazard pointer 不能在所有情况下无条件地
+	然而，请记住风险指针不能在所有情况下无条件地
 	遍历受 hazard 保护的指针。
 	在这种情况下，完全放弃 RCU 可能会大大增加
 	遍历需要长期保护的数据元素的链式数据结构的复杂性。
 	最佳策略是使用 RCU 遍历链式数据结构，
-	并使用 hazard pointer 保护该遍历末端的数据元素。
+	并使用风险指针保护该遍历末端的数据元素。
 
 	与其他工作~\cite{JeehoonKang2020MarryHazptrRCU}不同，
-	这种将 hazard pointer 和 RCU 结合的方法利用了
+	这种将风险指针和 RCU 结合的方法利用了
 	两种机制的优势。
 	只是要非常小心地在退出 RCU 读侧临界区 \emph{之前}
-	获取 hazard pointer！
+	获取风险指针！
 }\QuickQuizEnd
 
 \subsubsection{使用 SRCU}
@@ -744,7 +864,7 @@ CLOSING 或 OPEN 状态，
 
 在 Linux 内核中，RCU 是全局的。
 换句话说，内核中任何地方的长时间运行的 RCU 读者
-都会延迟当前的 RCU 宽限期。
+都会延迟当前的 RCU grace period。
 如果长时间运行的 RCU 读者正在遍历一个小数据结构，
 那少量的数据就延迟了所有其他数据结构的释放，
 这可能导致内存耗尽。
@@ -753,8 +873,8 @@ CLOSING 或 OPEN 状态，
 RCU 读者的数据结构使用 SRCU，
 使用其自己的 \co{srcu_struct} 结构。
 由此产生的长时间运行的 SRCU 读者
-将仅延迟该 \co{srcu_struct} 结构的宽限期，
-而不延迟 RCU 的宽限期，
+将仅延迟该 \co{srcu_struct} 结构的grace period，
+而不延迟 RCU 的grace period，
 从而避免内存耗尽。
 更多详情请参见 \cref{sec:defer:RCU Linux-Kernel API} 中的 SRCU API。
 
@@ -763,10 +883,10 @@ RCU 读者的数据结构使用 SRCU，
 这可能导致繁忙系统上低优先级 SRCU 读者的额外延迟。
 更糟的是，定义单独的 \co{srcu_struct} 结构
 减少了 RCU 更新者的数量，
-这反过来增加了每个更新者的宽限期开销。
+这反过来增加了每个更新者的grace period开销。
 这意味着为每个当前 Linux 内核 RCU 用例
 都提供其自己的 \co{srcu_struct} 结构，
-可能会将系统范围的宽限期开销
+可能会将系统范围的grace period开销
 乘以此类结构的数量。
 
 因此，通常更好的做法是获取某种非 RCU 引用
@@ -807,22 +927,22 @@ v6.17 内核中的 \co{txopt_get()} 函数采用了这种方法，
 
 不过，\co{refcount_inc_not_zero()} 等原子操作有时会导致
 过多的内存竞争。
-在这种情况下，另一种修复方法是使用 hazard pointer
+在这种情况下，另一种修复方法是使用风险指针
 而非显式引用计数。
 
 当然，在可行的情况下，另一种方法是切换到
 对暂时退出 RCU 读侧临界区更友好的
-数据结构，如 hash table。
+数据结构，如哈希表。
 
 \QuickQuiz{
-	但这如何与可调整大小的 hash table 一起工作，
+	但这如何与可调整大小的哈希表一起工作，
 	例如
 	\cref{sec:datastruct:Non-Partitionable Data Structures}
 	中描述的那个？
 }\QuickQuizAnswer{
 	在这种情况下，需要更多的注意，
 	因为在我们暂时退出 RCU 读侧临界区期间，
-	hash table 很可能被调整了大小。
+	哈希表很可能被调整了大小。
 	更糟的是，调整大小操作可以预期会释放旧的哈希桶，
 	使我们指向空闲列表。
 
@@ -835,7 +955,7 @@ v6.17 内核中的 \co{txopt_get()} 函数采用了这种方法，
 	（但仅在引用非零时），
 	并在扫描结束时释放它。
 	调整大小操作将填充新桶、释放引用、
-	等待宽限期，然后等待引用变为零。
+	等待grace period，然后等待引用变为零。
 	一旦引用为零，调整大小操作可以让更新者
 	忘记旧的哈希桶，然后释放它。
 
@@ -870,7 +990,7 @@ v6.17 内核中的 \co{txopt_get()} 函数采用了这种方法，
 的 \clnref{P0:xchg, P1:xchg} 所示。
 这样，被覆盖的 \co{xchg()} 返回的指针
 由下一个 \co{xchg()} 返回，
-允许调用者在 RCU 宽限期后释放它
+允许调用者在 RCU grace period后释放它
 （\clnref{P0:sync, P1:sync}）。
 因为 Linux 内核内存模型（memory model）不支持动态分配，
 此代码通过存储值零来模拟释放。
@@ -1072,11 +1192,11 @@ v6.17 内核中的 \co{txopt_get()} 函数采用了这种方法，
 	所示的算法，
 	为什么还有人使用双重检查锁定？
 }\QuickQuizAnswer{
-	如果标志和数据被仔细放入同一缓存行，
+	如果标志和数据被仔细放入同一cache line，
 	那么双重检查锁定可以提供比双重检查 CAS
 	更好的缓存局部性。
 	这是因为在双重检查 CAS 情况下，
-	指针和被指向的元素几乎总是在不同的缓存行中，
+	指针和被指向的元素几乎总是在不同的cache line中，
 	可能导致两次缓存未命中，
 	而双重检查锁定只有一次缓存未命中。
 
@@ -1115,7 +1235,7 @@ rcu_read_unlock();					\lnlbl[rrul]
 \end{VerbatimL}
 \end{fcvlabel}
 }
-\caption{Broken RCU Readers?}
+\caption{Broken RCU 读者?}
 \label{lst:together:Broken RCU Readers?}
 \end{listing}
 
@@ -1148,7 +1268,7 @@ rcu_read_unlock();					\lnlbl[rrul]
 \end{VerbatimL}
 \end{fcvlabel}
 }
-\caption{Polling For Broken RCU Readers}
+\caption{Polling For Broken RCU 读者}
 \label{lst:together:Polling For Broken RCU Readers}
 \end{listing}
 
@@ -1256,7 +1376,7 @@ workqueue 子系统选择的时间被调用的。
 \begin{figure}[tbp]
 \centering
 \resizebox{3.0in}{!}{\includegraphics{together/PolledRCUcache}}
-\caption{Polled RCU Cache}
+\caption{轮询式 RCU 缓存}
 \label{fig:together:Polled RCU Cache}
 \end{figure}
 

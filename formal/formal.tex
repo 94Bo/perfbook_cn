@@ -10,7 +10,7 @@
 \OriginallyPublished{chp:Formal Verification}{Formal Verification}{Linux Weekly News}{PaulEMcKenney2007QRCUspin,PaulEMcKenney2008dynticksRCU,PaulEMcKenney2011ppcmem}
 
 并行算法难于编写，甚至更难调试。
-测试虽然必不可少，但往往还不充分，因为致命的\IXpl{race condition}
+测试虽然必不可少，但往往还不充分，因为致命的竞态条件（\IXpl{race condition}）
 可能具有极低的发生概率。
 正确性证明是有意义的，但它与原始算法一样容易出现人为错误。
 此外，不能指望正确性证明发现你假设中的错误、需求中的缺陷、
@@ -19,7 +19,7 @@
 这意味着形式化方法永远不能取代测试。
 然而，形式化方法可以成为你验证工具箱中有价值的补充。
 
-拥有一个工具能以某种方式定位所有的竞态条件（race condition），那将非常有帮助。
+拥有一个工具能以某种方式定位所有的竞态条件，那将非常有帮助。
 已经存在许多这样的工具，例如，
 \cref{sec:formal:State-Space Search}介绍了
 通用状态空间搜索工具 Promela 和 Spin，
@@ -28,7 +28,7 @@
 \cref{sec:formal:Axiomatic Approaches}
 考察了一个公理化方法的示例，
 \cref{sec:formal:SAT Solvers}
-简要概述了 SAT solver，
+简要概述了 SAT 求解器，
 \cref{sec:formal:Stateless Model Checkers}
 简要概述了无状态模型检查器，
 \cref{sec:formal:Summary}
@@ -196,7 +196,7 @@
 
 对于那些从事形式化验证技术和系统工作的人，
 公开的挑战是证明这个总结是错误的！
-为了协助完成这项任务，Verification Challenge~6 现已
+为了协助完成这项任务，验证挑战~6 现已
 发布~\cite{PaulEMcKenney2017VerificationChallenge6}。
 来挑战吧！！！
 

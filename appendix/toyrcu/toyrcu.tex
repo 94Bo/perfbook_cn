@@ -8,12 +8,12 @@
 	 {M. H\'ebert}
 % https://www.ncbi.nlm.nih.gov/pubmed/11548147
 
-本附录提供了一系列RCU实现，按照解决存在保证问题的复杂程度递增排列。
+本附录提供了一系列RCU实现，按照解决存在保证（existence guarantee）问题的复杂程度递增排列。
 \Cref{sec:app:toyrcu:Lock-Based RCU} 介绍了一个基于简单锁的基本RCU实现，而
 \crefthro{sec:app:toyrcu:Per-Thread Lock-Based RCU}
 {sec:app:toyrcu:RCU Based on Quiescent States}
 则介绍了一系列基于锁的简单RCU实现、
-\IXalt{reference counters}{reference count},
+引用计数器（\IXalt{reference counters}{reference count}）
 和自由运行计数器。
 最后， \cref{sec:app:toyrcu:Summary of Toy RCU Implementations}
 提供了总结和期望的RCU属性列表。
@@ -34,7 +34,7 @@ chp:Deferred Processing}
 
 也许最简单的RCU实现利用了锁，如
 \cref{lst:app:toyrcu:Lock-Based RCU Implementation}
-(\path{rcu_lock.h} and \path{rcu_lock.c}).
+(\path{rcu_lock.h} 和 \path{rcu_lock.c}).
 
 \begin{listing}
 \input{CodeSamples/defer/rcu_lock@lock_unlock.fcv}\vspace*{-11pt}\fvset{firstnumber=last}
@@ -49,10 +49,10 @@ chp:Deferred Processing}
 当然，一次只能有一个RCU读者处于其读端临界区中，这几乎完全违背了RCU的目的\@。
 此外，\co{rcu_read_lock()}和\co{rcu_read_unlock()}中的锁操作开销极大，
 读端开销从单个\Power{5} CPU上的约100纳秒到64-CPU系统上的超过17\emph{微秒}不等。
-更糟糕的是，这些锁操作使得\co{rcu_read_lock()}可能参与\IXpl{deadlock cycle}。
+更糟糕的是，这些锁操作使得\co{rcu_read_lock()}可能参与死锁环（\IXpl{deadlock cycle}）。
 此外，在没有递归锁的情况下，RCU读端临界区不能嵌套，最后，
-尽管并发的RCU更新原则上可以由一个共同的\IX{grace period}来满足，
-但这个实现将宽限期串行化了，阻止了宽限期共享。
+尽管并发的RCU更新原则上可以由一个共同的\IX{grace period}（宽限期）来满足，
+但这个实现将grace period串行化了，阻止了grace period的共享。
 
 \QuickQuizSeries{%
 \QuickQuizB{
@@ -125,13 +125,13 @@ void bar(void)
 
 很难想象这个实现在生产环境中有用，尽管它确实具有几乎可以在任何用户级应用程序中实现的优点。此外，每个CPU一个锁或使用读写锁的类似实现已经在2.4 Linux内核中用于生产。
 
-这种每CPU一锁方法的修改版本，但改为每线程（thread）一锁，将在下一节中描述。
+这种per-CPU单锁方法的修改版本，但改为每线程（thread）一锁，将在下一节中描述。
 
 \section{每线程基于锁的RCU}
 \label{sec:app:toyrcu:Per-Thread Lock-Based RCU}
 
 \Cref{lst:app:toyrcu:Per-Thread Lock-Based RCU Implementation}
-(\path{rcu_lock_percpu.h} and \path{rcu_lock_percpu.c})
+(\path{rcu_lock_percpu.h} 和 \path{rcu_lock_percpu.c})
 展示了基于每线程一个锁的实现。
 \co{rcu_read_lock()}和\co{rcu_read_unlock()}函数分别获取和释放当前线程的锁。
 \co{synchronize_rcu()}函数依次获取和释放每个线程的锁。
@@ -206,7 +206,7 @@ void bar(void)
 }
 
 这种方法在某些情况下可能有用，因为类似的方法在
-Linux 2.4 kernel~\cite{Molnar00a}.
+Linux 2.4 内核中使用过~\cite{Molnar00a}。
 
 接下来描述的基于计数器的RCU实现克服了基于锁的实现的一些缺点。
 
@@ -215,15 +215,15 @@ Linux 2.4 kernel~\cite{Molnar00a}.
 
 一个稍微复杂一些的RCU实现如
 \cref{lst:app:toyrcu:RCU Implementation Using Single Global Reference Counter}
-(\path{rcu_rcg.h} and \path{rcu_rcg.c}).
+(\path{rcu_rcg.h} 和 \path{rcu_rcg.c})。
 \begin{fcvref}[ln:defer:rcu_rcg]
-这个实现使用了在\clnref{lock_unlock:grc}定义的全局引用计数器（reference counting）\co{rcu_refcnt}。
+这个实现使用了在\clnref{lock_unlock:grc}定义的全局引用计数器（reference counter）\co{rcu_refcnt}。
 \co{rcu_read_lock()}原语原子地递增这个计数器，
 然后执行内存屏障以确保RCU读端临界区排在原子递增之后。
 类似地，\co{rcu_read_unlock()}执行内存屏障来限定RCU读端临界区，
 然后原子地递减计数器。
 \co{synchronize_rcu()}原语自旋等待引用计数器达到零，
-前后都有\IXpl{memory barrier}。
+前后都有内存屏障（\IXpl{memory barrier}）。
 \clnref{sync:poll}上的\co{poll()}仅提供纯粹的延迟，
 从纯RCU语义的角度来看可以省略。
 同样，一旦\co{synchronize_rcu()}返回，
@@ -242,7 +242,7 @@ Linux 2.4 kernel~\cite{Molnar00a}.
 与\cref{sec:app:toyrcu:Per-Thread Lock-Based RCU}中所示的
 每线程基于锁的实现形成愉快对比的是，
 它还允许嵌套。
-此外，\co{rcu_read_lock()}原语不可能参与\IXpl{deadlock cycle}，
+此外，\co{rcu_read_lock()}原语不可能参与死锁环（\IXpl{deadlock cycle}），
 因为它既不自旋也不阻塞。
 
 \QuickQuiz{
@@ -261,12 +261,12 @@ Linux 2.4 kernel~\cite{Molnar00a}.
 读端开销从单个\Power{5} CPU上的约100纳秒到64-CPU系统上的
 接近40\emph{微秒}不等。
 这意味着RCU读端临界区必须非常长，才能获得任何真正的读端并行性。
-另一方面，在没有读者的情况下，宽限期在大约40\emph{纳秒}内结束，
+另一方面，在没有读者的情况下，grace period在大约40\emph{纳秒}内结束，
 比Linux内核中的生产级实现快了好几个数量级。
 
 \QuickQuiz{
 	当\co{synchronize_rcu()}包含10毫秒的延迟时，
-	宽限期怎么可能在40纳秒内结束？
+	grace period怎么可能在40纳秒内结束？
 }\QuickQuizAnswer{
 	更新端测试在没有读者的情况下运行，
 	所以\co{poll()}系统调用从未被调用。
@@ -284,7 +284,7 @@ Linux 2.4 kernel~\cite{Molnar00a}.
 
 最后，大量具有长读端临界区的RCU读者可能会阻止\co{synchronize_rcu()}完成，
 因为全局计数器可能永远不会达到零。
-这可能导致RCU更新的\IX{starvation}，
+这可能导致RCU更新饥饿（\IX{starvation}），
 这在生产环境中当然是不可接受的。
 
 \QuickQuiz{
@@ -349,7 +349,7 @@ Linux 2.4 kernel~\cite{Molnar00a}.
 将递减\co{rcu_refcnt[0]}。
 这意味着\co{rcu_refcnt[0]}的值将不再被递增，
 因此将单调递减。\footnote{
-	这个"单调递减"的说法忽略了一个\IX{race condition}。
+	这个"单调递减"的说法忽略了一个竞态条件（\IX{race condition}）。
 	这个竞态条件（race condition）将由\co{synchronize_rcu()}的代码来处理。
 	在此期间，我建议暂时搁置怀疑。}
 这意味着\co{synchronize_rcu()}所需做的就是等待\co{rcu_refcnt[0]}的值达到零。
@@ -469,7 +469,7 @@ Linux 2.4 kernel~\cite{Molnar00a}.
 		\co{rcu_refcnt[0]}，而不是\co{rcu_refcnt[1]}！）
 		\label{sec:app:toyrcu:rcu_rcgp:RCU Grace Period Start}
 	\item	在\cref{sec:app:toyrcu:rcu_rcgp:RCU Grace Period Start}
-		中开始的宽限期被允许结束了，
+		中开始的grace period被允许结束了，
 		尽管在\cref{sec:app:toyrcu:rcu_rcgp:RCU Read Side Start}
 		中先前开始的RCU读端临界区尚未完成。
 		这违反了RCU语义，可能允许更新释放
@@ -486,8 +486,8 @@ Linux 2.4 kernel~\cite{Molnar00a}.
 }\QuickQuizEndE
 }
 
-这个实现避免了可能出现在所示的单计数器实现中的更新饥饿问题
-\cref{lst:app:toyrcu:RCU Implementation Using Single Global Reference Counter}.
+这个实现避免了\cref{lst:app:toyrcu:RCU Implementation Using Single Global Reference Counter}
+所示的单计数器实现中可能出现的更新饥饿问题。
 
 \paragraph{讨论}
 
@@ -512,8 +512,8 @@ Linux 2.4 kernel~\cite{Molnar00a}.
 第三，需要翻转\co{rcu_idx}两次给更新带来了相当大的开销，
 特别是当线程数量很多时。
 
-最后，尽管并发的RCU更新原则上可以由一个共同的宽限期来满足，
-但这个实现将宽限期串行化了，阻止了宽限期共享。
+最后，尽管并发的RCU更新原则上可以由一个共同的grace period来满足，
+但这个实现将grace period串行化了，阻止了grace period的共享。
 
 \QuickQuiz{
 	\begin{fcvref}[ln:defer:rcu_rcpg:r]
@@ -531,7 +531,7 @@ Linux 2.4 kernel~\cite{Molnar00a}.
 	安全使用非原子操作的方法。
 }\QuickQuizEnd
 
-尽管有这些缺点，可以想象这种RCU变体用于小型紧密耦合的多处理器，也许作为一种节省内存的实现，与更复杂的实现保持API兼容性。然而，它不太可能在超过几个CPU的情况下良好扩展。
+尽管有这些缺点，可以想象这种RCU变体被用于小型紧密耦合的多处理器，也许作为一种节省内存的实现，与更复杂的实现保持API兼容性。然而，它不太可能在超过几个CPU的情况下良好扩展。
 
 下一节描述了引用计数方案的另一种变体，提供了大大改进的读端性能和可扩展性。
 
@@ -578,7 +578,7 @@ RCU读端临界区之外时将为零。
 }\QuickQuizAnswer{
 	是的，\co{atomic_read()}原语是一个原子操作，
 	但它不执行原子机器指令。
-	它只是执行从\co{atomic_t}的普通加载。
+	它只是执行从\co{atomic_t}的普通load。
 	它唯一的目的是让编译器的类型检查满意。
 	如果Linux内核运行在8位CPU上，它还需要防止"存储撕裂（store tearing）"，
 	这可能是由于需要在某些8位系统上用两次八位访问来存储
@@ -620,7 +620,7 @@ RCU读端临界区之外时将为零。
 	好吧，如果我们有$N$个线程，我们可能有$2N$个十毫秒的等待
 	（每次\co{flip_counter_and_wait()}调用一组，
 	而且这还假设我们对每个线程只等待一次）。
-	我们不需要宽限期\emph{更快}地完成吗？
+	我们不需要grace period\emph{更快}地完成吗？
 }\QuickQuizAnswer{
 	请记住，我们只在给定线程仍处于RCU读端临界区时才等待该线程。
 	因此，我们等待$2N$个间隔的唯一方式是
@@ -634,8 +634,8 @@ RCU读端临界区之外时将为零。
 首先，\co{synchronize_rcu()}现在必须检查数量随线程数线性增长的变量，
 这给具有大量线程的应用程序带来了相当大的开销。
 
-第三，与以前一样，尽管并发的RCU更新原则上可以由一个共同的宽限期来满足，
-但这个实现将宽限期串行化了，阻止了宽限期共享。
+第三，与以前一样，尽管并发的RCU更新原则上可以由一个共同的grace period来满足，
+但这个实现将grace period串行化了，阻止了grace period的共享。
 
 最后，如文中所述，对每线程变量和枚举线程的需求在某些软件环境中可能有问题。
 
@@ -703,8 +703,8 @@ RCU读端临界区之外时将为零。
 其次，与以前一样，\co{synchronize_rcu()}现在必须检查数量随线程数
 线性增长的变量，这给具有大量线程的应用程序带来了相当大的开销。
 
-第三，与以前一样，尽管并发的RCU更新原则上可以由一个共同的宽限期来满足，
-但这个实现将宽限期串行化了，阻止了宽限期共享。
+第三，与以前一样，尽管并发的RCU更新原则上可以由一个共同的grace period来满足，
+但这个实现将grace period串行化了，阻止了grace period的共享。
 
 第四，需要查阅\co{rcu_idx}使得读者比
 \cref{sec:app:toyrcu:Scalable Single-Counter RCU}
@@ -720,13 +720,13 @@ RCU读端临界区之外时将为零。
 
 下一节描述了一种允许更高效并发RCU更新的算法。
 
-\section{支持共享宽限期的可扩展基于计数器的RCU}
+\section{支持共享grace period的可扩展基于计数器的RCU}
 \label{sec:app:toyrcu:Scalable Counter-Based RCU With Shared Grace Periods}
 
 \Cref{lst:app:toyrcu:RCU Read-Side Using Per-Thread Reference-Count Pair and Shared Update}
 (\path{rcu_rcpls.h})
 展示了使用每线程引用计数对的RCU实现的读端原语，
-与之前一样，但允许更新共享宽限期。
+与之前一样，但允许更新共享grace period。
 \begin{fcvref}[ln:defer:rcu_rcpls:r]
 与\cref{lst:app:toyrcu:RCU Read-Side Using Per-Thread Reference-Count Pair}
 中所示的早期实现的主要区别在于\co{rcu_idx}现在是一个自由计数的\co{long}，
@@ -806,7 +806,7 @@ RCU读端临界区之外时将为零。
 最后，在32位机器上，给定的更新线程可能被抢占足够长的时间，
 导致\co{rcu_idx}计数器溢出。
 这可能导致该线程强制进行不必要的一对计数器翻转。
-然而，即使每个宽限期只需要一微秒，
+然而，即使每个grace period只需要一微秒，
 违规线程也需要被抢占超过一个小时，
 在这种情况下，额外的一对计数器翻转可能是你最不需要担心的问题。
 
@@ -817,7 +817,7 @@ RCU读端临界区之外时将为零。
 从约一微秒到约16微秒不等。
 尽管如此，这比\cref{sec:app:toyrcu:Scalable Counter-Based RCU}
 中实现所产生的约200微秒要便宜得多。
-因此，尽管有这些缺点，可以想象这个RCU实现在实际应用中用于生产。
+因此，尽管有这些缺点，可以想象这个RCU实现被用于实际生产应用。
 
 \QuickQuiz{
 	所有这些玩具RCU实现要么在\co{rcu_read_lock()}和\co{rcu_read_unlock()}中
@@ -864,7 +864,7 @@ RCU读端临界区之外时将为零。
 \begin{fcvref}[ln:defer:rcu:read_lock_unlock:lock]
 \Clnref{gp1,gp2}简单地将值一加到全局自由运行的\co{rcu_gp_ctr}变量上，
 并将生成的奇数值存储到\co{rcu_reader_gp}每线程变量中。
-\Clnref{mb}执行一个\IX{memory barrier}以防止后续RCU读端临界区的内容"泄漏出去"。
+\Clnref{mb}执行一个内存屏障（\IX{memory barrier}）以防止后续RCU读端临界区的内容"泄漏出去"。
 \end{fcvref}
 
 \begin{fcvref}[ln:defer:rcu:read_lock_unlock:unlock]
@@ -905,7 +905,7 @@ RCU读端临界区之外时将为零。
 扫描\co{rcu_reader_gp}值，直到它们全部要么是偶数（\clnref{even}），
 要么大于全局\co{rcu_gp_ctr}（\clnrefrange{gt1}{gt2}）。
 \Clnref{poll}阻塞一小段时间等待先前存在的RCU读端临界区，
-但如果\IXh{grace-period}{latency}至关重要，可以用自旋循环替代。
+但如果\IXalth{grace period的延迟}{grace-period}{latency}至关重要，可以用自旋循环替代。
 最后，\clnref{mb3}上的内存屏障确保任何后续的销毁不会被重排序到前面的循环中。
 \end{fcvref}
 
@@ -1066,7 +1066,7 @@ RCU读端临界区之外时将为零。
 
 这个实现与
 \cref{sec:app:toyrcu:RCU Based on Free-Running Counter}
-中的具有相同的缺点，只是现在允许嵌套RCU读端临界区。
+中的实现具有相同的缺点，只是现在允许嵌套RCU读端临界区。
 此外，在32位系统上，这种方法缩短了全局\co{rcu_gp_ctr}变量溢出所需的时间。
 下一节展示了一种大大增加溢出发生所需时间的方法，
 同时大大减少读端开销。
@@ -1120,11 +1120,11 @@ RCU读端临界区之外时将为零。
 	请注意，32位x86 CPU系列的非古董成员允许通过
 	\co{cmpxchg64b}指令原子操作64位计数器。
 
-	另一种策略是限制允许宽限期发生的速率，以达到类似的效果。
+	另一种策略是限制允许grace period发生的速率，以达到类似的效果。
 	例如，\co{synchronize_rcu()}可以记录上次被调用的时间，
 	任何后续调用都会检查这个时间并根据需要阻塞以强制所需的间隔。
 	例如，如果计数器的低四位被保留用于嵌套，
-	并且宽限期被允许每秒最多发生十次，
+	并且grace period被允许每秒最多发生十次，
 	那么计数器溢出需要超过300天。
 	然而，如果存在任何可能性使系统在整整300天内
 	被CPU密集型高优先级实时线程完全占满，这种方法就没有帮助。
@@ -1142,10 +1142,10 @@ RCU读端临界区之外时将为零。
 	另一方面，如果你的应用程序被抢占的时间长到足以使计数器溢出，
 	你无论如何都没有确定性执行时间的希望！
 
-	第五种方法是让宽限期进程等待所有读者意识到新的宽限期。
+	第五种方法是让grace period进程等待所有读者意识到新的grace period。
 	这在理论上运行得很好，但如果读者在RCU读端临界区外无限期阻塞则会挂起。
 
-	最后一种方法是，奇怪的是，使用单比特宽限期计数器，
+	最后一种方法是，奇怪的是，使用单比特grace period计数器，
 	并让每次\co{synchronize_rcu()}调用对其算法进行两遍。
 	这是用户空间RCU~\cite{MathieuDesnoyers2009URCU}所使用的方法，
 	在期刊文章和补充材料~\cite[Appendix D]{MathieuDesnoyers2012URCU}
@@ -1153,23 +1153,23 @@ RCU读端临界区之外时将为零。
 }\QuickQuizEndE
 }
 
-\section{基于静默状态的RCU}
+\section{基于静止状态的RCU}
 \label{sec:app:toyrcu:RCU Based on Quiescent States}
 
 \begin{fcvref}[ln:defer:rcu_qs:read_lock_unlock]
 \Cref{lst:app:toyrcu:Quiescent-State-Based RCU Read Side}
 (\path{rcu_qs.h})
-展示了用于构建基于\IXpl{quiescent state}的用户级RCU实现的读端原语，
+展示了用于构建基于静止状态（\IXpl{quiescent state}）的用户级RCU实现的读端原语，
 数据如\cref{lst:app:toyrcu:Data for Quiescent-State-Based RCU}所示。
 从清单中的\clnrefrange{lock:b}{unlock:e}可以看出，
 \co{rcu_read_lock()}和\co{rcu_read_unlock()}原语什么都不做，
 事实上可以预期它们会被内联并优化掉，就像在Linux内核的服务器构建版本中一样。
-这是因为基于静默状态的RCU实现
-使用上述静默状态来\emph{近似}RCU读端临界区的范围。
-每个静默状态包含对\co{rcu_quiescent_state()}的调用，
+这是因为基于静止状态的RCU实现
+使用上述静止状态来\emph{近似}RCU读端临界区的范围。
+每个静止状态包含对\co{rcu_quiescent_state()}的调用，
 如清单中\clnrefrange{qs:b}{qs:e}所示。
-进入扩展静默状态的线程（例如，阻塞时）
-可以在进入扩展静默状态时调用\co{rcu_thread_offline()}
+进入扩展静止状态的线程（例如，阻塞时）
+可以在进入扩展静止状态时调用\co{rcu_thread_offline()}
 （\clnrefrange{offline:b}{offline:e}），
 然后在离开时调用\co{rcu_thread_online()}
 （\clnrefrange{online:b}{online:e}）。
@@ -1177,8 +1177,8 @@ RCU读端临界区之外时将为零。
 \co{rcu_thread_offline()}类似于\co{rcu_read_unlock()}。
 此外，\co{rcu_quiescent_state()}可以被认为是
 \co{rcu_thread_online()}紧接着\co{rcu_thread_offline()}。\footnote{
-	虽然清单中的代码与\co{rcu_quiescent_state()}等同于
-	\co{rcu_thread_online()}紧接着\co{rcu_thread_offline()}一致，
+	虽然清单中的代码与“\co{rcu_quiescent_state()}等同于
+	\co{rcu_thread_online()}紧接着\co{rcu_thread_offline()}”这一结论一致，
 	但这种关系被性能优化所掩盖。}
 从RCU读端临界区内调用\co{rcu_quiescent_state()}、
 \co{rcu_thread_offline()}或\co{rcu_thread_online()}是非法的。
@@ -1186,20 +1186,20 @@ RCU读端临界区之外时将为零。
 
 \begin{listing}
 \input{CodeSamples/defer/rcu_qs@define.fcv}
-\caption{基于静默状态的RCU数据}
+\caption{基于静止状态的RCU数据}
 \label{lst:app:toyrcu:Data for Quiescent-State-Based RCU}
 \end{listing}
 
 \begin{listing}
 \input{CodeSamples/defer/rcu_qs@read_lock_unlock.fcv}
-\caption{基于静默状态的RCU读端}
+\caption{基于静止状态的RCU读端}
 \label{lst:app:toyrcu:Quiescent-State-Based RCU Read Side}
 \end{listing}
 
 \begin{fcvref}[ln:defer:rcu_qs:read_lock_unlock:qs]
 在\co{rcu_quiescent_state()}中，\clnref{mb1}执行内存屏障，
-以防止静默状态之前的任何代码（包括可能的RCU读端临界区）
-被重排序到静默状态中。
+以防止静止状态之前的任何代码（包括可能的RCU读端临界区）
+被重排序到静止状态中。
 \Clnrefrange{gp1}{gp2}获取全局\co{rcu_gp_ctr}的副本，
 使用\co{READ_ONCE()}确保编译器不会采用任何导致\co{rcu_gp_ctr}
 被获取超过一次的优化，
@@ -1234,8 +1234,8 @@ RCU读端临界区之外时将为零。
 这类应用程序可能选择在开始使用RCU时调用\co{rcu_thread_online()}，
 在不再使用RCU时调用\co{rcu_thread_offline()}\@。
 从\co{rcu_thread_offline()}调用到后续\co{rcu_thread_online()}调用
-之间的时间是一个扩展静默状态，
-因此RCU不会期望在此期间注册显式的静默状态。
+之间的时间是一个扩展静止状态，
+因此RCU不会期望在此期间注册显式的静止状态。
 
 \co{rcu_thread_offline()}函数简单地将每线程\co{rcu_reader_qs_gp}变量
 设置为\co{rcu_gp_ctr}的当前值，该值是偶数。
@@ -1258,11 +1258,11 @@ RCU读端临界区之外时将为零。
 }\QuickQuizEnd
 
 \co{rcu_thread_online()}函数简单地调用\co{rcu_quiescent_state()}，
-从而标记扩展静默状态的结束。
+从而标记扩展静止状态的结束。
 
 \begin{listing}
 \input{CodeSamples/defer/rcu_qs@synchronize.fcv}
-\caption{使用静默状态的RCU更新端}
+\caption{使用静止状态的RCU更新端}
 \label{lst:app:toyrcu:RCU Update Side Using Quiescent States}
 \end{listing}
 
@@ -1286,7 +1286,7 @@ RCU读端临界区之外时将为零。
 }\QuickQuizEnd
 
 然而，这个实现要求每个线程要么周期性地调用\co{rcu_quiescent_state()}，
-要么为扩展静默状态调用\co{rcu_thread_offline()}。
+要么为扩展静止状态调用\co{rcu_thread_offline()}。
 需要周期性地调用这些函数使得这个实现在某些情况下难以使用，
 例如某些类型的库函数。
 
@@ -1321,18 +1321,18 @@ RCU读端临界区之外时将为零。
 }\QuickQuizEndE
 }
 
-此外，这个实现不允许并发的\co{synchronize_rcu()}调用共享宽限期。
+此外，这个实现不允许并发的\co{synchronize_rcu()}调用共享grace period。
 话虽如此，可以很容易地想象基于这个版本的RCU构建一个生产级RCU实现\@。
 
 \section{固定空间RCU}
 \label{sec:app:toyrcu:Fixed-Space RCU}
 
 \Cref{sec:defer:Waiting for Readers}
-描述了一类宽限期为固定时间间隔的RCU实现。
+描述了一类grace period为固定时间间隔的RCU实现。
 \Cref{fig:defer:RCU Spatial/Temporal Synchronization}及其在
 \cref{sec:defer:Quasi Reader-Writer Lock}中的讨论
 表明可能存在一类对应的RCU实现，
-其中宽限期不是固定的时间段，而是固定数量的地址空间，
+其中grace period不是固定的时间段，而是固定数量的地址空间，
 2026年与\ppl{Hui}{Xie}的一次讨论使我关注到了这种可能性。
 
 可以说，Linux内核地址消毒器
@@ -1350,11 +1350,11 @@ KASAN将新释放的内存块保存在固定大小的隔离区中。
 \co{RCU_TORTURE_PIPE_LEN}（即10个）内存块。
 此外，总共有10倍的元素（即100个）。
 与KASAN一样，目的是减少假阴性的发生，
-使得一个极长的RCU读者与一系列极短的RCU宽限期相结合时，
-仍然有大约99\%的概率让每个读者为那些过短的宽限期发出诊断。
+使得一个极长的RCU读者与一系列极短的RCU grace period相结合时，
+仍然有大约99\%的概率让每个读者为那些过短的grace period发出诊断。
 
 尽管在这两个例子中，固定缓冲区的目的是检测错误，
-但它们也可以用来创建一个极其有限且相当尖锐的RCU宽限期检测机制。
+但它们也可以用来创建一个极其有限且相当尖锐的RCU grace period检测机制。
 因此固定空间RCU是相当真实的，尽管可能只是非常罕见地值得推荐。
 
 \section{玩具RCU实现总结}
@@ -1370,9 +1370,9 @@ KASAN将新释放的内存块保存在固定大小的隔离区中。
 
 \begin{enumerate}
 \item	必须有读端原语（如\co{rcu_read_lock()}和\co{rcu_read_unlock()}）
-	和宽限期原语（如\co{synchronize_rcu()}和\co{call_rcu()}），
-	使得在宽限期开始时存在的任何RCU读端临界区
-	在宽限期结束时已经完成。
+	和grace period原语（如\co{synchronize_rcu()}和\co{call_rcu()}），
+	使得在grace period开始时存在的任何RCU读端临界区
+	在grace period结束时已经完成。
 \item	RCU读端原语应该有最小的开销。
 	特别是，应避免昂贵的操作，如缓存未命中、
 	原子指令、内存屏障和分支。
@@ -1388,24 +1388,24 @@ KASAN将新释放的内存块保存在固定大小的隔离区中。
 	换句话说，可以嵌套RCU读端临界区。
 \item	RCU读端原语应该是无条件的，没有失败返回。
 	这个属性极其重要，因为失败检查增加了复杂性并使测试和验证更加复杂。
-\item	除了静默状态（因此也是宽限期）之外的任何操作
+\item	除了静止状态（因此也是grace period）之外的任何操作
 	都应该在RCU读端临界区中被允许。
 	特别是，不可撤销的操作如I/O应该被允许。
 \item	应该可以在RCU读端临界区内执行时更新RCU保护的数据结构。
 \item	RCU读端和更新端原语都应该独立于内存分配器的设计和实现，
 	换句话说，同一个RCU实现应该能够保护给定的数据结构，
 	而不管数据元素是如何分配和释放的。
-\item	RCU宽限期不应该被在RCU读端临界区外停止的线程阻塞。
-	（但请注意，大多数基于静默状态的实现违反了这一期望属性。）
+\item	RCU grace period不应该被在RCU读端临界区外停止的线程阻塞。
+	（但请注意，大多数基于静止状态的实现违反了这一期望属性。）
 \end{enumerate}
 
 \QuickQuiz{
-	既然宽限期在RCU读端临界区内是被禁止的，
+	既然grace period在RCU读端临界区内是被禁止的，
 	那么在RCU读端临界区内如何才能更新RCU数据结构？
 }\QuickQuizAnswer{
-	这种情况是异步宽限期原语（如\co{call_rcu()}）存在的原因之一。
+	这种情况是异步grace period原语（如\co{call_rcu()}）存在的原因之一。
 	这个原语可以在RCU读端临界区内调用，
-	指定的RCU回调将在宽限期经过后的稍后时间被调用。
+	指定的RCU回调将在grace period经过后的稍后时间被调用。
 
 	在RCU读端临界区内执行RCU更新的能力可以非常方便，
 	类似于读写锁的（神话般的）无条件读到写升级。

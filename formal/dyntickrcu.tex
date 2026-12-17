@@ -28,13 +28,13 @@ dynticks-idle状态背后的理念是，空闲的CPU应当被完全断电以
 简而言之，可抢占RCU可能会使近期Linux内核中一项
 有价值的节能特性失效。
 尽管Josh Triplett和Paul McKenney曾讨论过一些方法，
-允许CPU在整个RCU宽限期内保持低功耗状态
+允许CPU在整个RCUgrace period内保持低功耗状态
 （从而保留Linux内核的节能能力），但直到Steve Rostedt
 在\rt\ 补丁集中将一个新的dyntick实现与可抢占RCU集成后，
 事情才到了非解决不可的地步。
 
 这种组合导致Steve的一台系统在启动时挂起，因此在2007年十月，
-Paul编写了一个对可抢占RCU宽限期处理的dynticks友好修改。
+Paul编写了一个对可抢占RCUgrace period处理的dynticks友好修改。
 Steve编写了\co{rcu_irq_enter()}和\co{rcu_irq_exit()}
 接口，从\co{irq_enter()}和\co{irq_exit()}中断
 入口/出口函数中调用。
@@ -99,7 +99,7 @@ Paul从2007年10月到2008年2月反复审查代码，
 \subsubsection{可抢占RCU与dynticks简介}
 \label{sec:formal:Introduction to Preemptible RCU and dynticks}
 
-每CPU变量\co{dynticks_progress_counter}是dynticks与
+per-CPU变量\co{dynticks_progress_counter}是dynticks与
 可抢占RCU之间接口的核心。
 当对应的CPU处于dynticks-idle模式时，该变量的值为偶数，
 否则为奇数。
@@ -111,12 +111,12 @@ CPU退出dynticks-idle模式有以下三个原因：
 \item	进入\IXacr{nmi}处理程序时。
 \end{enumerate}
 
-可抢占RCU的宽限期机制对\co{dynticks_progress_counter}
+可抢占RCU的grace period机制对\co{dynticks_progress_counter}
 变量的值进行采样，以确定何时可以安全地忽略处于
 dynticks-idle状态的CPU。
 
 以下三节概述了任务接口、中断/NMI接口，
-以及Linux内核v2.6.25-rc4中宽限期机制对
+以及Linux内核v2.6.25-rc4中grace period机制对
 \co{dynticks_progress_counter}变量的使用。
 
 \subsubsection{任务接口}
@@ -169,7 +169,7 @@ static inline void rcu_exit_nohz(void)
 \co{rcu_irq_enter()}和\co{rcu_irq_exit()}
 函数分别处理中断/NMI的进入和退出。
 当然，嵌套中断也必须被正确处理。
-嵌套中断的可能性通过第二个每CPU变量\co{rcu_update_flag}
+嵌套中断的可能性通过第二个per-CPU变量\co{rcu_update_flag}
 来处理，该变量在进入中断或NMI处理程序时（在
 \co{rcu_irq_enter()}中）递增，
 在退出时（在\co{rcu_irq_exit()}中）递减。
@@ -225,7 +225,7 @@ void rcu_irq_enter(void)
 	由NMI调用的\co{rcu_irq_enter()}实例将看到
 	\co{rcu_update_flag}的原始值为非零，因此会放弃递增
 	\co{dynticks_progress_counter}。
-	这将使RCU宽限期机制无法知道NMI处理程序正在该CPU上
+	这将使RCUgrace period机制无法知道NMI处理程序正在该CPU上
 	执行，导致NMI处理程序中的任何RCU读侧临界区失去RCU保护。
 
 	NMI处理程序的存在——按定义不可被屏蔽——确实使这段
@@ -285,13 +285,13 @@ void rcu_irq_exit(void)
 
 以上两节描述了在任务、中断和NMI进入和退出dynticks-idle
 模式期间，\co{dynticks_progress_counter}变量是如何维护的。
-下一节描述可抢占RCU的宽限期机制如何使用该变量。
+下一节描述可抢占RCU的grace period机制如何使用该变量。
 
-\subsubsection{宽限期接口}
+\subsubsection{grace period接口}
 \label{sec:formal:Grace-Period Interface}
 
 在\cref{fig:formal:Preemptible RCU State Machine}所示的
-四个可抢占RCU宽限期状态中，
+四个可抢占RCUgrace period状态中，
 只有\co{rcu_try_flip_waitack_state}
 和\co{rcu_try_flip_waitmb_state}状态需要等待
 其他CPU响应。
@@ -307,7 +307,7 @@ void rcu_irq_exit(void)
 等待它。
 因此，在进入这两个状态之一之前，前一个状态会对每个CPU的
 \co{dynticks_progress_counter}变量进行快照，并将快照
-存放在另一个每CPU变量\co{rcu_dyntick_snapshot}中。
+存放在另一个per-CPU变量\co{rcu_dyntick_snapshot}中。
 这通过调用如下所示的
 \co{dyntick_save_progress_counter()}来完成：
 
@@ -354,7 +354,7 @@ rcu_try_flip_waitack_needed(int cpu)
 类似地，\clnref{chk_idle,ret_0_i}在该CPU最初处于
 dynticks-idle状态或已经完整地经历了一次
 dynticks-idle状态时返回零。
-在这两种情况下，CPU不可能保留宽限期计数器的旧值。
+在这两种情况下，CPU不可能保留grace period计数器的旧值。
 如果这两个条件都不满足，\clnref{ret_1}返回一，
 意味着该CPU需要显式响应。
 \end{fcvref}
@@ -415,7 +415,7 @@ rcu_try_flip_waitmb_needed(int cpu)
 \subsubsection{基本模型}
 \label{sec:formal:Basic Model}
 
-本节将进程级的dynticks进入/退出代码和宽限期处理翻译为
+本节将进程级的dynticks进入/退出代码和grace period处理翻译为
 Promela~\cite{Holzmann03a}。
 我们从2.6.25-rc4内核的\co{rcu_exit_nohz()}和
 \co{rcu_enter_nohz()}开始，
@@ -469,7 +469,7 @@ Promela通常的随机选择真条件的行为被禁用。
 }\QuickQuizEndE
 }
 
-下一步是建模RCU宽限期处理的接口。
+下一步是建模RCUgrace period处理的接口。
 为此，我们需要建模
 \co{dyntick_save_progress_counter()}、
 \co{rcu_try_flip_waitack_needed()}、
@@ -478,7 +478,7 @@ Promela通常的随机选择真条件的行为被禁用。
 \co{rcu_try_flip_waitmb()}的部分内容，
 均来自2.6.25-rc4内核。
 下面的\co{grace_period()} Promela进程建模了这些函数
-在可抢占RCU宽限期处理的单次遍历中的调用方式。
+在可抢占RCUgrace period处理的单次遍历中的调用方式。
 
 \input{CodeSamples/formal/promela/dyntick/dyntickRCU-base@grace_period.fcv}
 
@@ -494,7 +494,7 @@ Promela通常的随机选择真条件的行为被禁用。
 \Clnrefrange{do1}{od1}建模了\co{rcu_try_flip_waitack()}
 中的相关代码及其对
 \co{rcu_try_flip_waitack_needed()}的调用。
-该循环建模了宽限期状态机等待每个CPU的计数器翻转确认，
+该循环建模了grace period状态机等待每个CPU的计数器翻转确认，
 但仅涉及与dynticks-idle CPU交互的部分。
 
 \Clnref{snap}建模了\co{rcu_try_flip_waitzero()}中的
@@ -504,24 +504,24 @@ Promela通常的随机选择真条件的行为被禁用。
 最后，\clnrefrange{do2}{od2}建模了
 \co{rcu_try_flip_waitack()}中的相关代码及其对
 \co{rcu_try_flip_waitack_needed()}的调用。
-该循环建模了宽限期状态机等待每个CPU执行内存屏障，
+该循环建模了grace period状态机等待每个CPU执行内存屏障，
 但同样仅涉及与dynticks-idle CPU交互的部分。
 \end{fcvref}
 
 \QuickQuiz{
 	等一下！
 	在Linux内核中，\co{dynticks_progress_counter}和
-	\co{rcu_dyntick_snapshot}都是每CPU变量。
+	\co{rcu_dyntick_snapshot}都是per-CPU变量。
 	那为什么它们在这里被建模为单个全局变量？
 }\QuickQuizAnswer{
-	因为宽限期代码分别处理每个CPU的
+	因为grace period代码分别处理每个CPU的
 	\co{dynticks_progress_counter}和
 	\co{rcu_dyntick_snapshot}变量，
 	我们可以将状态压缩到单个CPU上。
-	如果宽限期代码在特定CPU上针对特定值做特殊处理，
+	如果grace period代码在特定CPU上针对特定值做特殊处理，
 	那么我们确实需要建模多个CPU。
 	但幸运的是，我们可以安全地限制在两个CPU上：
-	一个运行宽限期处理，另一个进入和离开dynticks-idle模式。
+	一个运行grace period处理，另一个进入和离开dynticks-idle模式。
 }\QuickQuizEnd
 
 得到的模型（\path{dyntickRCU-base.spin}），
@@ -534,14 +534,14 @@ Promela通常的随机选择真条件的行为被禁用。
 \subsubsection{验证安全性}
 \label{sec:formal:Validating Safety}
 
-一个安全的RCU实现绝不能允许宽限期在任何在宽限期开始
+一个安全的RCU实现绝不能允许grace period在任何在grace period开始
 之前启动的RCU读者完成之前结束。
 这通过一个\co{grace_period_state}变量来建模，
 该变量可以取以下三种状态：
 
 \input{CodeSamples/formal/promela/dyntick/dyntickRCU-base-s@grace_period_state.fcv}
 
-\co{grace_period()}进程在经过宽限期各阶段时设置该变量，
+\co{grace_period()}进程在经过grace period各阶段时设置该变量，
 如下所示：
 
 \input{CodeSamples/formal/promela/dyntick/dyntickRCU-base-s@grace_period.fcv}
@@ -586,7 +586,7 @@ Promela通常的随机选择真条件的行为被禁用。
 得到的模型（\path{dyntickRCU-base-s.spin}），
 使用\path{runspin.sh}脚本运行时，
 生成了964个状态并无错误通过，这令人放心。
-尽管如此，虽然安全性至关重要，避免宽限期无限停滞也同样
+尽管如此，虽然安全性至关重要，避免grace period无限停滞也同样
 重要。因此下一节将介绍活性验证。
 
 \subsubsection{验证活性}
@@ -617,7 +617,7 @@ Promela通常的随机选择真条件的行为被禁用。
 该断言就会触发。
 毕竟，如果\co{dyntick_nohz()}已完成，就不会再有状态
 变化来强制我们退出循环，因此在这种状态下迭代两次
-意味着无限循环，进而意味着宽限期永远不会结束。
+意味着无限循环，进而意味着grace period永远不会结束。
 
 \Clnref{init_shex2,assert_shex2,set_shex2}对第二个
 （内存屏障）循环以类似方式操作。
@@ -1083,10 +1083,10 @@ Manfred Spraul~\cite{ManfredSpraul2008StateMachineRCU}
 \label{sec:formal:State Variables for Simplified Dynticks Interface}
 
 \Cref{lst:formal:Variables for Simple Dynticks Interface}
-显示了新的每 CPU 状态变量。
+显示了新的per-CPU 状态变量。
 这些变量被分组到结构体中，以允许多个独立的 RCU 实现
 （例如，\co{rcu} 和 \co{rcu_bh}）方便且高效地共享 dynticks 状态。
-在以下内容中，它们可以被视为独立的每 CPU 变量。
+在以下内容中，它们可以被视为独立的per-CPU 变量。
 
 \begin{listing}
 \begin{VerbatimL}
@@ -1132,14 +1132,14 @@ struct rcu_data {
 	否则，该计数器的值将为偶数。
 \item	[\tco{dynticks_snap}]
 	这将是 \co{dynticks} 计数器的快照，
-	但仅当当前 RCU 宽限期已经延续了过长的时间时才如此。
+	但仅当当前 RCU grace period已经延续了过长的时间时才如此。
 \item	[\tco{dynticks_nmi_snap}]
 	这将是 \co{dynticks_nmi} 计数器的快照，
-	但同样仅当当前 RCU 宽限期已经延续了过长的时间时才如此。
+	但同样仅当当前 RCU grace period已经延续了过长的时间时才如此。
 \end{description}
 
 如果 \co{dynticks} 和 \co{dynticks_nmi} 在给定时间间隔内
-都取过偶数值，则对应 CPU 在该间隔内经历了一个\IX{quiescent state}。
+都取过偶数值，则对应 CPU 在该间隔内经历了一个\IXalt{静止状态}{quiescent state}。
 
 \QuickQuiz{
 	但如果一个 NMI 处理程序在一个 \IRQ\ 处理程序完成之前
@@ -1432,14 +1432,14 @@ rcu_implicit_dynticks_qs(struct rcu_data *rdp)
 
 \QuickQuiz{
 	这仍然相当复杂。
-	为什么不直接使用一个带有每 CPU 位的 \co{cpumask_t}，
+	为什么不直接使用一个带有per-CPU 位的 \co{cpumask_t}，
 	在进入 \IRQ\ 或 NMI 处理程序时清除该位，
 	在退出时设置它？
 }\QuickQuizAnswer{
 	虽然这种方法在功能上是正确的，但它会导致
 	在大型机器上产生过多的 \IRQ\ 进入/退出开销。
 	相比之下，本节中阐述的方法允许每个 CPU 在
-	\IRQ\ 和 NMI 进入/退出时只触碰每 CPU 数据，
+	\IRQ\ 和 NMI 进入/退出时只触碰per-CPU 数据，
 	从而产生更低的 \IRQ\ 进入/退出开销，
 	尤其是在大型机器上。
 }\QuickQuizEnd

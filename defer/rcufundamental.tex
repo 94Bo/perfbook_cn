@@ -6,13 +6,17 @@
 \label{sec:defer:RCU Fundamentals}
 \OriginallyPublished{sec:defer:RCU Fundamentals}{RCU Fundamentals}{Linux Weekly News}{PaulEMcKenney2007WhatIsRCUFundamentally}
 
-本节重新审视前一节涵盖的内容，但不依赖于任何特定的示例或用例。
+本节重新审视前一节涵盖的内容，
+但会考虑更多种类的链式数据结构使用场景。\footnote{
+	仅依赖“等待读者”这一 RCU 基础概念的使用场景，可以参见
+	\cref{sec:defer:Wait for Pre-Existing Things to Finish,%
+	sec:defer:Phased State Change}。}
 喜欢贴近实际代码的读者可以跳过本节所介绍的底层基础知识。
 
 RCU保护链式数据结构的常见用法由三个基本机制组成，第一个用于插入，
 第二个用于删除，第三个用于允许读者容忍并发的插入和删除操作。
 \Cref{sec:defer:Publish-Subscribe Mechanism}
-描述了用于插入的publish-subscribe机制，
+描述了用于插入的发布-订阅机制，
 \cref{sec:defer:Wait For Pre-Existing RCU Readers}
 描述了等待已有RCU读者如何实现删除，\footnote{
 	是的，RCU就是这样，这个最基本的RCU组件不是第一个介绍，
@@ -48,7 +52,7 @@ RCU保护链式数据结构的常见用法由三个基本机制组成，第一�
 中所述以及
 \cref{sec:defer:Minimal Insertion and Deletion}
 中重申的那样，
-对这些发布和订阅操作使用\IXplx{plain access}{es}是不明智的。
+对这些发布和订阅操作使用普通访问（\IXalt{普通访问}{plain accesses}）是不明智的。
 相反，必须告知编译器和CPU需要小心处理，
 如\cref{fig:defer:Publication/Subscription Constraints}
 所示，该图说明了
@@ -72,9 +76,9 @@ RCU保护链式数据结构的常见用法由三个基本机制组成，第一�
 初始化操作排在实际发布操作存储指针之前。
 此外，\co{rcu_assign_pointer()}必须是原子的，即并发读者看到的要么是
 指针的旧值，要么是新值，而不是两者的某种混合。
-这些要求由C11 store-release操作满足，实际上在Linux内核中，
+这些要求由C11释放存储（store-release）操作满足，实际上在Linux内核中，
 \co{rcu_assign_pointer()}是用\co{smp_store_release()}定义的，
-后者类似于C11 store-release。
+后者类似于C11释放存储。
 
 注意，如果需要并发更新，则需要某种同步机制来协调同一指针上的
 多个并发\co{rcu_assign_pointer()}调用。
@@ -89,9 +93,9 @@ RCU保护链式数据结构的常见用法由三个基本机制组成，第一�
 	相应单线程代码完全相同的指令序列？
 }\QuickQuizAnswer{
 	有时候是的，例如在TSO系统（如x86或IBM大型机）上，
-	store-release操作只发出一条存储指令。
-	然而，弱排序系统还必须发出memory barrier或者
-	store-release指令。
+	释放存储操作只发出一条存储指令。
+	然而，弱排序系统还必须发出内存屏障或者
+	释放存储指令。
 	此外，移除数据需要相当多的额外工作，因为在释放被移除的数据
 	之前必须等待已有的读者完成。
 }\QuickQuizEnd
@@ -102,17 +106,17 @@ CPU将指针加载与后续解引用该指针的内存操作重排序。
 即加载的值必须来自单次存储，例如，编译器不能拆分该加载。\footnote{
 	也就是说，编译器不能将该加载拆分为多个更小的加载，
 	如\cref{sec:toolsoftrade:Shared-Variable Shenanigans}中
-	"load tearing"下所述。}
+	"加载撕裂"（load tearing）下所述。}
 不幸的是，编译器对\co{rcu_dereference()}的支持充其量还在进行中~\cite{PaulEMcKennneyConsumeP0190R4,PaulEMcKenney2017markconsumeP0462R1,JFBastien2018P0750R1consume}。
 在此期间，Linux内核依赖volatile加载、各种CPU架构的细节、
 编码限制~\cite{PaulEMcKenney2014rcu-dereference}，
-以及在DEC Alpha~\cite{ALPHA2002}上的一条memory-barrier指令。
+以及在DEC Alpha~\cite{ALPHA2002}上的一条内存屏障指令。
 然而，在其他架构上，\co{rcu_dereference()}通常只发出一条加载指令，
 与等效的单线程代码相同。
 编码限制在
 \cref{sec:memorder:Address- and Data-Dependency Difficulties}
 中有更详细的描述，不过，常见的字段选择（\qtco{->}）情况工作得很好。
-不需要极致读侧性能的软件可以改用C11 \IXpl{acquire load}，
+不需要极致读侧性能的软件可以改用C11获取加载（\IXalt{获取加载}{acquire load}），
 它提供了所需的排序及更多保证，但需要付出一定代价。
 希望更轻量级的\co{rcu_dereference()}编译器支持将在适当时候出现。
 
@@ -155,45 +159,61 @@ CPU将指针加载与后续解引用该指针的内存操作重排序。
 从最基本的角度来说，RCU就是一种等待事物结束的方式。
 当然，有很多其他的方式可以用来等待事物结束，比如引用计数、
 读写锁、事件等等。
-RCU的最伟大之处在于它可以等待（比如说）20,000种不同的事物，
-而无需显式地去跟踪它们中的每一个，也无需去担心对性能的影响、
-对可扩展性的限制、复杂的死锁场景，还有内存泄漏带来的危害等等
-使用显式跟踪手段会出现的问题。
+RCU的最伟大之处在于，它可以等待（比如说）20,000种不同的事物，
+而无需显式跟踪其中的每一个，也无需担心使用显式跟踪手段所固有的
+性能下降、可扩展性限制、复杂死锁场景和内存泄漏危害。
 
 在RCU的例子中，被等待的事物称为
-\emph{\IXBhmr{RCU read-side}{critical section}}。
+\emph{\IXBalth{RCU读侧临界区}{RCU read-side}{critical section}}。
 如\cref{tab:defer:Core RCU API}中所述，
-RCU read-side critical section从\co{rcu_read_lock()}原语开始，
+RCU读侧临界区从\co{rcu_read_lock()}原语开始，
 到对应的\co{rcu_read_unlock()}原语结束。
-RCU read-side critical section可以嵌套，也可以包含几乎任何代码，
-只要这其中的代码不包含quiescent state。
-例如，在Linux内核中，在RCU read-side critical section中睡眠是
-不允许的，因为上下文切换是一个quiescent state。\footnote{
+RCU读侧临界区可以嵌套，也可以包含几乎任何代码，
+只要这其中的代码不包含静止状态。
+例如，在Linux内核中，在RCU读侧临界区中睡眠是
+不允许的，因为上下文切换是一个静止状态。\footnote{
 	然而，一种称为SRCU~\cite{PaulEMcKenney2006c}的特殊RCU形式
-	确实允许在SRCU read-side critical section中进行一般性睡眠。}
+	确实允许在SRCU读侧临界区中进行一般性睡眠。}
 如果你遵守这些约定，就可以使用RCU去等待\emph{任何}已有的
-RCU read-side critical section完成。
+RCU读侧临界区完成。
 RCU通过间接地确定这些事物何时完成来实现这一壮举，\co{synchronize_rcu()}
 正是用这种间接方式来执行实际的
-等待~\cite{MathieuDesnoyers2012URCU,McKenney:2013:SDS:2483852.2483867}。
+对\emph{grace period}的等待~\cite{MathieuDesnoyers2012URCU,McKenney:2013:SDS:2483852.2483867}。
+
+换言之，在所有已有的RCU读侧临界区完成之前，
+\co{synchronize_rcu()}绝不能返回。
+换句话说，如果一个任务\footnote{
+	或者CPU、进程、线程，或者你喜欢的任何名称。}
+在另一个任务调用\co{synchronize_rcu()}之前执行了\co{rcu_read_lock()}，
+那么在该任务执行匹配的\co{rcu_read_unlock()}之前，
+\co{synchronize_rcu()}绝不能返回。
+这又意味着，第一个任务的整个RCU读侧临界区
+必须发生在第二个任务调用\co{synchronize_rcu()}之后的任何代码之前。
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{defer/RCUGuaranteeFwd}}
-\caption{RCU读者与后续Grace Period}
+\caption{RCU读者与后续grace period}
 \label{fig:defer:RCU Reader and Later Grace Period}
 \end{figure}
 
-RCU read-side critical section与后续RCU grace period之间的关系
+RCU读侧临界区与后续RCU grace period之间的关系
 是一种"如果-那么"关系，如
 \cref{fig:defer:RCU Reader and Later Grace Period}所示。
-如果给定critical section的任何部分先于给定grace period的开始，
-那么RCU保证该critical section的全部将先于该grace period的结束。
-在图中，\co{P0()}对\co{x}的访问先于\co{P1()}对同一变量的访问，
-因此也先于\co{P1()}调用\co{synchronize_rcu()}产生的grace period。
-因此可以保证\co{P0()}对\co{y}的访问将先于\co{P1()}的访问。
-在这种情况下，如果\co{r1}的最终值为0，则\co{r2}的最终值
-也保证为0。
+如果给定临界区的任何部分先于给定grace period的开始，
+那么RCU保证该临界区的全部将先于该grace period的结束。
+然而，RCU用户无法直接确定这些\co{rcu_read_lock()}和
+\co{synchronize_rcu()}调用的执行顺序，而必须根据附近内存引用的行为来推断。
+图中顶部的绿色实心箭头表示\co{P0()}对\co{x}的\co{READ_ONCE()}返回零，
+即被\co{P1()}对同一变量的\co{WRITE_ONCE()}覆盖的值。
+这又意味着\co{P0()}的\co{rcu_read_lock()}必定在
+\co{P1()}对\co{x}的\co{WRITE_ONCE()}之前执行，因而也在其调用
+\co{synchronize_rcu()}之前执行；因此，在\co{P0()}执行其
+\co{rcu_read_unlock()}之前，该调用不能返回。
+最后，从绿色实心箭头指向蓝色实心箭头的黑色箭头表明，
+\co{P0()}对\co{y}的\co{READ_ONCE()}必定发生在
+\co{P1()}对\co{y}的\co{WRITE_ONCE()}之前，
+从而保证\co{r2}的最终值为零。
 
 \QuickQuiz{
 	在\cref{fig:defer:RCU Reader and Later Grace Period}中，
@@ -209,20 +229,31 @@ RCU read-side critical section与后续RCU grace period之间的关系
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{defer/RCUGuaranteeRev}}
-\caption{RCU读者与更早的Grace Period}
+\caption{RCU读者与更早的grace period}
 \label{fig:defer:RCU Reader and Earlier Grace Period}
 \end{figure}
 
-RCU read-side critical section与更早的RCU grace period之间的关系
-也是一种"如果-那么"关系，如
-\cref{fig:defer:RCU Reader and Earlier Grace Period}所示。
-如果给定critical section的任何部分后于给定grace period的结束，
-那么RCU保证该critical section的全部将后于该grace period的开始。
-在图中，\co{P0()}对\co{y}的访问后于\co{P1()}对同一变量的访问，
-因此后于\co{P1()}调用\co{synchronize_rcu()}产生的grace period。
-因此可以保证\co{P0()}对\co{x}的访问将后于\co{P1()}的访问。
-在这种情况下，如果\co{r2}的最终值为1，则\co{r1}的最终值
-也保证为1。
+但是，假设结束某个任务的RCU读侧临界区的\co{rcu_read_unlock()}，
+在另一个任务调用\co{synchronize_rcu()}返回之后才执行。
+由于\co{synchronize_rcu()}在所有任务退出任何已有的RCU读侧临界区之前
+不能返回，那么必定是第二个任务先调用了\co{synchronize_rcu()}，
+第一个任务随后才执行匹配的\co{rcu_read_lock()}。
+这意味着这次\co{synchronize_rcu()}调用必定发生在第一个任务的整个
+RCU读侧临界区之前，尽管\co{synchronize_rcu()}的实际执行很可能与该临界区重叠。
+
+这一约束如\cref{fig:defer:RCU Reader and Earlier Grace Period}所示，
+其中对\co{synchronize_rcu()}的调用由\co{P1()}的最上方箭头表示，
+相应的返回由最下方箭头表示。
+同样，RCU用户无法直接确定这些\co{rcu_read_unlock()}和
+\co{synchronize_rcu()}调用的执行顺序，而必须根据附近内存引用的行为来推断。
+下方的绿色实心箭头表明\co{P0()}对\co{y}的\co{READ_ONCE()}
+返回了值~1，因而发生在\co{P1()}对\co{y}的\co{WRITE_ONCE()}之后；
+但它还表明，\co{P0()}对\co{rcu_read_unlock()}的调用
+在\co{P1()}调用\co{synchronize_rcu()}返回之后才执行。
+因此，正如从绿色实心箭头指向蓝色实心箭头的黑色箭头所示，
+\co{P0()}对\co{x}的\co{READ_ONCE()}必定在
+\co{P1()}对\co{x}的\co{WRITE_ONCE()}之后，
+从而保证如果\co{r2}的最终值为~1，那么\co{r1}的最终值也必定为~1。
 
 \QuickQuiz{
 	如果\co{P0()}在
@@ -231,31 +262,37 @@ RCU read-side critical section与更早的RCU grace period之间的关系
 }\QuickQuizAnswer{
 	绝对不会有任何变化。
 	\co{P0()}对\co{x}和\co{y}的加载在同一个
-	RCU read-side critical section中这一事实就足够了；
+	RCU读侧临界区中这一事实就足够了；
 	它们的顺序无关紧要。
 }\QuickQuizEnd
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{defer/RCUGuaranteeMid}}
-\caption{Grace Period内的RCU读者}
+\caption{grace period内的RCU读者}
 \label{fig:defer:RCU Reader Within Grace Period}
 \end{figure}
 
 最后，如\cref{fig:defer:RCU Reader Within Grace Period}所示，
-RCU read-side critical section可以被RCU grace period完全覆盖。
-在这种情况下，\co{r1}的最终值为1，\co{r2}的最终值为0。
+RCU读侧临界区可以被RCU grace period完全覆盖。
+因为\co{P0()}的\co{rcu_read_lock()}在\co{P1()}调用
+\co{synchronize_rcu()}之后才执行，所以该调用返回时不必等待
+\co{P0()}的\co{rcu_read_unlock()}。
+此外，\co{rcu_read_unlock()}根本不需要等待任何东西。
+因此，\co{r1}的最终值为1，而\co{r2}的最终值为0。
+关键之处在于，\co{P0()}的RCU读侧临界区完全不需要等待
+\co{P1()}的grace period。
 
 然而，不可能出现\co{r1}的最终值为0且\co{r2}的最终值为1的情况。
-这将意味着一个RCU read-side critical section完全覆盖了一个
+这将意味着一个RCU读侧临界区完全覆盖了一个
 grace period，这是被禁止的（或者至少构成RCU的一个bug）\@。
 因此，RCU的等待读者保证有两个部分：
 \begin{enumerate*}[(1)]
-\item 如果给定RCU read-side critical section的任何部分先于
-给定grace period的开始，则该critical section的全部先于该
+\item 如果给定RCU读侧临界区的任何部分先于
+给定grace period的开始，则该临界区的全部先于该
 grace period的结束。
-\item 如果给定RCU read-side critical section的任何部分后于
-给定grace period的结束，则该critical section的全部后于该
+\item 如果给定RCU读侧临界区的任何部分后于
+给定grace period的结束，则该临界区的全部后于该
 grace period的开始。
 \end{enumerate*}
 这个定义对几乎所有基于RCU的算法都是足够的，但对于想要更多的人，
@@ -269,29 +306,31 @@ grace period的开始。
 	中的访问是存储操作，会发生什么？
 }\QuickQuizAnswer{
 	完全相同的排序规则适用，即：
-	(1)~如果\co{P0()}的RCU read-side critical section的任何部分
+	(1)~如果\co{P0()}的RCU读侧临界区的任何部分
 	先于\co{P1()}的grace period的开始，则\co{P0()}的
-	RCU read-side critical section的全部将先于\co{P1()}的
+	RCU读侧临界区的全部将先于\co{P1()}的
 	grace period的结束，
-	(2)~如果\co{P0()}的RCU read-side critical section的任何部分
+	(2)~如果\co{P0()}的RCU读侧临界区的任何部分
 	后于\co{P1()}的grace period的结束，则\co{P0()}的
-	RCU read-side critical section的全部将后于\co{P1()}的
+	RCU读侧临界区的全部将后于\co{P1()}的
 	grace period的开始。
+	唯一的区别是，RCU用户看的不是通过\co{READ_ONCE()}加载的某个值，
+	而是被写入变量的最终值。
 
-	在RCU read-side critical section中包含写操作可能看起来
+	在RCU读侧临界区中包含写操作可能看起来
 	很奇怪，但这种能力不仅是被允许的，而且非常有用。
 	例如，Linux内核经常执行RCU保护的链式数据结构遍历，
 	然后获取目标数据元素的引用。
 	因为该数据元素在此期间不能被释放，所以该元素的引用计数
-	必须在遍历的RCU read-side critical section内递增。
+	必须在遍历的RCU读侧临界区内递增。
 	然而，该递增操作涉及对内存的写入。
-	因此，在RCU read-side critical section中允许内存写入
+	因此，在RCU读侧临界区中允许内存写入
 	是一件非常好的事情。
 
-	如果在RCU read-side critical section中进行写操作仍然
+	如果在RCU读侧临界区中进行写操作仍然
 	看起来很奇怪，请回顾
 	\cref{sec:count:Applying Exact Limit Counters}，
-	其中展示了在读写锁读侧critical section中进行写操作的
+	其中展示了在读写锁读侧临界区中进行写操作的
 	用例。
 }\QuickQuizEnd
 
@@ -305,8 +344,8 @@ grace period的开始。
 
 \begin{enumerate}
 \item	进行更改，例如，从链表中移除一个元素。
-\item	等待所有已有的RCU read-side critical section完全完成
-	（例如，通过使用\co{synchronize_rcu()}）。
+\item	等待所有已有的RCU读侧临界区完全完成
+	（例如，通过调用\co{synchronize_rcu()}）。
 \item	清理，例如，释放上面被替换的元素。
 \end{enumerate}
 
@@ -317,7 +356,7 @@ grace period的开始。
 }{
 \resizebox{2.5in}{!}{\includegraphics{defer/RCUGPorderingSummary}}
 }
-\caption{RCU Grace-Period排序保证总结}
+\caption{RCU grace period排序保证总结}
 \label{fig:defer:Summary of RCU Grace-Period Ordering Guarantees}
 \end{figure}
 
@@ -325,7 +364,7 @@ grace period的开始。
 \crefrange{fig:defer:RCU Reader and Later Grace Period}
 {fig:defer:RCU Reader Within Grace Period}
 更抽象的图，因为那些图是针对特定石蕊测试的。
-毕竟，无论RCU更新和RCU read-side critical section的形式如何，
+毕竟，无论RCU更新和RCU读侧临界区的形式如何，
 RCU实现都必须正确工作。
 \Cref{fig:defer:Summary of RCU Grace-Period Ordering Guarantees}
 满足了这一需求，展示了四种可能的场景，每个场景中时间从上到下推进。
@@ -431,7 +470,7 @@ RCU实现都必须正确工作。
 要么容忍不一致性，要么采取步骤排除或拒绝它们。
 在许多情况下，这些算法也完全能够处理系统内部的不一致性。
 
-\cref{sec:defer:Running Example}中介绍的pre-BSD数据包路由
+\cref{sec:defer:Running Example}中介绍的Pre-BSD数据包路由
 示例就是一个很好的例证。
 路由列表的内容由路由协议设置，这些协议具有显著的延迟
 （秒甚至分钟级别），以避免路由不稳定。
@@ -448,7 +487,7 @@ RCU实现都必须正确工作。
 此外，\cref{fig:defer:RCU Usage in the Linux Kernel}所示的
 大量Linux内核RCU API使用，
 加上Linux内核大量使用引用计数以及其他项目越来越多地
-使用\IXpl{hazard pointer}，表明对此类不一致性的容忍比人们
+使用\IXalt{风险指针}{hazard pointer}，表明对此类不一致性的容忍比人们
 想象的更为常见。
 
 这种常见情况下对不一致性的容忍的一个根本原因是，
@@ -582,7 +621,7 @@ else {
 本节描述了基于RCU的链式结构算法的三个基本组件：
 
 \begin{enumerate}
-\item	用于添加新数据的publish-subscribe机制，
+\item	用于添加新数据的发布-订阅机制，
 	更新侧使用\co{rcu_assign_pointer()}进行发布，
 	读侧使用\co{rcu_dereference()}进行订阅，
 
@@ -602,7 +641,7 @@ else {
 	都不会自旋或阻塞，RCU更新者怎么可能延迟RCU读者？
 }\QuickQuizAnswer{
 	给定RCU更新者所进行的修改将导致相应CPU使包含数据的
-	缓存行无效，迫使运行并发RCU读者的CPU产生昂贵的
+	cache line（缓存行）无效，迫使运行并发RCU读者的CPU产生昂贵的
 	缓存未命中。
 	（你能设计一种更改数据结构而\emph{不}对并发读者造成
 	昂贵缓存未命中的算法吗？对后续读者呢？）

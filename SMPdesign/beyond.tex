@@ -18,7 +18,7 @@
 换句话说，确保所需的总工作量不会随着CPU或线程数量
 的增加而显著增长。
 通过分区和/或复制可以解决的问题，
-如果能产生线性加速比，则称为\emph{\IX{embarrassingly parallel}}（令人尴尬的并行）。
+如果能产生线性加速比，则称为\emph{\IXalt{令人尴尬的并行}{embarrassingly parallel}}（令人尴尬的并行）。
 但我们还能做得更好吗？
 
 为了回答这个问题，让我们来研究迷宫问题的求解。
@@ -406,7 +406,7 @@ Paul的妻子也进行了额外的手动验证，因为她非常喜欢解谜题�
 两个线程就能带来四十倍的性能提升，这当然需要一个解释。
 毕竟这不仅仅是易并行的，即可分区性
 意味着增加线程不会增加总体计算成本。
-而是\emph{\IX{humiliatingly parallel}}（令人震惊的并行）：
+而是\emph{\IXalt{令人震惊的并行}{humiliatingly parallel}}（令人震惊的并行）：
 增加线程显著降低了总体计算成本，
 从而带来了巨大的算法超线性加速。
 
@@ -485,9 +485,9 @@ PWQ的求解时间也要比PART长。
 
 虽然PART的加速比令人印象深刻，但我们也不应忽视对顺序实现的优化。
 \Cref{fig:SMPdesign:Effect of Compiler Optimization (-O3)}表明，
-用-O3编译的SEQ比未优化的PWQ快约两倍，
+用 -O3 编译的SEQ比未优化的PWQ快约两倍，
 与未优化的PART性能相当。
-如果所有三个算法都用-O3编译，其结果与
+如果所有三个算法都用 -O3 编译，其结果与
 \cref{fig:SMPdesign:CDF of SEQ/PWQ and SEQ/PART Solution-Time Ratios}
 中所示的类似（尽管都更快），
 但是PWQ和SEQ相比并没有快多少，
@@ -495,10 +495,10 @@ PWQ的求解时间也要比PART长。
 但是，如果目标是让程序性能比未优化SEQ翻倍，
 而不是达到最优性，那么编译器优化是一个值得考虑的选项。
 
-Cache对齐和填充有时通过减少\IX{false sharing}来提高性能。
+缓存对齐和填充有时通过减少\IXalt{伪共享}{false sharing}来提高性能。
 然而，对于这些迷宫求解算法，在1000x1000迷宫中对迷宫单元格数组进行对齐和填充
 \emph{降低}了高达42\pct\ 的性能。
-相较于避免false sharing，cache局部性此时更加重要，
+相较于避免伪共享，缓存局部性此时更加重要，
 对于大型迷宫尤其如此。
 对于较小的20乘20或50乘50迷宫，对齐和填充可以为PART
 带来高达40\pct\ 的性能提升，
@@ -564,7 +564,7 @@ PART在大约200乘200的迷宫大小时超过了相对于COPART的
 较差的可扩展性：
 \Cref{fig:SMPdesign:Varying Maze Size vs. SEQ,%
 fig:SMPdesign:Varying Maze Size vs. COPART}
-是使用-O3生成的。
+是使用 -O3 生成的。
 
 \begin{figure}
 \centering
@@ -639,26 +639,3 @@ PART在两个线程处达到平衡点，在五个线程处再次达到平衡，
 最终又回归到性能分析。
 希望这一经验能激励人们在设计阶段就开始考虑并行性，
 而不是在实现代码后才开始微调程序来实现并行化。
-
-\section{分区、并行和优化}
-\label{sec:SMPdesign:Partitioning; Parallelism; and Optimization}
-%
-\epigraph{知识如果不付诸实践就毫无价值。}
-	 {Anton Chekhov}
-
-虽然本章展示了在设计层面就考虑并行性可以得到优异的结果，
-但最后这一节想说的是，这还远远不够。
-对于搜索类问题（如迷宫求解），
-搜索策略比并行设计更重要。
-是的，对于特定类型的迷宫，巧妙地应用并行性
-发现了一种更高级的搜索策略，但这种幸运
-并不能替代对搜索策略本身的明确关注。
-
-正如\cref{sec:intro:Parallel Programming Goals}中所述，
-并行化只是众多优化手段中的一种。
-一个成功的设计需要关注最重要的优化手段。
-虽然我不情愿承认，但那个最重要的优化
-可能是也可能不是并行性。
-
-不过，对于很多问题来说并行化确实是正确的选择，
-下一章将介绍同步的主力军——锁。

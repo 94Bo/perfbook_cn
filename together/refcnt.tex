@@ -13,7 +13,7 @@
 但将其应用于并发软件时，许多魔鬼隐藏在细节之中。
 毕竟，如果对象不会被提前释放，
 就根本不需要
-\IXalt{reference counter}{reference count}。
+\IXalt{引用计数器}{reference count}。
 但是，如果对象可以被释放，
 那么在引用获取过程本身中，
 又是什么阻止了释放的发生呢？
@@ -26,15 +26,15 @@
 	只有当引用计数器的当前值非零时才可获取新引用。
 	如果某线程没有对给定对象的引用，
 	它可以向已持有引用的另一个线程寻求帮助。
-\item	在某些情况下，hazard pointer 可以作为引用计数器的
+\item	在某些情况下，风险指针可以作为引用计数器的
 	直接替代品使用。
-\item	为对象提供\IX{existence guarantee}，
+\item	为对象提供\IXalt{存在保证}{existence guarantee}，
 	从而防止在其他实体可能正在尝试获取引用时被释放。
-	存在性保证通常由自动垃圾收集器提供，
+	存在保证通常由自动垃圾收集器提供，
 	而且如
 	\cref{sec:defer:Hazard Pointers,sec:defer:Read-Copy Update (RCU)}
-	所示，分别由 hazard pointer 和 RCU 提供。
-\item	为对象提供\IXalt{type-safety guarantee}{type-safe memory}。
+	所示，分别由风险指针和 RCU 提供。
+\item	为对象提供\IXalt{类型安全保证}{type-safe memory}。
 	一旦获取了引用，还必须执行额外的身份检查。
 	类型安全保证可以由专用内存分配器提供，
 	例如 Linux 内核中的
@@ -42,10 +42,10 @@
 	如 \cref{sec:defer:Read-Copy Update (RCU)} 所示。
 \end{enumerate}
 
-当然，任何提供存在性保证的机制，
+当然，任何提供存在保证的机制，
 根据定义也提供类型安全保证。
 这产生了四大类引用获取保护方式：
-引用计数、hazard pointer、sequence lock 和 RCU\@。
+引用计数、风险指针、顺序锁和 RCU\@。
 
 \QuickQuiz{
 	为什么不使用简单的 \IXacrml{cas} 操作来实现引用获取，
@@ -58,7 +58,7 @@
 	不同类型的结构，很可能会产生未定义的结果。
 
 	简而言之，使用 \acrml{cas} 等原子操作
-	绝对需要类型安全保证或存在性保证。
+	绝对需要类型安全保证或存在保证。
 
 	但如果确实有必要让类型发生变化呢？
 
@@ -80,13 +80,13 @@
 	\cmidrule(l){2-5}
 	获取	& 锁
 				& \parbox[c]{.5in}{引用\\计数}
-					& \parbox[c]{.5in}{Hazard\\Pointer}
+					& \parbox[c]{.5in}{风险\\指针}
 						& RCU \\
 	\cmidrule{1-1} \cmidrule(l){2-5}
 	锁		& $-$	& CAM	& M	& CA  \\
 	\parbox[c][6ex]{.6in}{引用\\计数}
 			& A	& AM    & M	& A   \\
-	\parbox[c][6ex]{.6in}{Hazard\\Pointer}
+	\parbox[c][6ex]{.6in}{风险\\指针}
 			& M	& M	& M	& M   \\
 	RCU		& CA	& MCA	& M	& CA  \\
 	\bottomrule
@@ -102,7 +102,7 @@
 该表将引用计数机制分为以下几大类：
 \begin{enumerate}
 \item	简单计数，既不需要原子操作，
-	也不需要\IXpl{memory barrier}，也不需要对齐约束（``$-$''）。
+	也不需要\IXalt{内存屏障}{memory barrier}，也不需要对齐约束（``$-$''）。
 \item	无内存屏障（memory barrier）的原子计数（``A''）。
 \item	原子计数，仅在释放时需要内存屏障（``AM''）。
 \item	原子计数，获取操作中结合了检查的原子操作，
@@ -137,7 +137,7 @@
 而
 带检查和释放内存屏障的原子计数（``CAM''）在
 \cref{sec:together:Atomic Counting With Check and Release Memory Barrier} 中描述。
-Hazard pointer 的使用在
+风险指针的使用在
 \cref{sec:defer:Hazard Pointers}
 （\cpageref{sec:defer:Hazard Pointers}）
 以及
@@ -223,16 +223,16 @@ int sref_put(struct sref *sref,
 其中一次递增就丢失了。
 因此，计数器递增和递减都必须使用原子操作。
 
-如果释放由锁、hazard pointer 或 RCU 保护，
+如果释放由锁、风险指针或 RCU 保护，
 则\emph{不}需要内存屏障，但原因各不相同。
 在锁的情况下，锁提供所需的内存屏障
 （以及编译器优化禁用），
 锁还防止一对释放操作并发运行。
-在 hazard pointer 和 RCU 的情况下，清理将被延迟，
+在风险指针和 RCU 的情况下，清理将被延迟，
 所需的内存屏障或编译器优化禁用
-将由 hazard pointer 或 RCU 基础设施提供。
+将由风险指针或 RCU 基础设施提供。
 因此，如果两个 CPU 并发释放最后两个引用，
-实际的清理将被推迟到两个 CPU 都释放了 hazard pointer
+实际的清理将被推迟到两个 CPU 都释放了风险指针
 或分别退出了 RCU 读侧临界区之后。
 
 \QuickQuiz{
@@ -456,7 +456,6 @@ struct file *fget(unsigned int fd)
 	struct file *file;
 	struct files_struct *files = current->files;	\lnlbl@fetch$
 
-
 	rcu_read_lock();				\lnlbl@rrl$
 	file = fcheck_files(files, fd);			\lnlbl@lookup$
 	if (file) {
@@ -533,7 +532,7 @@ static void file_free_rcu(struct rcu_head *head)
 所有当前正在执行的 RCU 读侧临界区完成之后，
 即在一个 RCU \IX{grace period} 过去之后。
 
-一旦宽限期完成，\co{file_free_rcu()} 函数
+一旦grace period完成，\co{file_free_rcu()} 函数
 在 \clnref{obtain} 获取指向文件结构的指针，
 并在 \clnref{free} 释放它。
 \end{fcvref}
@@ -546,7 +545,7 @@ static void file_free_rcu(struct rcu_head *head)
 
 在某些情况下，递增和递减很常见，
 但检查零的情况很少，
-维护每 CPU 或每任务计数器是有意义的，
+维护per-CPU 或每任务计数器是有意义的，
 如 \cref{chp:Counting} 中所讨论的。
 例如，参见关于可睡眠读-复制-更新（SRCU）的论文，
 该论文将此技术应用于 RCU~\cite{PaulEMcKenney2006c}。
@@ -566,6 +565,6 @@ static void file_free_rcu(struct rcu_head *head)
 因此，值得研究不需要读者
 写入正在遍历的数据结构的同步机制。
 一种可能是 \cref{sec:defer:Hazard Pointers}
-中介绍的 hazard pointer，
+中介绍的风险指针，
 另一种是 \cref{sec:defer:Read-Copy Update (RCU)}
 中介绍的 RCU。

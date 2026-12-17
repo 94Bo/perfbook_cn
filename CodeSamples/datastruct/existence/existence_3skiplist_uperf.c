@@ -38,6 +38,20 @@
 #include "keyvalue.h"
 #include "skiplist_exists.h"
 
+#ifdef USE_JEMALLOC
+/*
+ * jemalloc reads this application-defined symbol at startup, so simply
+ * linking against jemalloc is enough to select per-CPU arenas: a thread
+ * then allocates from the arena of the CPU it is currently running on,
+ * rather than from an arena it was assigned at birth and keeps for life.
+ * That is the arrangement the per-CPU caches of tcmalloc, which these
+ * tests used to link against, were providing here.  Setting MALLOC_CONF
+ * in the environment still overrides this, for example to measure the
+ * difference: MALLOC_CONF=percpu_arena:disabled.
+ */
+const char *malloc_conf = "percpu_arena:percpu";
+#endif /* #ifdef USE_JEMALLOC */
+
 /* Parameters for performance test. */
 int nbuckets = 4096;
 int nobjects;
@@ -45,6 +59,12 @@ int nreaders = 0;
 int nupdaters = 1;
 int updatewait = -1;
 long updatespacing = 32;
+/*
+ * Objects per existence group, and thus per atomic commit.  Must be a
+ * non-negative multiple of 3.  Zero, the default, commits the whole rotation
+ * as a single group, which is the historical behavior.
+ */
+long groupobjs = 0;
 int cpustride = 1;
 long duration = 10; /* in milliseconds. */
 long dump_procon_stats = 0;
@@ -83,26 +103,35 @@ void skiplist_rotate(struct skiplist slp[], struct skiplist_exists *sei[],
 		     struct skiplist_exists *seo[])
 {
 	struct existence_group *egp;
+	int nres = 3 * nobjects;
+	int chunk = groupobjs > 0 ? (int)groupobjs : nres;
+	int base;
 	int i;
 
-	egp = existence_group__procon_alloc();
-	BUG_ON(!egp);
-	existence_group_init(egp);
-	rcu_read_lock();
-	for (i = 0; i < nobjects; i += 3) {
-		seo[i + 0] = skiplist_exists_alloc(egp, &slp[0],
-						   sei[i + 2]->se_kv, ~0, ~0);
-		seo[i + 1] = skiplist_exists_alloc(egp, &slp[1],
-						   sei[i + 0]->se_kv, ~0, ~0);
-		seo[i + 2] = skiplist_exists_alloc(egp, &slp[2],
-						   sei[i + 1]->se_kv, ~0, ~0);
-		BUG_ON(existence_head_set_outgoing(&sei[i + 0]->se_eh, egp));
-		BUG_ON(existence_head_set_outgoing(&sei[i + 1]->se_eh, egp));
-		BUG_ON(existence_head_set_outgoing(&sei[i + 2]->se_eh, egp));
+	for (base = 0; base < nres; base += chunk) {
+		int end = base + chunk;
+
+		if (end > nres)
+			end = nres;
+		egp = existence_group__procon_alloc();
+		BUG_ON(!egp);
+		existence_group_init(egp);
+		rcu_read_lock();
+		for (i = base; i < end; i += 3) {
+			seo[i + 0] = skiplist_exists_alloc(egp, &slp[0],
+							   sei[i + 2]->se_kv, ~0, ~0);
+			seo[i + 1] = skiplist_exists_alloc(egp, &slp[1],
+							   sei[i + 0]->se_kv, ~0, ~0);
+			seo[i + 2] = skiplist_exists_alloc(egp, &slp[2],
+							   sei[i + 1]->se_kv, ~0, ~0);
+			BUG_ON(existence_head_set_outgoing(&sei[i + 0]->se_eh, egp));
+			BUG_ON(existence_head_set_outgoing(&sei[i + 1]->se_eh, egp));
+			BUG_ON(existence_head_set_outgoing(&sei[i + 2]->se_eh, egp));
+		}
+		rcu_read_unlock();
+		existence_flip(egp);
+		call_rcu(&egp->eg_rh, existence_group_rcu_cb);
 	}
-	rcu_read_unlock();
-	existence_flip(egp);
-	call_rcu(&egp->eg_rh, existence_group_rcu_cb);
 #if 0
 	if (atomic_read(&seo[0]->se_kv->refcnt) > 10000)
 		poll(NULL, 0, 1);
@@ -121,6 +150,15 @@ void *perftest_child(void *arg)
 
 	rcu_register_thread();
 	run_on(childp->mycpu);
+
+	/*
+	 * randseed is __thread and defaults to the same value in every
+	 * thread, so without this each updater would replay the same
+	 * sequence, and they would all build their towers to the same
+	 * heights at the same time.
+	 */
+	setrandom_thread(childp->myid);
+
 	crdp = create_call_rcu_data(URCU_CALL_RCU_RT, childp->mycpu);
 	set_thread_call_rcu_data(crdp);
 	keyvalue__procon_init();
@@ -262,6 +300,11 @@ void usage(char *progname, const char *format, ...)
 	fprintf(stderr, "\t--updatespacing\n");
 	fprintf(stderr, "\t\tKey values between successive updaters,\n");
 	fprintf(stderr, "\t\tdefaults to 32.  Must be greater than 19.\n");
+	fprintf(stderr, "\t--groupobjs\n");
+	fprintf(stderr, "\t\tObjects per existence group, and thus per\n");
+	fprintf(stderr, "\t\tatomic commit.  Defaults to 0, which commits\n");
+	fprintf(stderr, "\t\tthe whole rotation as one group.  Must be a\n");
+	fprintf(stderr, "\t\tnon-negative multiple of 3.\n");
 	fprintf(stderr, "\t--cpustride\n");
 	fprintf(stderr, "\t\tStride when spreading threads across CPUs,\n");
 	fprintf(stderr, "\t\tdefaults to 1.\n");
@@ -290,9 +333,16 @@ int main(int argc, char *argv[])
 				      "%s must be >= 0\n", argv[i - 1]);
 		} else if (strcmp(argv[i], "--nreaders") == 0) {
 			nreaders = strtol(argv[++i], NULL, 0);
-			if (nreaders < 0)
+			if (nreaders != 0)
 				usage(argv[0],
-				      "%s must be >= 0\n", argv[i - 1]);
+				      "%s: reader threads are not implemented\n",
+				      argv[i - 1]);
+		} else if (strcmp(argv[i], "--groupobjs") == 0) {
+			groupobjs = strtol(argv[++i], NULL, 0);
+			if (groupobjs < 0 || groupobjs % 3 != 0)
+				usage(argv[0],
+				      "%s must be a non-negative multiple of 3\n",
+				      argv[i - 1]);
 		} else if (strcmp(argv[i], "--nupdaters") == 0) {
 			nupdaters = strtol(argv[++i], NULL, 0);
 			if (nupdaters < 1)

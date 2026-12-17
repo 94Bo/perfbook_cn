@@ -8,7 +8,7 @@
 	 {Louis D. Brandeis}
 
 本书的目的是，在不损伤你神智的前提下，帮助你进行
-shared-memory 并行系统编程。\footnote{
+共享内存并行系统编程。\footnote{
 	或者更准确地说，所承受的理智风险不会比非并行编程大太多。
 	不过仔细想想，这句话本身可能也说明不了什么。}
 尽管如此，你应当把本书视为建筑的地基，
@@ -50,11 +50,11 @@ shared-memory 并行系统编程。\footnote{
 不过这一点你已经知道了。
 \Cref{chp:Introduction}给出了并行编程的高层次概述。
 
-\Cref{chp:Hardware and its Habits}介绍了 shared-memory 并行硬件。
+\Cref{chp:Hardware and its Habits}介绍了共享内存并行硬件。
 归根到底，不了解底层硬件就不可能写出好的并行代码。
 由于硬件发展的速度很快，这一章难免有些过时。
 不过我们会尽最大努力保证更新内容。
-\Cref{chp:Tools of the Trade}随后提供了常用 shared-memory 并行编程原语的
+\Cref{chp:Tools of the Trade}随后提供了常用共享内存并行编程原语的
 简要概述。
 
 \Cref{chp:Counting}深入研究了一个极其简单的问题的并行化——计数。
@@ -70,15 +70,16 @@ shared-memory 并行系统编程。\footnote{
 的话来说，``后期加装的并行性被认为是极其次优的''~\cite{PaulEMcKenney2012HOTPARsuboptimal}。
 
 接下来的三章考察了三种重要的同步手段。
-\Cref{chp:Locking}涵盖了 locking，它不仅仍然是
+\Cref{chp:Locking}涵盖了加锁（locking），它不仅仍然是
 生产级并行编程的主力，同时也被广泛认为是并行编程中最大的恶棍。
 \Cref{chp:Data Ownership}简要概述了数据所有权（data ownership），
 这是一种常被忽视但极为常用且有效的方法。
 最后，\cref{chp:Deferred Processing}介绍了若干延迟处理机制，
-包括 reference counting、hazard pointers、sequence locking 和 RCU\@。
+包括引用计数（reference counting）、风险指针（hazard pointers）、
+顺序锁（sequence locking）和 RCU\@。
 
-\Cref{chp:Data Structures}将前几章学到的内容应用于 hash table。
-Hash table 因其出色的可分区性而被大量使用，
+\Cref{chp:Data Structures}将前几章学到的内容应用于哈希表（hash table）。
+哈希表因其出色的可分区性而被大量使用，
 其性能和可扩展性（通常）非常优秀。
 
 不经验证的并行编程注定走向失败，相信很多读者对这一点
@@ -95,19 +96,19 @@ Hash table 因其出色的可分区性而被大量使用，
 
 \Cref{sec:advsync:Advanced Synchronization}
 探讨了高级同步方法，包括
-non-blocking 同步和并行实时计算，
+非阻塞同步（non-blocking synchronization）和并行实时计算，
 而\cref{chp:Advanced Synchronization: Memory Ordering}
-涵盖了 memory ordering 这一高级主题。
+涵盖了内存排序（memory ordering）这一高级主题。
 \Cref{chp:Ease of Use}随后给出了一些易用性方面的建议。
 \Cref{chp:Conflicting Visions of the Future}
-展望了若干可能的未来方向，包括 shared-memory 并行系统设计、
-软件和硬件 transactional memory，以及用于并行化的函数式编程。
+展望了若干可能的未来方向，包括共享内存并行系统设计、
+软件和硬件事务内存（transactional memory），以及用于并行化的函数式编程。
 最后，\cref{chp:Looking Forward and Back}回顾了本书的内容及其起源。
 
 本书还有若干附录。
 其中最受欢迎的似乎是
 \cref{chp:app:whymb:Why Memory Barriers?}，
-它更深入地探讨了 memory ordering。
+它更深入地探讨了内存排序。
 \Cref{chp:app:Answers to Quick Quizzes}
 包含了那些臭名昭著的快速测验的答案，我们将在下一节讨论这些测验。
 
@@ -230,7 +231,7 @@ non-blocking 同步和并行实时计算，
 			但请注意版权和许可问题！}
 	\end{enumerate}
 
-	如果你熟练掌握了 lock 和 atomic 操作的基本用法，
+	如果你熟练掌握了锁和原子操作的基本用法，
 	被动阅读本书应该能使你成功地应用现代并发技术。
 
 	最后，如果你的工作是协调使用现代并发技术的开发人员的活动，
@@ -255,7 +256,7 @@ non-blocking 同步和并行实时计算，
 
 正如 \pplsur{Donald}{Knuth} 在写书时所领悟到的那样，如果不想把一本书写得
 无限长，那么就必须专注于某一方面。
-本书专注于 shared-memory 并行编程，重点放在软件栈底层的软件，
+本书专注于共享内存并行编程，重点放在软件栈底层的软件，
 例如操作系统内核、并行数据管理系统、底层库等。
 本书使用的编程语言是 C。
 
@@ -267,8 +268,8 @@ non-blocking 同步和并行实时计算，
 	可能会喜欢 \pplsur{Maurice P.}{Herlihy} 和 \pplsur{Nir}{Shavit}
 	的教科书~\cite{HerlihyShavit2008Textbook,HerlihyShavit2020Textbook}。
 	这本书开头是一个有趣的搭配——底层原语与高层抽象的组合，
-	之后是 locking 和简单数据结构（包括链表、队列、
-	hash table 和计数器），最终以 transactional memory 收尾，
+	之后是加锁和简单数据结构（包括链表、队列、
+	哈希表和计数器），最终以事务内存收尾，
 	全部使用 Java 语言。
 	\ppl{Michael}{Scott} 的教科书~\cite{MichaelScott2013Textbook}
 	以更偏向软件工程的视角处理类似的内容，
@@ -278,10 +279,10 @@ non-blocking 同步和并行实时计算，
 	\pplsur{Maurice P.}{Herlihy}、\pplsur{Nir}{Shavit}、
 	\pplsur{Victor}{Luchangco} 和 \pplsur{Michael}{Spear} 在
 	第二版~\cite{HerlihyShavit2020Textbook}中赶了上来，
-	增加了关于 hazard pointers 和 \acr{rcu} 的简短章节，
+	增加了关于风险指针和 \acr{rcu} 的简短章节，
 	后者以 \acr{ebr} 的名义出现。\footnote{
 		尽管其中包含一个由 \ppl{Richard}{Bornat} 指出的
-		reader-preemption bug。}
+		读者抢占 bug。}
 	他们还包含了两者的简史，不过 \acr{rcu} 的历史
 	从其被 Linux 内核接受近一年后才开始叙述，
 	距离 \pplsur{H. T.}{Kung} 和 \pplsur{Philip L.}{Lehman}
@@ -323,7 +324,7 @@ non-blocking 同步和并行实时计算，
 \item	如果你的主要目标是科学和技术计算，
 	同时对 GPU、CUDA 和 MPI 感兴趣，
 	可以查阅 \ppl{Norm}{Matloff} 的
-	``Programming on Parallel Machines''~\cite{NormMatloff2017ParProcBook}。
+	``Programming on 并行 Machines''~\cite{NormMatloff2017ParProcBook}。
 	当然，GPU 厂商也有相当多的额外
 	资料~\cite{AMD2020ROCm,CyrilZeller2011GPGPUbasics,NVidia2017GPGPU,NVidia2017GPGPU-university}。
 \item	如果你主要关注低延迟，尤其是使用 Rust 语言的话，
@@ -331,7 +332,7 @@ non-blocking 同步和并行实时计算，
 	``Latency: Reduce delay in software
 	systems''~\cite{PekkaEnberg2026Latency}
 	可能正是你需要的。
-\item	如果你对 POSIX Threads 感兴趣，
+\item	如果你对 POSIX 线程感兴趣，
 	可以看看 \pplmdl{David R.}{Butenhof} 的书~\cite{Butenhof1997pthreads}。
 	此外，\ppl{W.~Richard}{Stevens} 的
 	不朽之作~\cite{WRichardStevens1992,WRichardStevens2013}
@@ -339,12 +340,12 @@ non-blocking 同步和并行实时计算，
 	~\cite{StewartWeiss2013UNIX}详尽又通俗地介绍了很多
 	相关的示例。
 \item	如果你对 C++11 感兴趣，你可能会喜欢
-	\ppl{Anthony}{Williams} 的``C++ Concurrency in Action:
+	\ppl{Anthony}{Williams} 的``C++ 并发 in Action:
 	Practical Multithreading''~\cite{AnthonyWilliams2012,AnthonyWilliams2019}
-	或 \ppl{Rainer}{Grimm} 的``Concurrency with Modern
+	或 \ppl{Rainer}{Grimm} 的``并发 with Modern
 	C++''~\cite{RainerGrimm2017C++Concurrency}。
 \item	如果你对 C++ 感兴趣，但是在 Windows 环境中，
-	可以尝试 \ppl{Herb}{Sutter} 的``Effective Concurrency''
+	可以尝试 \ppl{Herb}{Sutter} 的``Effective 并发''
 	系列，发表在
 	Dr.~Dobbs Journal~\cite{HerbSutter2008EffectiveConcurrency}上。
 	该系列在展示常识性的并行编程方法方面做得相当不错。
@@ -361,11 +362,11 @@ non-blocking 同步和并行实时计算，
 	面向科学和技术工作负载（处理大数组）的精简版可以在
 	\ppl{Andrew}{Chien} 的
 	教科书~\cite{AndrewChien2022ComputerArchitectureScientists}中找到。
-	如果你寻找从更偏硬件视角论述 memory ordering 的学术教科书，
+	如果你寻找从更偏硬件视角论述内存排序的学术教科书，
 	\ppl{Daniel}{Sorin} 等人的~\cite{DanielJSorin2011MemModel,%
 	VijayNagarajan2020MemModel}
 	强烈推荐。
-	关于从 Linux 内核视角介绍 memory ordering 的教程，
+	关于从 Linux 内核视角介绍内存排序的教程，
 	\ppl{Paolo}{Bonzini} 的 LWN 系列是一个好的起点~\cite{PaoloBonzini2021lockless1,PaoloBonzini2021lockless2,PaoloBonzini2021lockless3,PaoloBonzini2021lockless4,PaoloBonzini2021lockless5,PaoloBonzini2021lockless6}。
 \item	希望了解 Rust 语言对底层并发支持的读者应参考
 	\ppl{Mara}{Bos} 的书~\cite{MaraBos2023RustAtomicsAndLocks}。
@@ -379,7 +380,7 @@ non-blocking 同步和并行实时计算，
 \section{示例源代码}
 \label{sec:howto:Sample Source Code}
 %
-\epigraph{用源代码，Luke！}{不知名的 Star Wars 粉丝}
+\epigraph{用源代码，Luke！}{不知名的《星球大战》粉丝}
 
 本书有相当多的内容在讨论源代码，多数时候书中的源代码可以在
 本书 git 仓库的 \path{CodeSamples} 目录中找到。
@@ -413,17 +414,17 @@ find CodeSamples -name rcu_rcpls.c -print
 （``Partitioning and Synchronization Design''）。
 
 \Cref{chp:Hardware and its Habits}（``Hardware and its Habits''）
-由 2023 年题为``Hardware and its Concurrency Habits''的演讲涵盖。
+由 2023 年题为``Hardware and its 并发 Habits''的演讲涵盖。
 幻灯片和视频可在此处获取：
 \url{https://kernel-recipes.org/en/2023/schedule/hardware-and-its-concurrency-habits/}。
 
 \Cref{chp:Counting}（``Counting''）由 2024 年题为``Case Study:
-Concurrent Counting''的演讲涵盖。
+并发 Counting''的演讲涵盖。
 幻灯片和视频可在此处获取：
 \url{https://kernel-recipes.org/en/2024/schedule/case-study-concurrent-counting/}。
 
-\Cref{sec:defer:Hazard Pointers}（``Hazard Pointers''）由
-2024 年题为``Hazard Pointers in the Linux Kernel''的演讲涵盖，
+\Cref{sec:defer:Hazard Pointers}（``风险指针''）由
+2024 年题为``风险指针 in the Linux Kernel''的演讲涵盖，
 尽管我们希望 Maged Michael 有朝一日能做一次有视频存档的演讲。
 与此同时，幻灯片和视频可在此处获取：
 \url{https://lpc.events/event/18/contributions/1731/}。
@@ -446,8 +447,8 @@ Concurrent Counting''的演讲涵盖。
 和
 \url{https://www.linuxfoundation.org/webinars/unraveling-rcu-usage-mysteries-additional-use-cases}。
 
-\Cref{sec:debugging:Hunting Heisenbugs}（``Hunting Heisenbugs''）
-由 2023 年同样题为``Hunting Heisenbugs''的演讲涵盖。
+\Cref{sec:debugging:Hunting Heisenbugs}（``Hunting 海森bug''）
+由 2023 年同样题为``Hunting 海森bug''的演讲涵盖。
 幻灯片和视频可在此处获取：
 \url{https://lpc.events/event/17/contributions/1504/}。
 

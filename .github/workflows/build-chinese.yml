@@ -2,9 +2,9 @@ name: Build Chinese PDF
 
 on:
   push:
-    branches: [zh-cn]
+    branches: [cn]
   pull_request:
-    branches: [zh-cn]
+    branches: [cn]
   workflow_dispatch:
 
 env:

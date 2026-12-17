@@ -62,8 +62,8 @@
 你将需要每年手动翻译四到六次。
 随着时间推移，人为错误将悄然出现，
 这意味着验证将不再与源代码匹配，使验证变得毫无用处。
-重复验证显然要求形式化验证工具直接输入你的代码，
-或者存在无bug的自动转换将你的代码转换为验证所需的形式。
+重复验证显然要求形式化验证工具直接读入你的代码，
+或者存在无bug的自动转换，能将你的代码转换为验证所需的形式。
 
 PPCMEM和\co{herd}理论上可以直接输入汇编语言和C++代码，
 但这些工具只能处理非常小的litmus测试，
@@ -83,7 +83,7 @@ Amazon Web Services使用各种形式化验证工具，
 包括\co{cbmc}，并将其中一些工具应用于
 回归测试~\cite{ByronCook2018FormalAmazon}。
 Google在大型Java代码库上直接使用许多相对简单的静态分析工具，
-这些代码库可以说比C代码库更为同质~\cite{CaitlinSadowski2018staticAnalysisGoogle}。
+这些代码库可以说不如C代码库那样多样~\cite{CaitlinSadowski2018staticAnalysisGoogle}。
 Facebook对其代码库使用更激进的形式化验证形式，
 包括并发分析~\cite{DinoDistefano2019FBstaticAnalysis,PeterWOHearn2019incorrectnessLogic}，
 尽管尚未应用于Linux内核。
@@ -107,7 +107,7 @@ Facebook对其代码库使用更激进的形式化验证形式，
 	然而，seL4最初是一个单CPU项目。
 	虽然seL4已经获得了多处理器能力，
 	但它目前使用的是非常粗粒度的锁，
-	类似于Linux内核的旧Big Kernel Lock (BKL)\@。
+	类似于Linux内核旧日的大内核锁（Big Kernel 锁，BKL）\@。
 	希望有一天将seL4的验证器添加到一本关于并行编程的书中
 	是有意义的，但现在还不是时候。
 }\QuickQuizEnd
@@ -126,9 +126,9 @@ Facebook对其代码库使用更激进的形式化验证形式，
 \label{sec:future:Environment}
 
 形式化验证工具正确建模其环境至关重要。
-一个常见的遗漏是\IX{memory model}，
+一个常见的遗漏是内存模型（\IX{memory model}），
 其中大量形式化验证工具（包括Promela/\co{spin}）
-被限制为\IXalth{sequential consistency}{sequential}{memory consistency}。
+被限制为\IXalth{顺序一致性}{sequential}{memory consistency}（sequential consistency）。
 \cref{sec:formal:Is QRCU Really Correct?}中叙述的QRCU经历
 是一个重要的警示故事。
 
@@ -136,7 +136,7 @@ Promela和\co{spin}假设顺序一致性，
 这与现代计算机系统不太匹配，
 正如在\cref{chp:Advanced Synchronization: Memory Ordering}中所见。
 相比之下，PPCMEM和\co{herd}的一大优势是
-它们对各种CPU家族内存模型（memory model）的详细建模，
+它们对各种CPU家族内存模型的详细建模，
 包括x86、\ARM、Power，以及在\co{herd}的情况下，
 还有Linux内核内存模型~\cite{Alglave:2018:FSC:3173162.3177156}，
 该模型已被接受进入Linux内核v4.17版本。
@@ -150,7 +150,7 @@ I/O~\cite{PaulEMcKenney2016LinuxKernelMMIO}会很有帮助，
 但这可能还需要一段时间才能实现。
 
 尽管如此，无法匹配环境的工具仍然可以是有用的。
-例如，许多并发bug在神话般的顺序一致系统上仍然是bug，
+例如，许多并发bug在假想的顺序一致系统上仍然是bug，
 这些bug可以被用顺序一致性过度近似系统内存模型的
 工具所发现。
 然而，这些工具将无法找到涉及缺少内存排序指令的bug，
@@ -181,7 +181,7 @@ Promela/\co{spin}被用于验证好奇号火星车的
 
 如果启发式方法的进步继续保持过去三十年的速度，
 我们可以期待形式化验证的开销大幅减少。
-也就是说，组合爆炸仍然是组合爆炸，
+话虽如此，组合爆炸仍然是组合爆炸，
 这将预期会严格限制可以被验证的程序的大小，
 无论启发式方法是否继续改进。
 
@@ -190,8 +190,8 @@ Promela/\co{spin}被用于验证好奇号火星车的
 如果一个大程序可以被分割并验证各个部分，
 结果可以是组合\emph{内爆}~\cite{PaulEMcKenney2011Verico}。
 一个自然的分割点是在API边界上，例如锁原语的边界。
-一次验证通过可以验证锁实现是正确的，
-额外的验证通过可以验证锁API的正确使用。
+一轮验证可以验证锁实现是正确的，
+额外的几轮验证可以验证锁API的正确使用。
 
 \begin{listing}
 \input{CodeSamples/formal/herd/C-SB+l-o-o-u+l-o-o-u-C@whole.fcv}
@@ -292,11 +292,11 @@ Promela/\co{spin}被用于验证好奇号火星车的
 如果工具能够自动将大程序分割、验证各个部分，
 然后验证部分的组合，那当然是非常有用的。
 在此之前，大程序的验证将需要大量的人工干预。
-这种干预最好通过脚本来中介，
+这种干预最好通过脚本来实现，
 以便更可靠地在每个版本发布时进行重复验证，
 最好最终以适合持续集成的方式进行。
-而Facebook的Infer工具已经朝着这个方向迈出了重要步伐，
-通过组合性和抽象化~\cite{SamBlackshear2018RacerD,DinoDistefano2019FBstaticAnalysis}。
+而Facebook的Infer工具已经通过组合性和抽象化，
+朝着这个方向迈出了重要步伐~\cite{SamBlackshear2018RacerD,DinoDistefano2019FBstaticAnalysis}。
 
 无论如何，我们可以期待形式化验证能力随时间继续增强，
 任何这样的增强都将反过来提高形式化验证对回归测试的适用性。
@@ -368,14 +368,13 @@ Promela/\co{spin}被用于验证好奇号火星车的
 \co{cbmc}工具还检查数组越界引用，
 从而隐式地将其添加到规范中。
 前述的不正确性逻辑也可以被认为使用了一个隐式的
-无bug存在的规范~\cite{PeterWOHearn2019incorrectnessLogic}。
+“不存在bug”规范~\cite{PeterWOHearn2019incorrectnessLogic}。
 
 这种隐式规范方法很有道理，特别是如果你将形式化验证
-不是视为完整的正确性证明，
-而是视为一种具有与常见情况（即测试）不同优势和劣势的
-替代验证形式。
+不视为完整的正确性证明，而是视为一种替代的验证形式，
+其优势与劣势与常见做法（即测试）不同。
 从这个角度来看，软件总会有bug，因此任何有助于
-找到这些bug的任何种类的工具都是非常好的。
+找到这些bug的工具，无论何种类型，都是非常好的。
 
 \subsection{相关的Bug}
 \label{sec:future:Relevant Bugs}
@@ -412,8 +411,8 @@ Promela/\co{spin}被用于验证好奇号火星车的
 	要理解这一点，请注意7\pct{}的数字仅适用于
 	随后被发现的注入bug：
 	它必然忽略了任何从未被发现的注入bug。
-	因此，已知bug的MTBF统计可能是随后被发现的注入bug的
-	良好近似。
+	因此，已知bug的MTBF统计很可能是对随后被发现的注入bug的
+	MTBF的良好近似。
 
 	本节的一个关键点是，我们应该更关心那些给用户带来不便的bug，
 	而不是那些从未实际出现的其他bug。
@@ -437,7 +436,7 @@ Promela/\co{spin}被用于验证好奇号火星车的
 
 更糟糕的是，想象另一个软件工件有一个bug平均每天失败一次，
 还有99个每百万年失败一次的bug。
-假设一个形式化验证工具定位了99个百万年的bug，
+假设一个形式化验证工具定位了那99个“百万年一遇”的bug，
 但未能找到那个一天一次的bug。
 修复定位到的99个bug将花费时间和精力，降低可靠性，
 而对那个可能正在造成尴尬甚至更糟糕后果的每天失败
@@ -469,7 +468,7 @@ Promela/\co{spin}被用于验证好奇号火星车的
 }\QuickQuizEnd
 
 最近有一些形式化验证工作优先考虑具有较少抢占的执行，
-基于较少的抢占次数更可能发生的合理假设。
+基于这样一个合理假设：较少的抢占次数更可能出现。
 
 识别相关bug可能听起来要求太高了，
 但如果我们要真正提高软件可靠性，这正是所需要的。
@@ -539,7 +538,7 @@ Promela/\co{spin}被用于验证好奇号火星车的
 波长越短越好。
 
 Promela需要手动翻译且仅支持
-\IXalth{sequential consistency}{sequential}{memory consistency}，
+\IXalth{顺序一致性}{sequential}{memory consistency}，
 因此其前两个单元格为红色。
 它有合理的开销（就形式化验证而言）
 且提供回溯信息，因此其接下来两个单元格为黄色。
@@ -548,7 +547,7 @@ Promela需要手动翻译且仅支持
 
 PPCMEM通常需要手动翻译，因为它支持的litmus测试规模很小，
 因此其第一个单元格为橙色。
-它处理多种\IX{memory model}，因此其第二个单元格为绿色。
+它处理多种内存模型（\IX{memory model}），因此其第二个单元格为绿色。
 它的开销相当高，因此其第三个单元格为红色。
 它提供操作之间关系的图形显示，
 虽不如回溯信息有帮助，但仍然相当有用，
@@ -593,7 +592,7 @@ Nidhugg也直接输入C代码，因此其第一个单元格也是蓝色。
 	另一方面，不太可能出现的bug通常也是不相关的bug，
 	因此你的结果可能会有所不同。
 
-	很大程度上取决于你的安装基础的大小。
+	很大程度上取决于你的安装基数的大小。
 	如果你的代码只会在（比如说）10,000个系统上运行，
 	Murphy实际上可以是一个非常好的人。
 	所有可能出错的事情都会出错。
@@ -618,7 +617,7 @@ Nidhugg也直接输入C代码，因此其第一个单元格也是蓝色。
 	其工具现在可以处理适度水平的并发。
 	最近，Catalin Marinas使用Lamport的
 	TLA工具~\cite{Lamport:2002:SST:579617}定位了Linux内核
-	排队自旋锁（spinlock）实现中的一些前向进展bug。
+	排队自旋锁实现中的一些前进进度bug。
 	Will Deacon修复了这些bug~\cite{WillDeacon2018qspinlock}，
 	而Catalin验证了Will的
 	修复~\cite{CatalinMarinas2018qspinlockTLA}。

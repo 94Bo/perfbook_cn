@@ -45,13 +45,13 @@
 这一\lcnamecref{chp:Partitioning and Synchronization Design}还
 概述了这一设计空间中的若干要点。
 
-\Cref{chp:Locking}详细阐述了并行编程的主力（也是恶棍）——locking。
-这一\lcnamecref{chp:Locking}涵盖了多种类型的 locking，
-并针对 locking 的许多众所周知且被大力宣传的缺点
+\Cref{chp:Locking}详细阐述了并行编程的主力（也是恶棍）——加锁（locking）。
+这一\lcnamecref{chp:Locking}涵盖了多种类型的加锁，
+并针对加锁的许多众所周知且被大力宣传的缺点
 提出了一些工程解决方案。
 
-\Cref{chp:Data Ownership}讨论了 data ownership 的使用，
-其中同步由给定数据项与特定 thread 的关联来提供。
+\Cref{chp:Data Ownership}讨论了数据所有权（data ownership）的使用，
+其中同步由给定数据项与特定线程（thread）的关联来提供。
 在适用的情况下，这种方法将出色的性能和可扩展性与
 深刻的简洁性结合在一起。
 
@@ -59,10 +59,10 @@
 大大提高性能和可扩展性，同时在出人意料的大量情况下
 还能简化代码。
 这一\lcnamecref{chp:Deferred Processing}中介绍的多种机制
-利用了 CPU cache 复制只读数据的能力，
+利用了 CPU 缓存复制只读数据的能力，
 从而绕开了残酷地限制光速和原子大小的物理定律。
 \Cref{chp:Data Structures}考察了并发数据结构，
-重点是 hash table，它在并行程序中有着悠久而光荣的历史。
+重点是哈希表（hash table），它在并行程序中有着悠久而光荣的历史。
 
 \Cref{chp:Validation}深入研究了代码审查和测试方法，
 \cref{chp:Formal Verification}概述了形式化验证。
@@ -74,18 +74,18 @@
 其中将并发机制相互组合或与其他设计技巧组合，
 可以极大地改善并行程序员的工作。
 \Cref{sec:advsync:Advanced Synchronization}考察了高级同步方法，
-包括无锁编程、\IXacrl{nbs}和并行实时计算。
+包括无锁编程、非阻塞同步（\IXacrl{nbs}）和并行实时计算。
 \Cref{chp:Advanced Synchronization: Memory Ordering}深入探讨了
-至关重要的 memory ordering 主题，
-展示了帮助你不仅解决 memory ordering 问题，
+至关重要的内存排序（memory ordering）主题，
+展示了帮助你不仅解决内存排序问题，
 而且完全避免这些问题的技术和工具。
 \Cref{chp:Ease of Use}简要概述了易用性这一
 出人意料地重要的主题。
 
 最后但绝非最不重要的是，\cref{chp:Conflicting Visions of the Future}
 详细阐述了若干关于未来的矛盾愿景，
-包括 CPU 技术趋势、transactional memory、
-hardware transactional memory、在回归测试中使用形式化验证，
+包括 CPU 技术趋势、事务内存（transactional memory）、
+硬件事务内存、在回归测试中使用形式化验证，
 以及长久以来关于并行编程的未来属于函数式编程语言的预测。
 
 但现在我们已经回顾了第二版的内容，
@@ -97,7 +97,7 @@ Sequent 采用类似学徒制的培训方式，
 新聘工程师被安排在经验丰富的工程师的隔间旁边，
 后者指导他们、审查他们的代码，
 并在各种主题上给予大量建议。
-一些新聘工程师极大地受益于当时没有片上 cache 的事实，
+一些新聘工程师极大地受益于当时没有片上缓存的事实，
 这意味着逻辑分析仪可以轻松显示给定 CPU 的指令流和内存访问，
 附带精确的时序信息。
 当然，这种透明性的代价是 CPU 核心时钟频率
@@ -145,7 +145,7 @@ Paul 在提问时指出，在 1991 年到 2006 年的 15 年间，
 并迅速用一句简短的回答作出回应。
 对此 Paul 给出了同样简短的回应。
 他们来来回回了一段时间，例如，小组成员简短回答的
-``Deadlock''引出了 Paul 简短的回应``Lock dependency checker''。
+``死锁''引出了 Paul 简短的回应``锁依赖检查器''。
 
 这位小组成员最终用完了简短的回答，即兴发挥了最后一句：
 ``像你这样的人应该被锤子敲头！''
@@ -169,7 +169,7 @@ Linus 将此与当时 2006 年的情况进行了对比，他说
 然后他建议，\emph{如果}工具继续改进，
 那么\emph{也许}并行编程到 2021 年会变得稀松平常。\footnote{
 	工具确实在持续改进，包括模糊测试器、
-	lock 依赖检查器、静态分析器、形式化验证、
+	锁依赖检查器、静态分析器、形式化验证、
 	内存模型以及 coccinelle 等代码修改工具。
 	因此，那些想要断言 2021 年的并行编程并非稀松平常的人，
 	应该参考\cref{chp:Introduction}的题词。}

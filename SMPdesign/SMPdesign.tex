@@ -182,7 +182,7 @@ int hash_search(struct hash_table *h, long key)
 \subsection{代码锁}
 \label{sec:SMPdesign:Code Locking}
 
-\IXh{Code}{locking}是最简单的设计，因为它只使用全局锁。\footnote{
+\IXalth{代码锁}{Code}{locking}是最简单的设计，因为它只使用全局锁。\footnote{
 	如果你的程序在数据结构中有锁，
 	或者在Java的情况下使用了同步实例的类，
 	那么你使用的是"数据锁"，
@@ -191,7 +191,7 @@ int hash_search(struct hash_table *h, long key)
 如果程序只有一个共享资源，代码锁
 甚至可以提供最佳性能。
 然而，许多较大且复杂的程序
-会在\IXpl{critical section}中执行许多次，
+会在\IXalt{临界区}{critical section}中执行许多次，
 这就让代码锁的可扩展性大大受限。
 
 因此，代码锁最适合用于临界区执行时间占比很小、
@@ -266,7 +266,7 @@ int hash_search(struct hash_table *h, long key)
 	而不是（比如说）分区空间但分段时间。
 }\QuickQuizEnd
 
-代码锁尤其容易引起"\IX{lock contention}"，
+代码锁尤其容易引起"\IXalt{锁竞争}{lock contention}"，
 即多个CPU需要同时获取该锁。
 如果你照看过一群小孩子（或者一群像小孩子一样行事的大人），
 你肯定能马上意识到只有一个玩具的危险，
@@ -303,7 +303,7 @@ int hash_search(struct hash_table *h, long key)
 
 许多数据结构都可以分区，
 数据结构的每个部分带有自己的锁。
-这样数据结构每个部分的\IXpl{critical section}
+这样数据结构每个部分的\IXalt{临界区}{critical section}
 可以并行执行，
 尽管给定部分在给定时刻只能有一个临界区实例在执行。
 如果此时同步带来的开销不是主要瓶颈，
@@ -434,7 +434,7 @@ Linux内核任务列表就是后者的一个例子，
 \QuickQuiz{
 	有哪些方法可以防止结构在其锁被获取时被释放？
 }\QuickQuizAnswer{
-	以下是这个\emph{\IX{existence guarantee}}（存在保证）问题的
+	以下是这个\emph{\IXalt{存在保证}{existence guarantee}}（存在保证）问题的
 	几种可能解决方案：
 
 	\begin{enumerate}
@@ -466,12 +466,12 @@ Linux内核任务列表就是后者的一个例子，
 		引用计数器，或全局引用计数器数组。
 		这些具有与上述锁类似的
 		优势和限制。
-	\item	使用\emph{\IXpl{hazard pointer}}~\cite{MagedMichael04a}，
+	\item	使用\emph{\IXalt{风险指针}{hazard pointer}}~\cite{MagedMichael04a}，
 		可以将其视为一种由内而外的引用计数（reference counting）。
-		基于hazard pointer的算法维护每线程的指针列表，
+		基于风险指针的算法维护每线程的指针列表，
 		使得给定指针出现在任何这些列表上
 		都充当对相应结构的引用。
-		Hazard pointer开始在生产环境中得到大量使用
+		风险指针开始在生产环境中得到大量使用
 		（见\cref{sec:defer:Production Uses of Hazard Pointers}）。
 	\item	使用事务内存
 		（TM）~\cite{Herlihy93a,DBLomet1977SIGSOFT,Shavit95}，
@@ -530,13 +530,13 @@ Linux内核任务列表就是后者的一个例子，
 如果共享比较多，线程或CPU之间的通信
 会带来显著的复杂性和开销。
 不仅如此，如果使用最频繁的数据恰好属于
-单个CPU，该CPU就成为了"\IX{hot spot}"，
+单个CPU，该CPU就成为了"\IXalt{热点}{hot spot}"，
 有时就会导致类似于\cref{fig:SMPdesign:Data and Skew}中所示的情况。
 不过，在不需要共享的情况下，数据所有权
 可以达到理想的性能，而且代码可以像
 \cref{lst:SMPdesign:Sequential-Program Hash Table Search}中
 所示的顺序程序情况一样简单。
-最坏情况通常被称为"\IX{embarrassingly
+最坏情况通常被称为"\IXalt{令人尴尬的并行}{embarrassingly
 parallel}"（令人尴尬的并行），而最好的情况，
 则类似于先前在\cref{fig:SMPdesign:Data Locking}中展示的情况。
 
@@ -582,7 +582,7 @@ parallel}"（令人尴尬的并行），而最好的情况，
 本节从同步效率的数学角度来考察锁粒度和性能。
 对数学不感兴趣的读者可以选择跳过本节。
 
-方法是用一种关于操作单个共享全局变量的同步机制\IX{efficiency}的
+方法是用一种关于操作单个共享全局变量的同步机制\IXalt{效率}{efficiency}的
 粗略排队模型，基于M/M/1队列。
 M/M/1排队模型基于服从指数分布的
 "到达间隔率"$\lambda$和服从指数分布的
@@ -751,7 +751,7 @@ $f=100$的线对应每个CPU每500纳秒尝试一次原子递增，
 	例如，如果你将64乘64的矩阵乘法分配到
 	64个线程上，每个线程只得到64个浮点乘法。
 	浮点乘法的成本与线程创建的开销相比微不足道，
-	cache miss开销也在破坏理论上完美的可扩展性
+	缓存未命中开销也在破坏理论上完美的可扩展性
 	（以及使曲线如此锯齿状）中起了作用。
 	全部448个硬件线程需要一个有数十万行和列的矩阵
 	才能获得良好的可扩展性，但到那时GPGPU变得
@@ -820,9 +820,9 @@ $f=100$的线对应每个CPU每500纳秒尝试一次原子递增，
 \item	Read-copy update（RCU），可用作读写锁的
 	高性能替代品，在
 	\cref{sec:defer:Read-Copy Update (RCU)}中介绍。
-	其他替代方案包括hazard pointer
+	其他替代方案包括风险指针
 	（\cref{sec:defer:Hazard Pointers}）
-	和sequence locking（\cref{sec:defer:Sequence Locks}）。
+	和顺序锁（\cref{sec:defer:Sequence Locks}）。
 	这些替代方案将不在本章中进一步讨论。
 \item   层次锁~(\cite{McKenney95b})，在
 	\cref{sec:SMPdesign:Hierarchical Locking}中简要涉及。
@@ -834,7 +834,7 @@ $f=100$的线对应每个CPU每500纳秒尝试一次原子递增，
 \label{sec:SMPdesign:Reader/Writer Locking}
 
 如果同步开销可以忽略不计（例如，如果程序
-使用大\IXpl{critical section}的粗粒度并行），并且
+使用大\IXalt{临界区}{critical section}的粗粒度并行），并且
 只有一小部分临界区修改数据，那么允许
 多个读者并行执行可以极大地提高可扩展性。
 写者排斥读者和其他写者。
@@ -983,8 +983,8 @@ int hash_search(struct hash_table *h, long key)
 但这种简单的方案有个问题：当CPU~0只分配内存而CPU~1只释放内存时，
 方案就失败了，正如简单的生产者-消费者工作负载中发生的那样。
 
-另一个极端，\IXh{code}{locking}，由于过度的
-\IX{lock contention}和开销而受到影响~\cite{McKenney93}。
+另一个极端，\IXalth{代码锁}{code}{locking}，由于过度的
+\IXalt{锁竞争}{lock contention}和开销而受到影响~\cite{McKenney93}。
 
 \subsubsection{资源分配的并行快速路径}
 \label{sec:SMPdesign:Parallel Fastpath for Resource Allocation}
@@ -1158,7 +1158,7 @@ y轴显示每微秒成功的分配/释放对数——失败的分配不计入。
 	例如，运行长度10、11和12。
 	为什么？
 }\QuickQuizAnswerB{
-	这是由于每CPU目标值为三。
+	这是由于per-CPU目标值为三。
 	运行长度为12必须获取全局池锁两次，
 	而运行长度为13必须获取全局池锁三次。
 }\QuickQuizEndB
@@ -1278,11 +1278,11 @@ Linux内核内存分配器的测试也是如此。
 首先，真实世界的分配器需要处理各种大小的分配，
 而不是这个玩具示例中的单一大小。
 一种流行的方法是提供一组固定的大小，
-间距设置以平衡外部和内部\IX{fragmentation}，
+间距设置以平衡外部和内部\IXalt{碎片}{fragmentation}，
 例如1980年代末的BSD内存分配器~\cite{McKusick88}。
 这意味着"globalmem"变量需要按大小分别实例化，
 相关的锁也同样需要复制，
-从而产生\IXh{data}{locking}而不是玩具程序的代码锁。
+从而产生\IXalth{数据锁}{data}{locking}而不是玩具程序的代码锁。
 
 其次，生产质量的系统必须能够重新利用内存，
 这意味着它们必须能够将块合并为更大的结构，
@@ -1327,5 +1327,47 @@ Linux内核内存分配器的测试也是如此。
 \end{table}
 
 \input{SMPdesign/beyond}
+
+\section{分区、并行和优化}
+\label{sec:SMPdesign:Partitioning; Parallelism; and Optimization}
+%
+\epigraph{知识如果不付诸实践就毫无价值。}
+	 {Anton Chekhov}
+
+本章的要点在于，完美的分区能带来惊人的可扩展性。
+具体来说：
+
+\begin{itemize}
+\item	那个（不）著名的哲学家就餐问题可以通过给每位哲学家
+	一对叉子来分区，这既带来性能收益，也带来卫生收益
+	（见\cref{sec:SMPdesign:Dining Philosophers Problem}）。
+\item	对基于锁的双端队列两端的并发访问，
+	可以用一对背靠背的双端队列来实现，
+	每个队列由各自的锁保护
+	（见\cref{sec:SMPdesign:Double-Ended Queue}）。
+\item	使用适合当前问题的设计准则，
+	如\cref{sec:SMPdesign:Design Criteria}所述。
+\item	选择满足需求的最粗同步粒度
+	（因而是最简单的同步设计），
+	见\cref{sec:SMPdesign:Synchronization Granularity}。
+\item	不要害怕只对设计的一部分应用细粒度同步，
+	如\cref{sec:SMPdesign:Parallel Fastpath}所述。
+\item	永远不要忘记独立于并行性优化你的算法：
+	重要的不是你有多充分地利用所有CPU，
+	而是你的程序多快解决手头的问题
+	（见\cref{sec:SMPdesign:Beyond Partitioning}）。
+\end{itemize}
+
+最后一点再怎么强调也不为过。
+尽管在设计层面应用完美的分区可以带来优异结果，
+但对许多问题（例如求解迷宫）而言，
+算法设计甚至比并行设计更重要。
+正如\cref{sec:intro:Parallel Programming Goals}中所述，
+并行化只是众多优化手段之一。
+成功的设计必须关注最重要的那些优化，
+而这些优化也可能并不包括并行化。
+
+不过，对于很多问题来说并行化确实是正确的选择，
+下一章将介绍同步的主力军——锁。
 
 \QuickQuizAnswersChp{qqzSMPdesign}

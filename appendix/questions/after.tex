@@ -175,12 +175,12 @@ seq    & \multicolumn{1}{c}{time (seconds)} & delta~  &  a &  b &  c \\
 	\end{enumerate}
 }\QuickQuizEnd
 
-总之，如果你获取了一个\IXh{exclusive}{lock}，你就{\em 知道}
+总之，如果你获取了一个\IXalth{互斥锁}{exclusive}{lock}，你就{\em 知道}
 在持有该锁期间你做的任何事情都将显示为发生在
 该锁的任何先前持有者所做的事情之后，至少在
 \IXacrl{tle}的误差范围内
 （参见\cref{sec:future:Semantic Differences}）。
-不需要担心哪个CPU是否执行了\IX{memory barrier}，
+不需要担心哪个CPU是否执行了\IXalt{内存屏障}{memory barrier}，
 不需要担心CPU或编译器对操作的重排序——生活很简单。
 当然，这种锁定阻止了这两段代码的并发运行，
 可能限制了程序在多处理器上获得性能提升的能力，

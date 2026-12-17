@@ -15,12 +15,12 @@
 	原子性（Atomicity）、一致性（Consistency）、隔离性（Isolation）
 	和持久性（Durability）。}
 属性中的``D''。
-在硬件中支持基于内存的事务方法，即所谓的``transactional memory''
+在硬件中支持基于内存的事务方法，即所谓的``事务内存''
 （TM），这一想法出现得更晚
 ~\cite{Herlihy93a}。不幸的是，尽管也有一些类似的提案被提出
 ~\cite{JMStone93}，支持此类事务的商用硬件并未立即出现。
 不久之后，Shavit 和 Touitou 提出了一种纯软件的
-transactional memory (STM) 实现，它能够在商用硬件上运行，
+事务内存 (STM) 实现，它能够在商用硬件上运行，
 或多或少地解决了内存排序问题~\cite{Shavit95}。
 这一提案被束之高阁多年，也许是因为研究社区的注意力被\IXacrl{nbs}
 （见\cref{sec:advsync:Non-Blocking Synchronization}）所吸引。
@@ -46,7 +46,7 @@ TM 实现（无论是硬件还是软件）中的大部分复杂性在于
 例如用于栈、队列、哈希表和搜索树的链表操作。
 然而，对于大型事务，特别是包含 I/O 和进程创建等
 非内存操作的事务，目前要证明其适用性则困难得多。
-以下各节审视了``Transactional Memory
+以下各节审视了``事务内存
 Everywhere''~\cite{PaulEMcKenney2009TMeverywhere}
 这一宏大愿景当前面临的挑战。
 \Cref{sec:future:Outside World}考察了与外部世界交互所面临的挑战，
@@ -67,7 +67,7 @@ Everywhere''~\cite{PaulEMcKenney2009TMeverywhere}
 
 无论我们是否相信输入和输出是``真正的编程''，
 事实是对于绝大多数计算机系统来说，与外部世界进行交互是一级需求。
-因此，本节评析 transactional memory 在这些交互方面的能力，
+因此，本节评析事务内存在这些交互方面的能力，
 重点关注 I/O 操作、时间延迟和持久存储。
 
 而这些与外部世界的交互正是 TM 无条件可组合性声明
@@ -82,7 +82,7 @@ Everywhere''~\cite{PaulEMcKenney2009TMeverywhere}
 \label{sec:future:I/O Operations}
 
 可以在基于锁的临界区内执行 I/O 操作，
-在持有\IX{hazard pointer}时，在sequence-locking读侧临界区内，
+在持有\IXalt{风险指针}{hazard pointer}时，在顺序锁读侧临界区内，
 以及在userspace-RCU读侧临界区内执行I/O操作，
 如果需要的话，甚至可以同时在所有这些情况下执行。
 当你尝试从事务内部执行I/O操作时会发生什么？
@@ -141,8 +141,8 @@ I/O 操作是 TM 众所周知的弱点，而且在事务中支持 I/O 的问题
 \subsubsection{RPC操作}
 \label{sec:future:RPC Operations}
 
-可以在基于锁的临界区内执行RPC，在持有hazard pointer时，
-在sequence-locking读侧临界区内，以及在userspace-RCU读侧
+可以在基于锁的临界区内执行RPC，在持有风险指针时，
+在顺序锁读侧临界区内，以及在userspace-RCU读侧
 临界区内执行RPC，如果需要的话，甚至可以同时在所有这些情况下执行。
 当你尝试从事务内部执行RPC时会发生什么？
 
@@ -215,7 +215,7 @@ end_trans();
 此外，为了正确进行基于内存映射的I/O交互，有时需要精心控制时序，
 而应用程序经常出于各种目的使用时间延迟。
 最后，可以在基于锁的临界区内执行时间延迟，
-在持有hazard pointer时，在sequence-locking读侧临界区内，
+在持有风险指针时，在顺序锁读侧临界区内，
 以及在userspace-RCU读侧临界区内执行时间延迟，
 如果需要的话，甚至可以同时在所有这些情况下执行。
 从竞争或可扩展性的角度来看，这样做可能不明智，
@@ -244,7 +244,7 @@ end_trans();
 的 TM 实现可能可以很好地使用最后一种方案。
 即使在这种情况下，事务另一端的代码（甚至可能是硬件）
 也可能需要大幅重新设计以容忍被中止的事务。
-这种重新设计的需求将使得将 transactional memory
+这种重新设计的需求将使得将事务内存
 应用于遗留代码变得更加困难。
 
 \subsubsection{持久性}
@@ -302,7 +302,7 @@ end_trans();
 
 当然，它被称为transactional \emph{memory}这一事实
 应该让我们三思，因为这个名称本身就与持久事务的概念相矛盾。
-不过，将这种可能性作为探测transactional memory固有局限性的
+不过，将这种可能性作为探测事务内存固有局限性的
 重要测试用例来考虑仍然是值得的。
 
 \subsection{进程修改}
@@ -311,13 +311,13 @@ end_trans();
 进程不是永远存在的：
 它们被创建和销毁，内存映射被修改，
 它们会链接动态库，也可以被调试。
-以下各小节探讨 transactional memory 如何处理不断变化的执行环境。
+以下各小节探讨事务内存如何处理不断变化的执行环境。
 
 \subsubsection{多线程事务}
 \label{sec:future:Multithreaded Transactions}
 
 在持有锁的同时创建进程和线程是完全合法的，
-或者更确切地说，在持有hazard pointer时，在sequence-locking
+或者更确切地说，在持有风险指针时，在顺序锁
 读侧临界区内，以及在userspace-RCU读侧临界区内也是如此，
 如果需要的话，甚至可以同时在所有这些情况下执行。
 这不仅合法，而且非常简单，如下面的代码片段所示：
@@ -380,7 +380,7 @@ TM 如何处理事务内的线程创建？
 \label{sec:future:The exec System Call}
 
 可以在基于锁的临界区内执行 \co{exec()} 系统调用，
-在持有hazard pointer时，在sequence-locking读侧临界区内，
+在持有风险指针时，在顺序锁读侧临界区内，
 以及在userspace-RCU读侧临界区内执行，
 如果需要的话，甚至可以同时在所有这些情况下执行。
 确切的语义取决于原语的类型。
@@ -452,8 +452,8 @@ System V 信号量和 \co{open()} 的 \co{O_CREAT} 标志）
 \subsubsection{动态链接和加载}
 \label{sec:future:Dynamic Linking and Loading}
 
-基于锁的临界区、持有 hazard pointer 的代码、
-sequence-locking 读侧临界区和 userspace-RCU 读侧临界区
+基于锁的临界区、持有风险指针的代码、
+顺序锁读侧临界区和 userspace-RCU 读侧临界区
 可以（单独或组合地）合法地包含调用动态链接和加载的函数的代码，
 包括 C/C++ 共享库和 Java 类库。
 当然，这些库中包含的代码在编译时根据定义是不可知的。
@@ -467,7 +467,7 @@ sequence-locking 读侧临界区和 userspace-RCU 读侧临界区
 公平地说，问题(b)至少在理论上也给锁和 userspace-RCU 带来了一些挑战。
 例如，动态链接的函数可能会为锁引入死锁（\IX{deadlock}），
 或者可能（错误地）在 userspace-RCU 读侧临界区中引入
-\IX{quiescent state}（静止状态）。
+\IXalt{静止状态}{quiescent state}（静止状态）。
 区别在于，虽然锁和 userspace-RCU 临界区中允许的操作类别已被充分理解，
 但在 TM 的情况下似乎仍然存在相当大的不确定性。
 事实上，不同的 TM 实现似乎有不同的限制。
@@ -517,8 +517,8 @@ I/O 操作当然是 TM 已知的弱点，而动态链接和加载
 
 在基于锁的临界区内执行内存映射操作（包括 \co{mmap()}、
 \co{shmat()} 和 \co{munmap()}~\cite{TheOpenGroup1997SUS}）
-是完全合法的，在持有 hazard pointer 时、
-在 sequence-locking 读侧临界区内、以及在 userspace-RCU 读侧
+是完全合法的，在持有风险指针时、
+在顺序锁读侧临界区内、以及在 userspace-RCU 读侧
 临界区内也是如此，如果需要的话甚至可以同时在所有这些情况下执行。
 当你尝试从事务内部执行这样的操作时会发生什么？
 更关键的是，如果被重映射的内存区域包含参与当前线程事务的
@@ -581,21 +581,21 @@ I/O 操作当然是 TM 已知的弱点，而动态链接和加载
 	一旦你弄清楚如何做到这一点，请务必让大家都知道这个秘诀！
 \end{enumerate}
 
-有一些理由让人相信 transactional memory 将比其他同步机制更能提高
-\IX{productivity}（生产力），
+有一些理由让人相信事务内存将比其他同步机制更能提高
+\IXalt{生产力}{productivity}（生产力），
 但如果传统的调试技术不能应用于事务的话，
 这种改进很可能被抵消。
-特别是当新手程序员使用 transactional memory 编写大型事务时，更是如此。
+特别是当新手程序员使用事务内存编写大型事务时，更是如此。
 相比之下，类似于``当家花旦''的硬派程序员也许不需要这些调试辅助工具，
 尤其是对于小型事务。
 
-因此，如果 transactional memory 要兑现其对新手程序员的生产力承诺，
+因此，如果事务内存要兑现其对新手程序员的生产力承诺，
 调试问题确实需要得到解决。
 
 \subsection{同步}
 \label{sec:future:Synchronization}
 
-如果某一天 transactional memory 证明它能为所有人完成所有事情，
+如果某一天事务内存证明它能为所有人完成所有事情，
 那么它就不需要与任何其他同步机制交互。
 在此之前，它仍然需要与那些能做它所不能之事的同步机制配合工作，
 或者与在特定情形下更自然的同步机制协同。
@@ -609,7 +609,7 @@ I/O 操作当然是 TM 已知的弱点，而动态链接和加载
 从RCU读侧临界区内获取锁也不罕见，
 这减轻了死锁方面的担忧，因为RCU读侧原语
 不能参与基于锁的死锁循环。
-在持有hazard pointer和sequence-lock读侧临界区内也可以获取锁。
+在持有风险指针和顺序锁读侧临界区内也可以获取锁。
 但当你尝试从事务内部获取锁时会发生什么？
 
 理论上，答案很简单：
@@ -638,7 +638,7 @@ I/O 操作当然是 TM 已知的弱点，而动态链接和加载
 	当然也有机会得到改进。
 \item	严格将 TM 用作基于锁系统中的优化，正如
 	TxLinux~\cite{ChistopherJRossbach2007a}小组和
-	大量transactional lock elision
+	大量transactional 锁 elision
 	项目~\cite{MartinPohlack2011HTM2TLE,Kleen:2014:SEL:2566590.2576793,PascalFelber2016rwlockElision,SeongJaePark2020HTMRCUlock}所做的那样。
 	这种方法似乎是合理的，但锁的设计约束
 	（如需要避免死锁）仍然完全保留。
@@ -659,7 +659,7 @@ TM 和锁之间可能存在接口问题这一事实令许多人感到惊讶，
 从RCU读侧临界区内以读模式获取读写锁也能工作，
 而且这样做减轻了死锁方面的担忧，
 因为RCU读侧原语不能参与基于锁的死锁循环。
-在持有hazard pointer和sequence-lock读侧临界区内也可以获取锁。
+在持有风险指针和顺序锁读侧临界区内也可以获取锁。
 但当你尝试从事务内部以读模式获取读写锁时会发生什么？
 
 不幸的是，直接在事务中以普通方式读获取传统的基于计数器的读写锁，
@@ -672,13 +672,13 @@ TM 和锁之间可能存在接口问题这一事实令许多人感到惊讶，
 以下是 TM 可用的一些选项：
 
 \begin{enumerate}
-\item	使用per-CPU或per-thread读写
+\item	使用per-CPU或每线程读写
 	锁~\cite{WilsonCHsieh92a}，它允许给定的CPU
 	（或线程）在读获取锁时仅操作本地数据。
 	这将避免两个事务同时读获取锁之间的冲突，
 	允许两者如预期那样继续进行。
-	不幸的是，(1)~per-CPU/thread锁的写获取开销可能极高，
-	(2)~per-CPU/thread锁的内存开销可能令人望而却步，
+	不幸的是，(1)~per-CPU/线程锁的写获取开销可能极高，
+	(2)~per-CPU/线程锁的内存开销可能令人望而却步，
 	(3)~这种转换仅在你能访问相关源代码时才可用。
 	其他更新的可扩展读写锁~\cite{YossiLev2009SNZIrwlock}
 	可能避免部分或全部这些问题。
@@ -699,17 +699,17 @@ TM 和锁之间可能存在接口问题这一事实令许多人感到惊讶，
 \end{enumerate}
 
 当然，将 TM 与读写锁结合可能还有其他不明显的问题，
-就像与排他锁结合时实际上确实出现了问题一样。
+就像与互斥锁结合时实际上确实出现了问题一样。
 
 \subsubsection{延迟回收}
 \label{sec:future:Deferred Reclamation}
 
 本节主要关注RCU。
-将TM与其他延迟回收机制（如\IXalt{reference counters}{reference count}
-和hazard pointers）结合时也会出现类似的问题和可能的解决方案。
+将TM与其他延迟回收机制（如\IXalt{引用计数器}{reference count}
+和风险指针）结合时也会出现类似的问题和可能的解决方案。
 在下面的文本中，已知的差异会被特别指出。
 
-引用计数（reference counting）、hazard pointers和RCU都被大量使用，如
+引用计数（reference counting）、风险指针和RCU都被大量使用，如
 \cref{sec:defer:RCU Related Work,sec:defer:Which to Choose? (Production Use)}
 中所述。
 这意味着任何选择不克服本节中指出的每个挑战的 TM 实现
@@ -778,7 +778,7 @@ TM 和锁之间可能存在接口问题这一事实令许多人感到惊讶，
 	破坏了RCU的实时响应保证，也降低了RCU的读侧性能。
 	此外，在任何 RCU 读侧临界区包含相关 TM 实现无法处理的
 	操作的情况下，这种方法是不可行的。
-	这种方法更难应用于hazard pointers和引用计数，
+	这种方法更难应用于风险指针和引用计数，
 	因为它们没有将读者作为代码段的明确定义。
 \item	RCU的许多更新侧用法修改单个指针来发布新的数据结构。
 	在其中一些情况下，只要事务尊重内存排序并且回滚过程
@@ -808,14 +808,14 @@ hazard-pointer实现的出现。\footnote{
 	事实证明这个短语相当重要：
 
 	\begin{enumerate}
-	\item	他们的RCU评估使用了同步宽限期，这不必要地
+	\item	他们的RCU评估使用了同步grace period，这不必要地
 		限制了更新速度，正如他们的第6.2.1节所述。
 		参见本书的\cref{fig:datastruct:Read-Side RCU-Protected Hash-Table Performance For Schroedinger's Zoo in the Presence of Updates}
 		\cpageref{fig:datastruct:Read-Side RCU-Protected Hash-Table Performance For Schroedinger's Zoo in the Presence of Updates}，
 		可以看到历史悠久的异步\co{call_rcu()}原语
 		使RCU能够在大量更新者的情况下表现和扩展得相当好。
 		此外，在他们论文的第3.7节中，作者承认
-		异步宽限期对MV-RLU的可扩展性很重要。
+		异步grace period对MV-RLU的可扩展性很重要。
 		公平的比较也应该允许RCU享受异步的好处。
 	\item	他们使用了一个调优不佳的含10,000个元素的
 		1,000桶哈希表。
@@ -839,7 +839,7 @@ hazard-pointer实现的出现。\footnote{
 		这一事实已在作者引用的学术文献中
 		阐述~\cite{MathieuDesnoyers2012URCU}。
 		公平的比较应该对RCU使用与MV-RLU相同风格的更新。
-	\item	作者没有考虑将RCU和sequence locking结合使用，
+	\item	作者没有考虑将RCU和顺序锁结合使用，
 		Linux内核中使用这种组合来给读者
 		提供多指针更新的一致视图。
 	\item	作者没有考虑基于RCU的Issaquah
@@ -852,7 +852,7 @@ hazard-pointer实现的出现。\footnote{
 	对MV-RLU和RCU进行同类比较。
 	尽管如此，应该祝贺作者撰写了一篇学术论文，
 	其中展示了良好可扩展性与强读侧一致性相结合的罕见例子。
-	也应该祝贺他们克服了传统学术界对异步宽限期的偏见，
+	也应该祝贺他们克服了传统学术界对异步grace period的偏见，
 	这极大地帮助了他们的可扩展性。
 
 	有趣的是，RLU和RCU采用不同的方法来避免
@@ -886,7 +886,7 @@ TM 的支持者认真关注事务外访问就不足为奇了，
 	例如在分配内存或与基于锁的临界区交互时。
 \item	产生允许某些操作（例如加法）由多个事务
 	在单个变量上并发执行的硬件扩展。
-\item	向transactional memory引入弱语义。
+\item	向事务内存引入弱语义。
 	一种方法是\cref{sec:future:Deferred Reclamation}中描述的
 	与RCU的结合，而Gramoli和Guerraoui
 	调查了许多其他弱事务
@@ -983,25 +983,25 @@ Porter和Witchel~\cite{DonaldEPorter2007TRANSACT,Ramadan:2008:DTM:1521747.152179
 }\QuickQuizEnd
 
 \subsection{案例研究：
-	    Sequence Locking}
+	    顺序锁}
 \label{sec:future:Case Study: Sequence Locking}
 
-\cref{sec:defer:Sequence Locks}中描述的Sequence locking
+\cref{sec:defer:Sequence Locks}中描述的顺序锁
 有时被认为是 STM 的一种简单形式。
-Sequence-locking读侧临界区通常限于执行加载操作，
-每当与sequence-locking更新者发生冲突时就会被重试。
-至关重要的是，sequence-locking读侧临界区之间不会相互冲突。
-因此，考虑sequence locking如何处理前面各节中指出的
+顺序锁读侧临界区通常限于执行加载操作，
+每当与顺序锁更新者发生冲突时就会被重试。
+至关重要的是，顺序锁读侧临界区之间不会相互冲突。
+因此，考虑顺序锁如何处理前面各节中指出的
 STM 挑战是很有启发性的。
 
-Sequence locking通过简单地在每次通过其读侧临界区时
+顺序锁通过简单地在每次通过其读侧临界区时
 执行 TM 不友好的操作来处理与外部世界的交互
 （\cref{sec:future:Outside World}）。
 例如，如果执行I/O写入的临界区被重试了三次，
 它将执行四次该I/O写入，一次是原始通过临界区的执行，
 三次是每次重试各一次。
 
-在sequence-locking读侧临界区内执行I/O操作
+在顺序锁读侧临界区内执行I/O操作
 可能看起来有些非常规。
 然而，出于历史记录、调试或审计目的
 向日志进行I/O写入（\cref{sec:future:I/O Operations}）
@@ -1011,10 +1011,10 @@ RPC操作（\cref{sec:future:RPC Operations}）可以收集所需数据。
 提供有价值的服务，例如测试重试代码路径。
 即使是持久操作（\cref{sec:future:Persistence}）也可能有用，
 例如执行跨应用程序的互斥。
-或者，就像 STM 一样，sequence locking 的用户可以选择
+或者，就像 STM 一样，顺序锁的用户可以选择
 缓冲I/O并在读侧临界区结束后立即执行它。
 
-Sequence locking以相同的方式处理进程修改
+顺序锁以相同的方式处理进程修改
 （\cref{sec:future:Process Modification}），
 即在其读侧临界区的每次执行中简单地执行进程修改操作。
 
@@ -1029,38 +1029,38 @@ Sequence locking以相同的方式处理进程修改
 当然，如果这样的调用导致模块加载，
 这可能导致临界区第一次执行时的高重试概率。
 重映射内存（\cref{sec:future:Memory-Mapping Operations}）
-行为直观，至少假设组成临界区的代码和sequence lock本身
+行为直观，至少假设组成临界区的代码和顺序锁本身
 都没有被重映射。
 请注意，这些相同的限制也适用于普通锁。
 调试器（\cref{sec:future:Debugging}）
-在sequence-locking读侧临界区内正常工作，
+在顺序锁读侧临界区内正常工作，
 就像在普通锁的临界区内一样。
 
 同步原语（\cref{sec:future:Synchronization}）
-可以在sequence-locking读侧临界区内自由使用。
+可以在顺序锁读侧临界区内自由使用。
 锁（\cref{sec:future:Locking}）、
 读写锁（\cref{sec:future:Reader-Writer Locking}）、
 延迟回收（\cref{sec:future:Deferred Reclamation}）
 以及事务外访问
 （\cref{sec:future:Extra-Transactional Accesses}）
-都可以在sequence-locking读侧临界区内使用，
+都可以在顺序锁读侧临界区内使用，
 并且都给出预期的结果。
 
-Sequence locking使用一个简单的竞争管理器
+顺序锁使用一个简单的竞争管理器
 （\cref{sec:future:Other Transactions}）。
-Sequence-locking读者在有并发更新者的情况下总是被回滚
+顺序锁读者在有并发更新者的情况下总是被回滚
 （正如Herlihy等人~\cite{HerlihyLMS03}所做的），
-sequence-locking更新者通常将其竞争管理委托给某种形式的互斥，
-而sequence-locking读者从不冲突，
+顺序锁更新者通常将其竞争管理委托给某种形式的互斥，
+而顺序锁读者从不冲突，
 因此从不需要管理其不存在的竞争。
-这种粗略直接的方法意味着sequence-locking更新者可能饿死读者，
-因此sequence locking的用户必须注意避免频繁更新。
+这种粗略直接的方法意味着顺序锁更新者可能饿死读者，
+因此顺序锁的用户必须注意避免频繁更新。
 
-简而言之，sequence locking 相当好地处理了这些 STM 挑战。
-这可能是sequence locking在生产中被大量使用的原因之一。
-然而，sequence locking的一个关键使能因素是
+简而言之，顺序锁相当好地处理了这些 STM 挑战。
+这可能是顺序锁在生产中被大量使用的原因之一。
+然而，顺序锁的一个关键使能因素是
 将许多这些挑战推回给用户。
-这种方法是合理的，因为sequence locking没有成为
+这种方法是合理的，因为顺序锁没有成为
 统治所有同步机制的唯一机制的野心。
 因此，也许广泛采用 STM 的最大障碍是
 其支持者对完全通用性的过度渴望。
@@ -1182,10 +1182,10 @@ fig:future:The STM Reality: Realtime Response}
 不那么异想天开的STM 回顾也是
 可用的~\cite{JoeDuffy2010RetroTM,JoeDuffy2010RetroTM2}。
 
-或者，有人可能会认为sequence locking构成了STM 的一种
+或者，有人可能会认为顺序锁构成了STM 的一种
 在实践中被大量使用的受限形式，如
 \cref{sec:future:Case Study: Sequence Locking}中所讨论的。
 
-无论sequence locking是否被认为是STM 在实际实践中的旗手，
+无论顺序锁是否被认为是STM 在实际实践中的旗手，
 一些商用硬件支持HTM 的受限变体，
 这将在下一节中讨论。

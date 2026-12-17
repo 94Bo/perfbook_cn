@@ -12,8 +12,8 @@
 \begin{tabularx}{6.8in}{p{0.95in}cXcX}
 \toprule
   &
-    & \multicolumn{1}{c}{用户空间RCU或Hazard Pointer增强的锁} &
-      & \multicolumn{1}{c}{Hardware Transactional Memory} \\
+    & \multicolumn{1}{c}{用户空间 RCU 或风险指针增强的锁} &
+      & \multicolumn{1}{c}{硬件事务内存} \\
 \midrule
   基本思想 &
     & 一次只允许一个线程访问给定的一组对象。 &
@@ -28,7 +28,7 @@
       & \Mn 不可撤销操作迫使回退（通常回退到锁）。 \\
 \midrule
   可组合性 &
-    & \Pl 读取端仅受宽限期等待操作限制。 &
+    & \Pl 读取端仅受等待 grace period 的操作限制。 &
       & \Dw 受不可撤销操作、事务大小和死锁限制
         （假设基于锁的回退代码）。\\
 \addlinespace[4pt]
@@ -46,7 +46,7 @@
 \cmidrule{3-5}
   &
     & \Dw 更新端的分区通常必须在设计时固定。 &
-      & \Pl 自动动态调整分区，精确到缓存行边界。 \\
+      & \Pl 自动动态调整分区，精确到 cache line 边界。 \\
 \cmidrule{3-5}
   &
     & \Pl 读取端不需要分区。 &
@@ -70,7 +70,7 @@
 \cmidrule{3-5}
   &
     & \Pl 读取端原语通常是有界无等待的，开销低。
-      （Hazard pointer为无锁，开销低。） &
+      （风险指针为无锁，开销低。） &
       & \Mn 只读事务受冲突和回滚影响。
         除回退代码提供的之外没有前向进展保证。 \\
 \cmidrule{3-5}
@@ -111,7 +111,7 @@
 \bottomrule
 \end{tabularx}
 }}
-\caption{锁（由RCU或Hazard Pointer增强）与HTM的比较
+\caption{锁（由 RCU 或风险指针增强）与 HTM 的比较
   （\colorbox{plus}{优势}、\colorbox{minus}{劣势}、
   \colorbox{down}{严重劣势}）}
 \label{tab:future:Comparison of Locking (Augmented by RCU or Hazard Pointers) and HTM}

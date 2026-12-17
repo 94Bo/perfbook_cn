@@ -13,54 +13,82 @@
 使用显式计数器来延迟可能干扰读者的操作，
 这导致了读侧竞争，从而可扩展性差。
 \cref{sec:defer:Hazard Pointers}涵盖的风险指针
-以每线程指针列表的形式使用隐式计数器。
+以每线程指针列表的形式使用隐式引用计数器。
 这避免了读侧竞争，但要求读者执行存储和条件分支，
-以及在读侧原语中使用\IXhpl{full}{memory barrier}
+以及在读侧原语中使用\IXalth{完整内存屏障}{full}{memory barrier}
 或在更新侧原语中使用对实时不友好的\IXacrlpl{ipi}。\footnote{
-	在一些重要的特殊情况下，可以通过使用 link counting 来避免
+	在一些重要的特殊情况下，可以通过使用链接计数来避免
 	这些额外工作，如 Folly 开源库中实现的 UnboundedQueue 和
 	ConcurrentHashMap 数据结构所示
 	（\url{https://github.com/facebook/folly}）。}
 \cref{sec:defer:Sequence Locks}中介绍的顺序锁
 也避免了读侧竞争，但不保护指针遍历，
-并且像风险指针一样，需要在读侧原语中使用完整的 memory barriers，
+并且像风险指针一样，需要在读侧原语中使用完整的内存屏障，
 或在更新侧原语中使用处理器间中断。
 这些方案的不足引发了一个问题：是否可以做得更好。
 
 本节介绍\IXBacrfst{rcu}，它提供了一个 API，
 允许将读者与源代码中的区域关联，
 而不是与对频繁更新的共享数据的昂贵更新关联。
-本节的其余部分从多个不同角度审视 RCU。
-\Cref{sec:defer:Introduction to RCU}提供了经典的 RCU 介绍，
-\cref{sec:defer:RCU Fundamentals}涵盖基本的 RCU 概念，
-\cref{sec:defer:RCU Linux-Kernel API}介绍 Linux 内核 API，
-\cref{sec:defer:RCU Usage}介绍一些常见的 RCU 使用场景，
-最后
-\cref{sec:defer:RCU Related Work}涵盖与 RCU 相关的近期工作。
 
 虽然 RCU 以微妙和困难著称，但如果正确使用，它是相当直接的。
 事实上，Butler Lampson 这样的权威将其分类为简单的
-并发~\cite[Chapter 3]{ButlerLampson2022ProgrammingConcurrentSystems}。
+并发~\cite{ButlerLampson2022ProgrammingConcurrentSystems}。
 Lampson 是完全正确的：
-RCU 背后的核心概念不过是保证更新者等待先前存在的
-（且\emph{仅仅是}先前存在的）读者完成。
+RCU 背后的核心概念不过是：更新者等待所有先前存在的读者完成，
+但既不阻塞新读者，也不一定会被新读者阻塞。
 Balmau、Guerraoui、Herlihy 和 Zablotchi 则指出
 ``QSBR [一种特定类别的 RCU 实现] 速度快且几乎可以应用于
 任何数据结构''。
+
+\QuickQuizSeries{%
+\QuickQuizB{
+	RCU 不可能这么简单！！！
+	而且你到底\emph{可能}能用一个不过是简单延迟的同步原语做什么？？？
+}\QuickQuizAnswerB{
+	抱歉，但 RCU 的核心概念真的就是这么简单！
+
+	而且，把 RCU 的简单延迟与其他精心选择的技术组合起来，
+	你可以做许多令人惊叹的事情。
+	请继续阅读本节以了解方法。
+}\QuickQuizEndB
+%
+\QuickQuizE{
+	既然处处都要等待，RCU 在低延迟或实时环境中肯定完全没用，
+	那为什么还要费心用它呢？
+}\QuickQuizAnswerE{
+	首先，RCU 通过 \co{call_rcu(a, f)} 允许异步等待：
+	它会快速排队一个回调，然后把控制权交还给调用者。
+	一旦后续的某个 grace period 完成，就会异步调用 \co{f(a)}，
+	例如，由后台线程调用。
+
+	事实上，一些低延迟领域的参与者已经发现自己在重新发明 RCU。
+}\QuickQuizEndE
+}
 
 另一方面，要充分利用 RCU 通常需要你以不同的方式思考
 一般的并发性和你的特定使用场景。
 因此，本节的大部分内容提供了将使用场景映射到 RCU 的指南。
 
 \QuickQuiz{
-	RCU 不可能这么简单！！！
-	而且你到底能用一个不过是简单延迟的同步原语做什么？？？
+	这种废话已经够多了！！！
+	RCU 难道不就恰恰是某些读写锁使用场景的替代品吗？？？
 }\QuickQuizAnswer{
-	抱歉，但 RCU 的核心确实就是这么简单！
-
-	而且你可以用 RCU 的简单延迟做许多令人惊叹的事情。
-	请继续阅读本节以了解具体方法。
+	确实，Linux 内核的 RCU 最常被用于替代链表数据结构上的读写锁。
+	事实上，这种替代约占 Linux 内核中 RCU 使用量的 95\pct。
+	然而，\cref{sec:defer:RCU Usage}介绍了许多其他
+	（尽管不那么常见的）RCU 使用场景。
 }\QuickQuizEnd
+
+本节的其余部分从多个不同角度审视 RCU。
+\Cref{sec:defer:Introduction to RCU}从 RCU 最常见使用场景的角度，
+提供了 RCU 的经典介绍，
+\cref{sec:defer:RCU Fundamentals}涵盖基本的 RCU 概念
+（同样基于其最常见使用场景），
+\cref{sec:defer:RCU Linux-Kernel API}介绍 Linux 内核 API，
+\cref{sec:defer:RCU Usage}介绍一些常见的 RCU 使用场景，
+最后
+\cref{sec:defer:RCU Related Work}涵盖与 RCU 相关的近期工作。
 
 \input{defer/rcuintro}
 \input{defer/rcufundamental}

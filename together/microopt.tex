@@ -25,7 +25,7 @@
 
 \cref{sec:datastruct:Non-Partitionable Data Structures}
 （\cpageref{sec:datastruct:Non-Partitionable Data Structures}）
-中介绍的可调整大小的 hash table 使用了
+中介绍的可调整大小的哈希表使用了
 不透明类型作为键。
 这允许极大的灵活性，允许使用任何类型的键，
 但由于通过函数指针调用也会产生显著的开销。
@@ -36,7 +36,7 @@
 在这种情况下，分支预测硬件除了
 分支是否跳转的信息外，还必须记录一个指针。
 
-可以通过将 hash table 实现特化为给定的
+可以通过将哈希表实现特化为给定的
 键类型和哈希函数来消除此开销，
 例如使用 C++ 模板。
 这样做可以消除
@@ -54,7 +54,7 @@
 	它们真的值得吗？
 }\QuickQuizAnswer{
 	第一个问题的答案留给读者作为练习。
-	尝试特化可调整大小的 hash table，
+	尝试特化可调整大小的哈希表，
 	看看能带来多少性能提升。
 	第二个问题无法笼统地回答，
 	而必须针对特定的用例来回答。
@@ -71,7 +71,7 @@
 \subsection{位与字节}
 \label{sec:together:Bits and Bytes}
 
-本章讨论的 hash table 几乎没有尝试节省内存。
+本章讨论的哈希表几乎没有尝试节省内存。
 例如，
 \cref{lst:datastruct:Resizable Hash-Table Data Structures}
 （\cpageref{lst:datastruct:Resizable Hash-Table Data Structures}）
@@ -87,7 +87,7 @@
 
 这种位打包技巧经常用于高度复制的数据结构中，
 例如 Linux 内核中的 \co{page} 结构。
-然而，可调整大小的 hash table 的 \co{ht} 结构
+然而，可调整大小的哈希表的 \co{ht} 结构
 并没有那么高度复制。
 我们应该关注的反而是 \co{ht_bucket} 结构。
 缩小 \co{ht_bucket} 结构有两个主要机会：
@@ -121,11 +121,11 @@
 \cref{sec:datastruct:Other Resizable Hash Tables}
 （\cpageref{sec:datastruct:Other Resizable Hash Tables}）
 中已有介绍，该节展示了只需要一组桶列表指针
-的可调整大小的 hash table，
+的可调整大小的哈希表，
 取代了
 \cref{sec:datastruct:Non-Partitionable Data Structures}
 （\cpageref{sec:datastruct:Non-Partitionable Data Structures}）
-中介绍的可调整大小 hash table 所需的两组。
+中介绍的可调整大小哈希表所需的两组。
 另一种方法是使用单链桶列表
 来取代本章使用的双链表。
 这种方法的一个缺点是删除需要额外开销，
@@ -151,11 +151,11 @@
 对于高性能和可扩展性极其重要，
 如 \cref{sec:cpu:Overheads} 中所讨论的。
 一种久经考验的扼杀性能和可扩展性的方式是
-将不兼容的变量放入同一缓存行。
-例如，假设一个可调整大小的 hash table 数据元素
+将不兼容的变量放入同一cache line。
+例如，假设一个可调整大小的哈希表数据元素
 将 \co{ht_elem} 结构与一个频繁递增的计数器
-放在同一缓存行中。
-频繁的递增将导致缓存行存在于
+放在同一cache line中。
+频繁的递增将导致cache line存在于
 执行递增的 CPU 上，而不存在于其他任何地方。
 如果其他 CPU 尝试遍历包含该元素的哈希桶列表，
 它们将遭受昂贵的缓存未命中，
@@ -168,21 +168,21 @@ struct hash_elem {
 	long __attribute__ ((aligned(64))) counter;
 };
 \end{VerbatimL}
-\caption{64 字节缓存行的对齐}
+\caption{64 字节cache line的对齐}
 \label{lst:together:Alignment for 64-Byte Cache Lines}
 \end{listing}
 
-在具有 64 字节缓存行的系统上，
+在具有 64 字节cache line的系统上，
 解决此问题的一种方法如
 \cref{lst:together:Alignment for 64-Byte Cache Lines} 所示。
 这里使用 \GCC 的 \co{aligned} 属性
 强制 \co{->counter} 和 \co{ht_elem} 结构
-位于不同的缓存行中。
+位于不同的cache line中。
 这将允许 CPU 以全速遍历哈希桶列表，
 尽管有频繁的递增。
 
 当然，这引出了一个问题：
-``我们怎么知道缓存行是 64 字节的？''
+``我们怎么知道cache line是 64 字节的？''
 在 Linux 系统上，此信息可以从
 \path{/sys/devices/system/cpu/cpu*/cache/} 目录获得，
 甚至可以让安装过程重建应用程序
@@ -191,9 +191,9 @@ struct hash_elem {
 包括非 Linux 系统，这将更加困难。
 此外，即使你满足于只在 Linux 上运行，
 这种自修改安装也会带来验证方面的挑战。
-例如，具有 32 字节缓存行的系统可能运行良好，
-但在具有 64 字节缓存行的系统上，
-由于\IX{false sharing}，性能可能会受到影响。
+例如，具有 32 字节cache line的系统可能运行良好，
+但在具有 64 字节cache line的系统上，
+由于\IXalt{伪共享}{false sharing}，性能可能会受到影响。
 
 幸运的是，有一些经验法则在实践中效果相当好，
 它们被收集在 1995 年的一篇论文中~\cite{BenjaminGamsa95a}。\footnote{
@@ -218,7 +218,7 @@ struct hash_elem {
 	我们在 \cref{chp:Counting} 的
 	计数器实现中看到了这条经验法则的
 	几个非常有效的例子。
-\item	更进一步，按每 CPU、每线程或每任务
+\item	更进一步，按per-CPU、每线程或每任务
 	的方式划分数据，如
 	\cref{chp:Data Ownership} 中所讨论的。
 \end{enumerate}
@@ -235,17 +235,17 @@ struct hash_elem {
 \item	对于保护频繁修改数据的高竞争锁，
 	采取以下方法之一：
 	\begin{enumerate}
-	\item	将锁放在与其保护数据不同的缓存行中。
+	\item	将锁放在与其保护数据不同的cache line中。
 	\item	使用适合高竞争的锁，
 		例如排队锁。
 	\item	重新设计以减少锁竞争。
 		（这种方法最好，但并不总是简单的。）
 	\end{enumerate}
 \item	将无竞争的锁放入与其保护数据
-	相同的缓存行中。
+	相同的cache line中。
 	这种方法意味着将锁带到当前 CPU 的缓存未命中
 	同时也带来了其数据。
-\item	使用\IXpl{hazard pointer}、RCU 或
+\item	使用\IXalt{风险指针}{hazard pointer}、RCU 或
 	对于长时间临界区使用读写锁来保护只读数据。
 \end{enumerate}
 

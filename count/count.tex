@@ -87,7 +87,7 @@
 \EQuickQuiz{
 	{\bfseries 可移除I/O设备访问计数问题。}
 	假设你需要在一个高频使用的可移除大容量存储设备上
-	维护一个\IX{reference count}，
+	维护一个\IXalt{引用计数}{reference count}，
 	以便能够告诉用户何时可以安全移除该设备。
 	按照惯例，用户表示希望移除设备，
 	系统告知用户何时可以安全执行此操作。
@@ -219,7 +219,7 @@ sec:count:Statistical Counters}
 \label{fig:count:Atomic Increment Scalability on x86}
 \end{figure}
 
-要精确计数，最直接的方法是使用\IX{atomic}操作，
+要精确计数，最直接的方法是使用\IXalt{原子}{atomic}操作，
 如\cref{lst:count:Just Count Atomically!}（\path{count_atomic.c}）
 所示。
 \begin{fcvref}[ln:count:count_atomic:inc-read]
@@ -308,13 +308,13 @@ sec:count:Statistical Counters}
 为了让每个CPU得到机会递增一个指定的全局变量，
 包含该变量的\IX{cache line}需要在所有CPU之间传播，
 如红色箭头所示。
-由于光速有限和原子大小非零，这种传播需要大量时间，
-这些物理定律在\cref{sec:cpu:Hardware Free Lunch?}中已经讨论过。
-这种缓慢的传播进而导致了
-\cref{fig:count:Atomic Increment Scalability on x86}中
-所见的糟糕性能，
-\cref{fig:count:Waiting to Count}形象地描绘了这种情况。
-以下章节讨论高性能计数，这种方法可以避免此类传播所固有的延迟。
+由于\cref{sec:cpu:Hardware Free Lunch?}中讨论过的有限光速
+和原子的非零尺寸，这种传播需要大量时间。
+鉴于所有这些限制，
+\cref{fig:count:Atomic Increment Scalability on x86}中所见的性能
+也许终究没有看上去那么糟糕；
+但正如\cref{fig:count:Waiting to Count}形象地描绘的那样，
+它肯定会\emph{让}你的用户感觉极其糟糕！
 
 \QuickQuiz{
 	但是为什么CPU设计者不能简单地将加法操作发送到
@@ -369,13 +369,19 @@ sec:count:Statistical Counters}
 	软件能做得\emph{好得多}。
 }\QuickQuizEnd
 
+以下章节讨论高性能计数，它可以避免上述延迟。
+也许我们无法打破物理定律，\footnote{
+	但谁知道呢？
+	它们毕竟只是经验规律！}
+但通常可以顺应这些定律，而不是与它们作对。
+
 \section{统计计数器（statistical counter）}
 \label{sec:count:Statistical Counters}
 %
 \epigraph{事实是固执的东西，但统计数字是可以揉捏的。}
 	 {Mark Twain}
 
-本节涵盖使用statistical counters的常见场景，其中计数值
+本节涵盖使用统计计数器的常见场景，其中计数值
 被极其频繁地更新，而很少甚至从不被读取。
 这些方法将用于解决\QuickQuizRef{\QcountQstatcnt}中提出的
 网络数据包计数问题。
@@ -387,7 +393,7 @@ sec:count:Statistical Counters}
 正如\cref{sec:toolsoftrade:Per-CPU Variables}
 （\cpageref{sec:toolsoftrade:Per-CPU Variables}）中所预示的那样。
 根据加法的交换律和结合律，总的计数值就是所有线程计数器值的简单相加。
-这是Data Ownership模式的一个例子，将在
+这是数据所有权模式的一个例子，将在
 \cref{sec:SMPdesign:Data Ownership}
 （\cpageref{sec:SMPdesign:Data Ownership}）中介绍。
 
@@ -412,7 +418,7 @@ sec:count:Statistical Counters}
 \subsection{基于数组的实现}
 \label{sec:count:Array-Based Implementation}
 
-实现per-thread变量的一种方法是分配一个数组，数组每个元素
+实现每线程变量的一种方法是分配一个数组，数组每个元素
 对应一个线程（假设数组已按cache line对齐并且填充过了，以避免伪共享）。
 
 \QuickQuiz{
@@ -428,7 +434,7 @@ sec:count:Statistical Counters}
 
 \begin{listing}
 \input{CodeSamples/count/count_stat@inc-read.fcv}
-\caption{基于数组的Per-Thread Statistical Counters}
+\caption{基于数组的每线程统计计数器}
 \label{lst:count:Array-Based Per-Thread Statistical Counters}
 \end{listing}
 
@@ -486,7 +492,7 @@ sec:count:Statistical Counters}
 }\QuickQuizAnswerB{
 	C标准规定全局变量的初始值为零（除非显式初始化），
 	因此隐式地将\co{counter}的所有实例初始化为零。
-	此外，在用户只对statistical counters连续读取之间的
+	此外，在用户只对统计计数器连续读取之间的
 	差值感兴趣的常见情况下，初始值是无关紧要的。
 }\QuickQuizEndB
 %
@@ -502,7 +508,7 @@ sec:count:Statistical Counters}
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{count/PerThreadInc}}
-\caption{Per-Thread递增的数据流}
+\caption{每线程递增的数据流}
 \label{fig:count:Data Flow For Per-Thread Increment}
 \end{figure}
 
@@ -618,7 +624,7 @@ sec:count:Statistical Counters}
 
 \QuickQuizLabel{\StatisticalCounterAccuracy}
 
-然而，许多实现提供了更廉价的per-thread数据机制，
+然而，许多实现提供了更廉价的每线程数据机制，
 且不受数组大小的限制。
 下一节将展示这样的方法。
 
@@ -629,7 +635,7 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 用于提供每线程存储。\footnote{
 	\GCC\ 提供了自己的\apig{__thread}存储类，
 	在本书以前的版本中使用。
-	使用\GCC\ 时，这两种指定thread-local变量的方法
+	使用\GCC\ 时，这两种指定线程局部变量的方法
 	是可以互换的。}
 如\cref{lst:count:Per-Thread Statistical Counters}
 （\path{count_end.c}）所示，
@@ -638,7 +644,7 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 
 \begin{listing}
 \input{CodeSamples/count/count_end@whole.fcv}
-\caption{Per-Thread Statistical Counters}
+\caption{每线程统计计数器}
 \label{lst:count:Per-Thread Statistical Counters}
 \end{listing}
 
@@ -660,18 +666,18 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 }\QuickQuizAnswer{
 	确实如此，为什么不呢？
 
-	公平地说，用户模式的thread-local存储面临一些
+	公平地说，用户模式的线程局部存储面临一些
 	Linux内核可以忽略的挑战。
 	当用户级线程退出时，其每线程变量全部消失，
 	这使每线程变量的访问变得复杂，
 	特别是在用户级RCU出现之前
 	（参见\cref{sec:defer:Read-Copy Update (RCU)}）。
 	相比之下，在Linux内核中，当CPU离线时，
-	该CPU的每CPU变量仍然保持映射和可访问。
+	该CPU的per-CPU变量仍然保持映射和可访问。
 
 	类似地，当创建新的用户级线程时，
 	其每线程变量突然出现。
-	相比之下，在Linux内核中，所有每CPU变量
+	相比之下，在Linux内核中，所有per-CPU变量
 	在启动时就被映射和初始化，无论相应的CPU是否已经存在，
 	甚至无论相应的CPU是否会存在。
 
@@ -695,7 +701,7 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 	最后，可以使用可变长度数据结构（如链表），
 	就像用户空间RCU库
 	~\cite{MathieuDesnoyers2009URCU,MathieuDesnoyers2012URCU}中所做的那样。
-	最后这种方法在某些情况下还可以减少\IX{false sharing}。
+	最后这种方法在某些情况下还可以减少\IXalt{伪共享}{false sharing}。
 }\QuickQuizEnd
 
 \begin{fcvref}[ln:count:count_end:whole:inc]
@@ -707,8 +713,8 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 读取方调用的\co{read_count()}函数稍微复杂一些。
 \Clnref{acquire}获取锁以与正在退出的线程互斥，
 \clnref{release}释放锁。
-\Clnref{sum:init}初始化已退出线程的per-thread计数的总和，
-\clnrefrange{loop:b}{loop:e}将还在运行的线程的per-thread计数累加进总和。
+\Clnref{sum:init}初始化已退出线程的每线程计数的总和，
+\clnrefrange{loop:b}{loop:e}将还在运行的线程的每线程计数累加进总和。
 最后，\clnref{return}返回总和。
 \end{fcvref}
 
@@ -731,7 +737,7 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 \QuickQuizE{
 	为什么在
 	\cref{lst:count:Per-Thread Statistical Counters}中
-	的\co{read_count()}函数中需要像\emph{lock}这样
+	的\co{read_count()}函数中需要像\emph{锁}这样
 	重量级的东西来保护求和？
 }\QuickQuizAnswerE{
 	记住，当线程退出时，其每线程变量会消失。
@@ -757,12 +763,12 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 \Clnrefrange{b}{e}展示了\co{count_register_thread()}函数，
 每个线程在首次使用此计数器之前必须调用该函数。
 该函数简单地将本线程对应\co{counterp[]}数组中的元素
-指向线程的per-thread \co{counter}变量。
+指向线程的每线程 \co{counter}变量。
 \end{fcvref}
 
 \QuickQuiz{
 	为什么在\cref{lst:count:Per-Thread Statistical Counters}中
-	的\co{count_register_thread()}中需要获取lock？
+	的\co{count_register_thread()}中需要获取锁？
 	它只是对一个没有其他线程在修改的、正确对齐的
 	机器字大小的位置进行存储，所以它应该本身就是
 	原子的，对吧？
@@ -794,20 +800,20 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 另一方面，并发的读取方争用一个全局锁，因此性能不佳，扩展能力也很差。
 但是，对于统计计数器来说这不是问题，
 因为统计计数器总是在增加计数，很少读取计数。
-另外，由于给定线程的per-thread变量在该线程退出时消失，
+另外，由于给定线程的每线程变量在该线程退出时消失，
 本方法比基于数组的方案要复杂一些。
 
 \QuickQuiz{
-	好吧，但Linux内核在读取每CPU计数器的
+	好吧，但Linux内核在读取per-CPU计数器的
 	聚合值时不需要获取锁。
 	那为什么用户空间代码需要这样做？
 }\QuickQuizAnswer{
-	记住，Linux内核的每CPU变量始终是可访问的，
+	记住，Linux内核的per-CPU变量始终是可访问的，
 	即使相应的CPU离线——即使相应的CPU从未存在且永远不会存在。
 
 \begin{listing}
 \input{CodeSamples/count/count_tstat@whole.fcv}
-\caption{带无锁（lock-free）求和的Per-Thread Statistical Counters}
+\caption{带无锁（lock-free）求和的每线程统计计数器}
 \label{lst:count:Per-Thread Statistical Counters With Lockless Summation}
 \end{listing}
 
@@ -842,8 +848,8 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 \co{read_count()}调用最终会返回准确的计数值。
 
 我们通过维护一个全局计数器来利用最终一致性。
-但是因为写者只操纵它自己的per-thread计数器，
-所以单独有一个线程负责将per-thread计数器的计数值传递给全局计数器，
+但是因为写者只操纵它自己的每线程计数器，
+所以单独有一个线程负责将每线程计数器的计数值传递给全局计数器，
 读者只是简单地访问全局计数器的值。
 如果写者正在更新计数，读者读出的值将不是最新的，
 不过一旦写者更新完毕，全局计数器最终会回归正确的值——
@@ -851,7 +857,7 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 
 \begin{listing}
 \ebresizeverb{1.0}{\input{CodeSamples/count/count_stat_eventual@whole.fcv}}
-\caption{基于数组的Per-Thread最终一致性Counters}
+\caption{基于数组的每线程最终一致性计数器}
 \label{lst:count:Array-Based Per-Thread Eventually Consistent Counters}
 \end{listing}
 
@@ -1077,7 +1083,7 @@ C语言自C11起提供了\apic{_Thread_local}存储类，
 而一直在释放的线程则积攒了大量分数却无法使用。
 另一方面，如果每个被释放的结构都记在分配它的CPU名下，
 CPU就需要操纵其他CPU的计数，这将会带来代价昂贵的
-\IX{atomic}指令或其他跨线程通信手段。\footnote{
+\IXalt{原子}{atomic}指令或其他跨线程通信手段。\footnote{
 	话虽如此，如果每个结构总是由分配它的
 	同一CPU（或线程）释放，那么这种简单的分区方法
 	效果极好。}
@@ -1088,17 +1094,17 @@ CPU就需要操纵其他CPU的计数，这将会带来代价昂贵的
 但是\cref{sec:count:Eventually Consistent Implementation}中
 展示的最终一致性算法为我们提供了有趣的暗示。
 该算法的关键是两套计数：
-给更新方提供的per-thread \co{counter}变量和给读取方提供的
+给更新方提供的每线程 \co{counter}变量和给读取方提供的
 \co{global_count}变量，
 还有一个定期更新\co{global_count}的\co{eventual()}线程，
-使得结果最终与per-thread \co{counter}的值一致。
-per-thread \co{counter}完美地分区了计数器值，
+使得结果最终与每线程 \co{counter}的值一致。
+每线程 \co{counter}完美地分区了计数器值，
 而\co{global_count}保存完整的全局数值。
 
 对于限值计数器，我们也可以使用这种方法的变体，
 部分地分区计数器。
-比如在四个线程中，每个线程都拥有一份per-thread \co{counter}，
-但同时每个线程也持有一份per-thread的最大值\co{countermax}。
+比如在四个线程中，每个线程都拥有一份每线程 \co{counter}，
+但同时每个线程也持有一份每线程的最大值\co{countermax}。
 
 如果某个线程需要递增它的\co{counter}，
 可是此时的\co{counter}等于\co{countermax}，该怎么办？
@@ -1127,19 +1133,19 @@ per-thread \co{counter}完美地分区了计数器值，
 
 这就提出了一个问题：我们到底有多在意\co{globalcount}
 和真实计数值的偏差，其中真实计数值由\co{globalcount}
-和所有per-thread \co{counter}变量相加得出。
+和所有每线程 \co{counter}变量相加得出。
 这个问题的答案取决于真实计数值和计数上限
 （这里我们将其命名为\co{globalcountmax}）的差值有多大。
 这两个值的差值越大，\co{countermax}就越不容易
 超过\co{globalcountmax}的上限。
 这就意味着任何一个线程的\co{countermax}变量
 可以根据当前的差值来设置。
-当离上限还比较远时，可以给per-thread \co{countermax}赋一个较大的值，
+当离上限还比较远时，可以给每线程 \co{countermax}赋一个较大的值，
 这样对性能和可扩展性比较有好处；
 当靠近上限时，可以给这些\co{countermax}赋一个较小的值，
 以降低超过\co{globalcountmax}上限的风险。
 
-这种设计就是一个\emph{parallel fastpath}的例子，
+这种设计就是一个\emph{并行快速路径}的例子，
 这是一种重要的设计模式，适用于以下情况：
 在多数情况下没有线程间通信和交互的开销，
 而偶尔进行的跨线程通信又使用了精心设计的
@@ -1187,7 +1193,7 @@ per-thread \co{counter}完美地分区了计数器值，
 \end{figure}
 
 \co{counterp[]}数组的每个元素指向对应线程的\co{counter}变量。
-最后，\co{gblcnt_mutex} spinlock保护所有全局变量，
+最后，\co{gblcnt_mutex} 自旋锁保护所有全局变量，
 也就是说，除非线程获取了\co{gblcnt_mutex}，
 否则不能访问或修改任何全局变量。
 
@@ -1219,7 +1225,7 @@ per-thread \co{counter}完美地分区了计数器值，
 是否有空间容纳\co{delta}，
 如果有，\clnref{add}执行加法，\clnref{return:ls}返回成功。
 这是\co{add_counter()}的快速路径，它不执行任何原子操作，
-仅引用每线程变量，不应引起任何cache miss。
+仅引用每线程变量，不应引起任何缓存未命中。
 \end{fcvref}
 
 \begin{listing}
@@ -1298,8 +1304,8 @@ per-thread \co{counter}完美地分区了计数器值，
 
 \begin{fcvref}[ln:count:count_lim:add_sub_read:sub]
 \Clnrefrange{b}{e}展示了\co{sub_count()}，
-它从counter中减去指定的\co{delta}。
-\Clnref{checklocal}检查每线程counter是否能容纳此次减法，
+它从计数器中减去指定的\co{delta}。
+\Clnref{checklocal}检查每线程计数器是否能容纳此次减法，
 如果能，\clnref{sub}执行减法，
 \clnref{return:ls}返回成功。
 这些行构成了\co{sub_count()}的快速路径，
@@ -1313,7 +1319,7 @@ per-thread \co{counter}完美地分区了计数器值，
 \Clnref{globalize}调用\co{globalize_count()}
 （见\cref{lst:count:Simple Limit Counter Utility Functions}），
 同样清除线程本地变量并根据需要调整全局变量。
-\Clnref{checkglb}检查counter是否能容纳\co{delta}的减法，
+\Clnref{checkglb}检查计数器是否能容纳\co{delta}的减法，
 如果不能，\clnref{release:f}释放\co{gblcnt_mutex}
 （如前所述），\clnref{return:gf}返回失败。
 \end{fcvref}
@@ -1339,7 +1345,7 @@ per-thread \co{counter}完美地分区了计数器值，
 	假设一个线程调用了
 	\cref{lst:count:Simple Limit Counter Add; Subtract; and Read}
 	中的\co{add_count()}，然后另一个线程调用\co{sub_count()}。
-	\co{sub_count()}不会返回失败，即使counter的值不为零？
+	\co{sub_count()}不会返回失败，即使计数器的值不为零？
 }\QuickQuizAnswerE{
 	确实会！
 	在许多情况下，这将是一个问题，
@@ -1350,7 +1356,7 @@ per-thread \co{counter}完美地分区了计数器值，
 }
 
 \begin{fcvref}[ln:count:count_lim:add_sub_read:sub]
-另一方面，如果\clnref{checkglb}发现counter\emph{能}容纳
+另一方面，如果\clnref{checkglb}发现计数器\emph{能}容纳
 \co{delta}的减法，我们完成慢速路径。
 \Clnref{subglb}执行减法，然后
 \clnref{balance}调用\co{balance_count()}
@@ -1379,7 +1385,7 @@ per-thread \co{counter}完美地分区了计数器值，
 
 \begin{fcvref}[ln:count:count_lim:add_sub_read:read]
 \Clnrefrange{b}{e}展示了\co{read_count()}，
-它返回counter的聚合值。
+它返回计数器的聚合值。
 它在\clnref{acquire}获取\co{gblcnt_mutex}，
 在\clnref{release}释放它，
 排斥\co{add_count()}和\co{sub_count()}的全局操作，
@@ -1392,7 +1398,7 @@ per-thread \co{counter}完美地分区了计数器值，
 
 \begin{listing}
 \input{CodeSamples/count/count_lim@utility.fcv}
-\caption{简单Limit Counter工具函数}
+\caption{简单限值计数器工具函数}
 \label{lst:count:Simple Limit Counter Utility Functions}
 \end{listing}
 
@@ -1403,9 +1409,9 @@ per-thread \co{counter}完美地分区了计数器值，
 
 \begin{fcvref}[ln:count:count_lim:utility:globalize]
 \Clnrefrange{b}{e}展示了\co{globalize_count()}，
-它将当前线程的每线程counter清零，并适当调整全局变量。
-重要的是，此函数不改变counter的聚合值，
-而是改变counter当前值的表示方式。
+它将当前线程的每线程计数器清零，并适当调整全局变量。
+重要的是，此函数不改变计数器的聚合值，
+而是改变计数器当前值的表示方式。
 \Clnref{add}将线程的\co{counter}变量加到\co{globalcount}上，
 \clnref{zero}将\co{counter}清零。
 类似地，\clnref{sub}从\co{globalreserve}中减去每线程
@@ -1419,7 +1425,7 @@ per-thread \co{counter}完美地分区了计数器值，
 \Clnrefrange{b}{e}展示了\co{balance_count()}，
 粗略地说是\co{globalize_count()}的逆操作。
 此函数的任务是将当前线程的\co{countermax}变量
-设置为最大值，同时避免counter超过\co{globalcountmax}限制的风险。
+设置为最大值，同时避免计数器超过\co{globalcountmax}限制的风险。
 改变当前线程的\co{countermax}变量当然需要
 对\co{counter}、\co{globalcount}和\co{globalreserve}
 做相应调整，如参考
@@ -1428,7 +1434,7 @@ per-thread \co{counter}完美地分区了计数器值，
 通过这样做，\co{balance_count()}最大化了
 \co{add_count()}和\co{sub_count()}低开销快速路径的使用。
 与\co{globalize_count()}一样，\co{balance_count()}
-不允许改变counter的聚合值。
+不允许改变计数器的聚合值。
 
 \Clnrefrange{share:b}{share:e}计算此线程在
 \co{globalcountmax}中尚未被\co{globalcount}或\co{globalreserve}
@@ -1473,21 +1479,21 @@ per-thread \co{counter}完美地分区了计数器值，
 \label{fig:count:Schematic of Globalization and Balancing}
 \end{figure*}
 
-看一个描绘counter关系如何随
+看一个描绘计数器关系如何随
 \co{globalize_count()}和\co{balance_count()}的执行
 而变化的示意图是很有帮助的，
 如\cref{fig:count:Schematic of Globalization and Balancing}所示。
 时间从左到右推进，最左边的配置大致是
 \cref{fig:count:Simple Limit Counter Variable Relationships}的配置。
 中间的配置展示了线程~0执行\co{globalize_count()}后
-这些counter之间的关系。
+这些计数器之间的关系。
 从图中可以看出，线程~0的\co{counter}（图中的``c~0''）
 被加到\co{globalcount}上，而\co{globalreserve}的值
 减少了相同的量。
 线程~0的\co{counter}和\co{countermax}
 （图中的``cm~0''）都减少到零。
-其他三个线程的counter不变。
-注意此更改没有影响counter的整体值，
+其他三个线程的计数器不变。
+注意此更改没有影响计数器的整体值，
 如连接最左和中间配置的最下方虚线所示。
 换句话说，\co{globalcount}和四个线程的\co{counter}变量之和
 在两个配置中相同。
@@ -1495,17 +1501,17 @@ per-thread \co{counter}完美地分区了计数器值，
 如上方虚线所示。
 
 最右边的配置展示了线程~0再次执行\co{balance_count()}后
-这些counter之间的关系。
+这些计数器之间的关系。
 剩余计数的四分之一（由从所有三个配置向上延伸的垂直线表示）
 被加到线程~0的\co{countermax}上，其中一半加到线程~0的\co{counter}上。
 加到线程~0的\co{counter}上的量也从\co{globalcount}中减去，
-以避免改变counter的整体值
+以避免改变计数器的整体值
 （它仍然是\co{globalcount}和三个线程的\co{counter}变量之和），
 再次如连接中间和最右配置的两条虚线中较低的一条所示。
 \co{globalreserve}变量也被调整，使此变量保持等于
 四个线程的\co{countermax}变量之和。
 因为线程~0的\co{counter}小于其\co{countermax}，
-线程~0可以再次本地递增counter。
+线程~0可以再次本地递增计数器。
 
 \QuickQuiz{
 	在\cref{fig:count:Schematic of Globalization and Balancing}中，
@@ -1542,26 +1548,26 @@ per-thread \co{counter}完美地分区了计数器值，
 \Clnref{acquire}获取\co{gblcnt_mutex}，
 \clnref{release}释放它。
 \Clnref{globalize}调用\co{globalize_count()}
-清除此线程的counter状态，
+清除此线程的计数器状态，
 \clnref{clear}清除此线程在\co{counterp[]}数组中的条目。
 \end{fcvref}
 
 \subsection{简单限值计数器讨论}
 \label{sec:count:Simple Limit Counter Discussion}
 
-当聚合值接近零时，这种counter运行得相当快，
+当聚合值接近零时，这种计数器运行得相当快，
 只在\co{add_count()}和\co{sub_count()}快速路径中的
 比较和分支上存在一些开销。
-但是，per-thread \co{countermax}的使用表明
-即使counter的聚合值离\co{globalcountmax}很远，
+但是，每线程 \co{countermax}的使用表明
+即使计数器的聚合值离\co{globalcountmax}很远，
 \co{add_count()}也可能失败。
-同样，即使counter的聚合值远大于零，
+同样，即使计数器的聚合值远大于零，
 \co{sub_count()}也可能失败。
 
 在许多情况下，这都是不可接受的。
 即使\co{globalcountmax}只不过是一个近似的上限，
 一般也有一个近似度的容忍限度。
-一种限制近似度的方法是对per-thread \co{countermax}的值
+一种限制近似度的方法是对每线程 \co{countermax}的值
 强加一个上限。
 这个任务在下一节中完成。
 
@@ -1580,13 +1586,13 @@ lst:count:Simple Limit Counter Utility Functions}）
 
 \begin{listing}
 \input{CodeSamples/count/count_lim_app@variable.fcv}
-\caption{Approximate Limit Counter变量}
+\caption{近似限值计数器变量}
 \label{lst:count:Approximate Limit Counter Variables}
 \end{listing}
 
 \begin{listing}
 \input{CodeSamples/count/count_lim_app@balance.fcv}
-\caption{Approximate Limit Counter平衡}
+\caption{近似限值计数器平衡}
 \label{lst:count:Approximate Limit Counter Balancing}
 \end{listing}
 
@@ -1607,7 +1613,7 @@ lst:count:Simple Limit Counter Utility Functions}）
 一部分访问无法进入快速路径。
 随着线程数的增加，非快速路径的执行将成为
 性能和可扩展性上的问题。
-不过，我们暂时放下这个问题，先去看看具有精确上限的counter。
+不过，我们暂时放下这个问题，先去看看具有精确上限的计数器。
 
 \section{精确限值计数器}
 \label{sec:count:Exact Limit Counters}
@@ -1616,9 +1622,9 @@ lst:count:Simple Limit Counter Utility Functions}）
 
 要解决\QuickQuizRef{\QcountQexactcnt}中提出的
 精确结构分配上限问题，
-我们需要一个能精确判断何时计数超过上限的limit counter。
+我们需要一个能精确判断何时计数超过上限的限值计数器。
 一种实现的办法是允许线程放弃自己的保留计数，
-另一种做法是采用\IX{atomic}指令。
+另一种做法是采用\IXalt{原子}{atomic}指令。
 当然，原子指令会减慢快速路径，但另一方面，
 连试都不试又有点过于愚蠢了。
 
@@ -1626,7 +1632,7 @@ lst:count:Simple Limit Counter Utility Functions}）
 \label{sec:count:Atomic Limit Counter Implementation}
 
 不幸的是，如果想要某个线程减少另一个线程上的计数，
-需要atomic地操纵两个线程的\co{counter}和\co{countermax}变量。
+需要原子地操纵两个线程的\co{counter}和\co{countermax}变量。
 通常的做法是将这两个变量合并为单个变量，
 比如，一个32位变量，高16位代表\co{counter}，
 低16位代表\co{countermax}。
@@ -1639,7 +1645,7 @@ lst:count:Simple Limit Counter Utility Functions}）
 	这也许是可能的，但需要非常小心。
 	注意，如果不先将\co{countermax}清零就移除\co{counter}，
 	可能导致相应线程在\co{counter}被清零后立即增加它，
-	完全抵消了清零counter的效果。
+	完全抵消了清零计数器的效果。
 
 	相反的顺序，即先清零\co{countermax}再移除\co{counter}，
 	也可能导致\co{counter}非零。
@@ -1664,12 +1670,12 @@ lst:count:Simple Limit Counter Utility Functions}）
 
 \begin{listing}
 \input{CodeSamples/count/count_lim_atomic@var_access.fcv}
-\caption{Atomic Limit Counter变量和访问函数}
+\caption{原子限值计数器变量和访问函数}
 \label{lst:count:Atomic Limit Counter Variables and Access Functions}
 \end{listing}
 
 \begin{fcvref}[ln:count:count_lim_atomic:var_access:var]
-一个简单的atomic limit counter的变量和访问函数如
+一个简单的原子限值计数器的变量和访问函数如
 \cref{lst:count:Atomic Limit Counter Variables and Access Functions}
 （\path{count_lim_atomic.c}）所示。
 早期算法中的\co{counter}和\co{countermax}变量
@@ -1746,7 +1752,7 @@ lst:count:Simple Limit Counter Utility Functions}）
 
 \begin{listing}
 \ebresizeverb{.81}{\input{CodeSamples/count/count_lim_atomic@add_sub.fcv}}
-\caption{Atomic Limit Counter加法和减法}
+\caption{原子限值计数器加法和减法}
 \label{lst:count:Atomic Limit Counter Add and Subtract}
 \end{listing}
 
@@ -1770,7 +1776,7 @@ lst:count:Simple Limit Counter Utility Functions}）
 否则，\clnref{merge}将更新后的\co{counter}值与
 原始\co{countermax}值合并为\co{new}。
 \clnrefrange{atmcmpex}{loop:e}上的\co{atomic_cmpxchg()}原语
-然后atomic地将此线程的\co{counterandmax}变量与\co{old}比较，
+然后原子地将此线程的\co{counterandmax}变量与\co{old}比较，
 如果比较成功则将其值更新为\co{new}。
 如果比较成功，\clnref{return:fs}返回成功，
 否则执行在\clnref{fast:b}继续循环。
@@ -1822,17 +1828,17 @@ lst:count:Simple Limit Counter Utility Functions}）
 它由\co{gblcnt_mutex}保护，
 在\clnref{acquire}获取，在\clnref{release:f,release:s}释放。
 \Clnref{globalize}调用\co{globalize_count()}，
-将此线程的状态移到全局counter。
+将此线程的状态移到全局计数器。
 \Clnrefrange{checkglb:b}{checkglb:e}检查当前全局状态
 是否能容纳\co{delta}值，如果不能，\clnref{flush}调用
 \co{flush_local_count()}将所有线程的本地状态刷新到
-全局counter，然后\clnrefrange{checkglb:nb}{checkglb:ne}
+全局计数器，然后\clnrefrange{checkglb:nb}{checkglb:ne}
 重新检查是否能容纳\co{delta}。
 如果经过所有这些之后，\co{delta}的加法仍然无法容纳，
 则\clnref{release:f}释放\co{gblcnt_mutex}（如前所述），
 然后\clnref{return:sf}返回失败。
 
-否则，\clnref{addglb}将\co{delta}加到全局counter上，
+否则，\clnref{addglb}将\co{delta}加到全局计数器上，
 \clnref{balance}在适当时将计数分配到本地状态，
 \clnref{release:s}释放\co{gblcnt_mutex}（同样如前所述），
 最后\clnref{return:ss}返回成功。
@@ -1849,7 +1855,7 @@ lst:count:Simple Limit Counter Utility Functions}）
 
 \begin{listing}
 \input{CodeSamples/count/count_lim_atomic@read.fcv}
-\caption{Atomic Limit Counter读取}
+\caption{原子限值计数器读取}
 \label{lst:count:Atomic Limit Counter Read}
 \end{listing}
 
@@ -1858,21 +1864,21 @@ lst:count:Simple Limit Counter Utility Functions}）
 \Clnref{acquire}获取\co{gblcnt_mutex}，
 \clnref{release}释放它。
 \Clnref{initsum}将局部变量\co{sum}初始化为\co{globalcount}的值，
-\clnrefrange{loop:b}{loop:e}的循环将每线程counter
+\clnrefrange{loop:b}{loop:e}的循环将每线程计数器
 加到此总和中，在\clnref{split}使用\co{split_counterandmax}
-隔离每个每线程counter。
+隔离每个每线程计数器。
 最后，\clnref{return}返回总和。
 \end{fcvref}
 
 \begin{listing}
 \input{CodeSamples/count/count_lim_atomic@utility1.fcv}
-\caption{Atomic Limit Counter工具函数1}
+\caption{原子限值计数器工具函数1}
 \label{lst:count:Atomic Limit Counter Utility Functions 1}
 \end{listing}
 
 \begin{listing}
 \input{CodeSamples/count/count_lim_atomic@utility2.fcv}
-\caption{Atomic Limit Counter工具函数2}
+\caption{原子限值计数器工具函数2}
 \label{lst:count:Atomic Limit Counter Utility Functions 2}
 \end{listing}
 
@@ -1896,16 +1902,16 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 \begin{fcvref}[ln:count:count_lim_atomic:utility1:flush]
 \co{flush_local_count()}的代码在
 \clnrefrange{b}{e}上展示，
-它将所有线程的本地counter状态移到全局counter。
+它将所有线程的本地计数器状态移到全局计数器。
 \Clnref{checkrsv}检查\co{globalreserve}的值
 是否允许任何每线程计数，如果不允许，\clnref{return:n}返回。
 否则，\clnref{initzero}将局部变量\co{zero}初始化为
 合并的零\co{counter}和\co{countermax}。
 \clnrefrange{loop:b}{loop:e}的循环遍历每个线程。
-\Clnref{checkp}检查当前线程是否有counter状态，
+\Clnref{checkp}检查当前线程是否有计数器状态，
 如果有，\clnrefrange{atmxchg}{glbrsv}将该状态
-移到全局counter。
-\Clnref{atmxchg}在用零替换的同时atomic地获取
+移到全局计数器。
+\Clnref{atmxchg}在用零替换的同时原子地获取
 当前线程的状态。
 \Clnref{split}将此状态拆分为\co{counter}
 （局部变量\co{c}中）和\co{countermax}（局部变量\co{cm}中）组件。
@@ -1988,7 +1994,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 %
 \QuickQuizE{
 	\co{balance_count()}中的\co{atomic_set()}原语
-	真的需要是atomic的吗？
+	真的需要是原子的吗？
 }\QuickQuizAnswerE{
 	不需要。
 	就相关代码而言，\co{atomic_set()}更新的是
@@ -1996,11 +2002,11 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 	该变量的值只能由其自身线程的快速路径或
 	所有更新方的慢速路径更新。
 	由于\co{atomic_set()}在慢速路径中，它永远不会
-	与其他atomic操作竞争。
+	与其他原子操作竞争。
 
 	因此，即使此代码被移植到普通存储可以
-	干扰对\co{atomic_t}的atomic读-修改-写操作的ISA上，
-	非atomic的\co{atomic_set()}也应该能工作。
+	干扰对\co{atomic_t}的原子读-修改-写操作的ISA上，
+	非原子的\co{atomic_set()}也应该能工作。
 
 	话虽如此，这种仅对那些特殊ISA有效的
 	慢速路径优化可能不值得费心。
@@ -2012,38 +2018,38 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 
 \subsection{原子限值计数器讨论}
 
-这是第一个真正允许counter一直增长到上限的实现，
-但这也带来了快速路径上atomic操作的开销，
+这是第一个真正允许计数器一直增长到上限的实现，
+但这也带来了快速路径上原子操作的开销，
 让快速路径明显变慢了。
 虽然在某些场合这种变慢是允许的，
 但仍然值得我们去探索让写入端性能更好的算法。
-使用signal handler从其他线程窃取计数就是其中一种算法。
-因为signal handler可以运行在收到信号的线程的上下文中，
-所以就不需要atomic操作了，下一节将讨论这一算法。
+使用信号处理程序从其他线程窃取计数就是其中一种算法。
+因为信号处理程序可以运行在收到信号的线程的上下文中，
+所以就不需要原子操作了，下一节将讨论这一算法。
 
 \QuickQuiz{
-	但signal handler可以在运行时被迁移到其他CPU上。
-	这种可能性不需要atomic指令和内存屏障（memory barrier）来
-	在线程和中断该线程的signal handler之间
+	但信号处理程序可以在运行时被迁移到其他CPU上。
+	这种可能性不需要原子指令和内存屏障（memory barrier）来
+	在线程和中断该线程的信号处理程序之间
 	可靠通信吗？
 }\QuickQuizAnswer{
 	不需要。
-	如果signal handler被迁移到另一个CPU，
+	如果信号处理程序被迁移到另一个CPU，
 	被中断的线程也随之迁移。
 }\QuickQuizEnd
 
 \subsection{信号窃取限值计数器设计}
 \label{sec:count:Signal-Theft Limit Counter Design}
 
-虽然per-thread状态只由对应线程更改，
-但signal handler仍然有必要进行同步。
+虽然每线程状态只由对应线程更改，
+但信号处理程序仍然有必要进行同步。
 \cref{fig:count:Signal-Theft State Machine}所示的状态机
 提供了这种同步。
 
 \begin{figure}
 \centering
 \resizebox{2in}{!}{\includegraphics{count/sig-theft}}
-\caption{Signal-Theft状态机}
+\caption{信号窃取状态机}
 \label{fig:count:Signal-Theft State Machine}
 \end{figure}
 
@@ -2051,17 +2057,17 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 发现线程的本地计数和全局计数之和已经不足以容纳请求的大小时，
 对应的慢速路径将每个线程的\co{theft}状态设置为REQ
 （除非该线程没有计数值，这样它就直接转为READY）。
-只有在慢速路径获得\co{gblcnt_mutex} lock后，才允许
+只有在慢速路径获得\co{gblcnt_mutex} 锁后，才允许
 从IDLE状态转换为其他状态，如绿色所示。\footnote{
 	对于持有黑白版本本书的读者，
 	IDLE和READY是绿色，REQ是红色，ACK是蓝色。}
 然后慢速路径向每个线程发送一个信号，
-对应的signal handler检查本线程的\co{theft}和
+对应的信号处理程序检查本线程的\co{theft}和
 \co{counting}变量。
-如果\co{theft}状态不为REQ，那么signal handler就不能
+如果\co{theft}状态不为REQ，那么信号处理程序就不能
 改变其状态，只能直接返回。
 而\co{theft}状态为REQ时，如果设置了\co{counting}变量
-（表明当前线程正处于快速路径），signal handler将\co{theft}状态
+（表明当前线程正处于快速路径），信号处理程序将\co{theft}状态
 设置为ACK，而不是READY。
 
 如果\co{theft}状态为ACK，
@@ -2086,7 +2092,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 	在\cref{fig:count:Signal-Theft State Machine}中，
 	拥有单独的REQ和ACK \co{theft}状态有什么意义？
 	为什么不通过将它们合并为单个REQACK状态来简化状态机？
-	那么signal handler或快速路径中先到达的
+	那么信号处理程序或快速路径中先到达的
 	就可以将状态设为READY。
 }\QuickQuizAnswerE{
 	合并REQ和ACK状态是一个非常糟糕的主意，
@@ -2102,7 +2108,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 		\item	慢速路径将给定线程的状态设置为REQACK。
 		\item	该线程刚刚完成其快速路径，
 			并注意到REQACK状态。
-		\item	线程接收到信号，signal handler也注意到
+		\item	线程接收到信号，信号处理程序也注意到
 			REQACK状态，并且由于没有快速路径
 			在进行中，将状态设为READY。
 		\item	慢速路径注意到READY状态，窃取计数，
@@ -2111,7 +2117,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 			禁用了该线程的后续快速路径执行。
 		\end{enumerate}
 		这里的基本问题是合并的REQACK状态
-		可以被signal handler和快速路径同时引用。
+		可以被信号处理程序和快速路径同时引用。
 		四状态设置维护的清晰分离确保了有序的状态转换。
 	\end{enumerate}
 	话虽如此，你也许能够使三状态设置正确工作。
@@ -2126,9 +2132,9 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 \begin{fcvref}[ln:count:count_lim_sig:data]
 \Cref{lst:count:Signal-Theft Limit Counter Data}
 （\path{count_lim_sig.c}）
-展示了基于signal-theft的counter实现使用的数据结构。
+展示了基于信号窃取的计数器实现使用的数据结构。
 \Clnrefrange{value:b}{value:e}定义了前一节描述的
-每线程theft状态机的状态和值。
+每线程窃取状态机的状态和值。
 \Clnrefrange{var:b}{var:e}与早期实现类似，
 增加了\clnref{maxp,theftp}以允许远程访问
 线程的\co{countermax}和\co{theft}变量。
@@ -2136,7 +2142,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 
 \begin{listing}
 \ebresizeverb{.9}{\input{CodeSamples/count/count_lim_sig@data.fcv}}
-\caption{Signal-Theft Limit Counter数据}
+\caption{信号窃取限值计数器数据}
 \label{lst:count:Signal-Theft Limit Counter Data}
 \end{listing}
 
@@ -2148,7 +2154,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 \end{fcvref}
 \begin{fcvref}[ln:count:count_lim_sig:migration:flush_sig]
 \Clnrefrange{b}{e}展示了\co{flush_local_count_sig()}，
-它是theft过程中使用的signal handler。
+它是窃取过程中使用的信号处理程序。
 \Clnref{check:REQ,return:n}检查\co{theft}状态是否为REQ，
 如果不是则不做更改直接返回。
 \Clnref{set:ACK}将\co{theft}状态设为ACK，
@@ -2161,7 +2167,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 
 \begin{listing}
 \ebresizeverb{.83}{\input{CodeSamples/count/count_lim_sig@migration.fcv}}
-\caption{Signal-Theft Limit Counter值迁移函数}
+\caption{信号窃取限值计数器值迁移函数}
 \label{lst:count:Signal-Theft Limit Counter Value-Migration Functions}
 \end{listing}
 
@@ -2220,7 +2226,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 	要使其同时符合ISO C标准需要什么？
 }\QuickQuizAnswerE{
 	\co{theft}变量必须是\co{sig_atomic_t}类型，
-	以保证它可以在signal handler和
+	以保证它可以在信号处理程序和
 	被信号中断的代码之间安全共享。
 }\QuickQuizEndE
 }
@@ -2259,13 +2265,13 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 
 \begin{listing}
 \input{CodeSamples/count/count_lim_sig@add.fcv}
-\caption{Signal-Theft Limit Counter加法函数}
+\caption{信号窃取限值计数器加法函数}
 \label{lst:count:Signal-Theft Limit Counter Add Function}
 \end{listing}
 
 \begin{listing}
 \input{CodeSamples/count/count_lim_sig@sub.fcv}
-\caption{Signal-Theft Limit Counter减法函数}
+\caption{信号窃取限值计数器减法函数}
 \label{lst:count:Signal-Theft Limit Counter Subtract Function}
 \end{listing}
 
@@ -2275,21 +2281,21 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 快速路径覆盖\clnrefrange{fast:b}{return:fs}，
 慢速路径覆盖\clnrefrange{acquire}{return:ss}。
 \Clnref{fast:b}将每线程\co{counting}变量设为1，
-这样任何后续中断此线程的signal handler将
+这样任何后续中断此线程的信号处理程序将
 把\co{theft}状态设为ACK而不是READY，
 允许此快速路径正确完成。
 \Clnref{barrier:1}防止编译器将快速路径主体的任何部分
 重排到\co{counting}的设置之前。
 \Clnref{check:b,check:e}检查每线程数据是否能容纳
-\co{add_count()}且没有正在进行的theft，
+\co{add_count()}且没有正在进行的窃取，
 如果是，\clnref{add:f}执行快速路径加法，
 \clnref{fasttaken}记录快速路径已被采用。
 
 在两种情况下，\clnref{barrier:2}防止编译器将
 快速路径主体重排到\clnref{clearcnt}之后，
-后者允许任何后续signal handler进行theft。
+后者允许任何后续信号处理程序进行窃取。
 \Clnref{barrier:3}再次禁用编译器重排，
-然后\clnref{check:ACK}检查signal handler
+然后\clnref{check:ACK}检查信号处理程序
 是否延迟了\co{theft}状态到READY的更改，
 如果是，\clnref{READY}使用\co{smp_store_release()}
 将\co{theft}状态设为READY，
@@ -2301,7 +2307,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 
 \begin{listing}
 \input{CodeSamples/count/count_lim_sig@read.fcv}
-\caption{Signal-Theft Limit Counter读取函数}
+\caption{信号窃取限值计数器读取函数}
 \label{lst:count:Signal-Theft Limit Counter Read Function}
 \end{listing}
 
@@ -2318,7 +2324,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 
 \begin{listing}
 \input{CodeSamples/count/count_lim_sig@initialization.fcv}
-\caption{Signal-Theft Limit Counter初始化函数}
+\caption{信号窃取限值计数器初始化函数}
 \label{lst:count:Signal-Theft Limit Counter Initialization Functions}
 \end{listing}
 
@@ -2326,7 +2332,7 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 \cref{lst:count:Signal-Theft Limit Counter Initialization Functions}的
 \Clnrefrange{b}{e}
 展示了\co{count_init()}，它将\co{flush_local_count_sig()}
-设置为\co{SIGUSR1}的signal handler，
+设置为\co{SIGUSR1}的信号处理程序，
 使\co{flush_local_count()}中的\apipx{pthread_kill()}调用
 能够调用\co{flush_local_count_sig()}。
 线程注册和注销的代码与早期示例类似，
@@ -2335,13 +2341,13 @@ lst:count:Atomic Limit Counter Utility Functions 2}
 
 \subsection{信号窃取限值计数器讨论}
 
-在我的六核x86笔记本电脑上，使用signal-theft的实现比
-atomic操作的实现快八倍以上。
+在我的六核x86笔记本电脑上，使用信号窃取的实现比
+原子操作的实现快八倍以上。
 它总是这么好吗？
 
-由于atomic指令的相对缓慢，signal-theft实现在Pentium-4处理器上
-比atomic操作好得多，但后来，老式80386对称多处理器系统
-在atomic操作实现的路径深度更短，atomic操作的性能也随之提升。
+由于原子指令的相对缓慢，信号窃取实现在Pentium-4处理器上
+比原子操作好得多，但后来，老式80386对称多处理器系统
+在原子操作实现的路径深度更短，原子操作的性能也随之提升。
 可是，更新端的性能提升是以读取端的高昂开销为代价的：
 那些POSIX信号不是没有开销的。
 如果考虑最终的性能，你需要在实际部署应用程序的
@@ -2354,7 +2360,7 @@ atomic操作的实现快八倍以上。
 	需要读取端快速，你会怎么做？
 }\QuickQuizAnswer{
 	一种方法是使用\cref{sec:count:Eventually Consistent Implementation}
-	中展示的技术，在单个变量中汇总整体counter值的近似值。
+	中展示的技术，在单个变量中汇总整体计数器值的近似值。
 	另一种方法是使用多个线程来执行读取，
 	每个线程与更新线程的特定子集交互。
 }\QuickQuizEnd
@@ -2363,19 +2369,19 @@ atomic操作的实现快八倍以上。
 它们让实现代码可以随着持续变动的硬件性能特征一起改变。
 
 \QuickQuiz{
-	如果你想要一个exact limit counter仅对其下限精确，
+	如果你想要一个精确限值计数器仅对其下限精确，
 	但允许上限不精确呢？
 }\QuickQuizAnswer{
 	一个简单的解决方案是将上限夸大所需的数量。
 	这种夸大的极限情况是将上限设置为
-	counter能够表示的最大值。
+	计数器能够表示的最大值。
 }\QuickQuizEnd
 
 \subsection{精确限值计数器的应用}
 \label{sec:count:Applying Exact Limit Counters}
 
-虽然本节介绍的exact limit counter实现非常有用，
-但如果counter的值总是在零附近变动，它们就帮不了什么忙了，
+虽然本节介绍的精确限值计数器实现非常有用，
+但如果计数器的值总是在零附近变动，它们就帮不了什么忙了，
 正如统计对I/O设备的未完成访问次数时可能出现的情况。
 如果我们并不关心当前有多少计数，这种值总在零附近变动的
 计数开销很大。
@@ -2384,28 +2390,28 @@ atomic操作的实现快八倍以上。
 除非有人想移除设备，否则访问次数完全不重要，
 而移除设备这种情况本身又很少见。
 
-一种简单的解决办法是给counter添加一个很大的``偏置值''
-（例如十亿），确保counter的值远离零，让counter可以高效工作。
-当有人想要移除设备时，再从counter值中减去偏置值。
+一种简单的解决办法是给计数器添加一个很大的``偏置值''
+（例如十亿），确保计数器的值远离零，让计数器可以高效工作。
+当有人想要移除设备时，再从计数器值中减去偏置值。
 计数最后几次访问将相当低效，
 但对之前的许多访问却可以全速计数了。
 
 \QuickQuiz{
-	使用偏置counter时，你最好还做了什么？
+	使用偏置计数器时，你最好还做了什么？
 }\QuickQuizAnswer{
 	你最好已将上限设置得足够大，
 	以容纳偏置、预期最大访问次数，
-	以及足够的``余量''来允许counter即使在
+	以及足够的``余量''来允许计数器即使在
 	访问次数达到最大值时也能高效工作。
 }\QuickQuizEnd
 
-虽然偏置counter有效且有用，但它只是
+虽然偏置计数器有效且有用，但它只是
 \cpageref{chp:Counting}上提出的可移除I/O设备
 访问计数问题的部分解决方案。
 当尝试移除设备时，我们不仅需要知道当前精确的I/O访问计数，
 还需要从现在开始阻止未来的访问请求。
-一种解决办法是在更新counter时读获取读写锁，
-在读取counter时写获取同一读写锁。
+一种解决办法是在更新计数器时读获取读写锁，
+在读取计数器时写获取同一读写锁。
 执行I/O的代码可能如下：
 
 \begin{fcvlabel}[ln:count:inline:I/O]
@@ -2437,7 +2443,7 @@ if (removing) {			\lnlbl[check]
 
 \QuickQuiz{
 	这太荒谬了！
-	我们在\emph{读}获取读写锁来\emph{更新}counter？
+	我们在\emph{读}获取读写锁来\emph{更新}计数器？
 	你在搞什么？
 }\QuickQuizAnswer{
 	奇怪，也许，但确实如此！
@@ -2498,7 +2504,7 @@ remove_device();		\lnlbl[remove]
 
 本章展示了传统计数原语会遇到的问题：可靠性、性能和可扩展性。
 C语言的\co{++}运算符不能在多线程代码中保证可靠运行，
-对单个变量的atomic操作性能不好，可扩展性也差。
+对单个变量的原子操作性能不好，可扩展性也差。
 因此，本章还展示了一系列在特殊情况下
 性能和可扩展性俱佳的计数算法。
 
@@ -2523,14 +2529,14 @@ C语言的\co{++}运算符不能在多线程代码中保证可靠运行，
 \begin{tabular}{lrcS[table-format=2.1]S[table-format=3.0]S[table-format=4.0]
 		  S[table-format=6.0]S[table-format=6.0]}
 	\toprule
-	\multirow{2}{*}{\begin{picture}(60,15)(0,-3)\put(0,0){Algorithm}
+	\multirow{2}{*}{\begin{picture}(60,15)(0,-3)\put(0,0){算法}
 			\put(14,-10){(\path{count_*.c})}\end{picture}} &
-	    & \multirow{2}{*}{\begin{picture}(6,50)(0,-24)\rotatebox{90}{Exact?}\end{picture}} &
+	    & \multirow{2}{*}{\begin{picture}(6,50)(0,-24)\rotatebox{90}{精确？}\end{picture}} &
 		\multicolumn{1}{c}{\multirow{2}{*}{\begin{picture}(30,15)(0,-3)
-			\put(0,0){Updates}\put(15,-10){(ns)}\end{picture}}} &
-			\multicolumn{4}{c}{Reads (ns)} \\
+			\put(0,0){更新}\put(15,-10){(ns)}\end{picture}}} &
+			\multicolumn{4}{c}{读（ns）} \\
 	\cmidrule{5-8}
-	    & Section & & &
+	    & 小节 & & &
 				   \multicolumn{1}{r}{1 CPU} &
 				      \multicolumn{1}{r}{8 CPUs} &
 					 \multicolumn{1}{r}{64 CPUs} &
@@ -2556,7 +2562,7 @@ C语言的\co{++}运算符不能在多线程代码中保证可靠运行，
 	\bottomrule
 \end{tabular}
 }
-\caption{x86上的Statistical/Limit Counter性能}
+\caption{x86上的统计/限值计数器性能}
 \label{tab:count:Statistical/Limit Counter Performance on x86}
 \end{table*}
 
@@ -2567,17 +2573,17 @@ C语言的\co{++}运算符不能在多线程代码中保证可靠运行，
 宣布它们构造正确或检查正确。
 不幸的是，执行构造或检查的人太容易变得过于自信、
 疲劳、困惑或只是粗心大意，所有这些都可能导致bug。
-而且这些limit counter的早期实现确实包含了bug，
+而且这些限值计数器的早期实现确实包含了bug，
 在某些情况下，在32位系统上维护64位计数的
 固有复杂性助长了这些bug。
 因此，即使对于本章中介绍的简单算法，验证也不是可选的。
 
-Statistical counters通过充当counter的测试
+统计计数器通过充当计数器的测试
 （``\path{counttorture.h}''）进行验证，
-即counter中的聚合总和随各个更新端线程添加的
+即计数器中的聚合总和随各个更新端线程添加的
 数值总和而变化。
 
-Limit counters也通过充当counter的测试
+限值计数器也通过充当计数器的测试
 （``\path{limtorture.h}''）进行验证，
 并额外检查其容纳指定限制的能力。
 
@@ -2600,7 +2606,7 @@ Limit counters也通过充当counter的测试
 基于每线程变量的实现（\path{count_end.c}）
 在更新方面明显快于基于数组的实现
 （\path{count_stat.c}），但在大量核心的读取上更慢，
-并且在有许多并行读取者时遭受严重的\IX{lock contention}。
+并且在有许多并行读取者时遭受严重的\IXalt{锁竞争}{lock contention}。
 可以使用\cref{chp:Deferred Processing}中介绍的
 延迟处理技术来解决这种竞争，
 如\cref{tab:count:Statistical/Limit Counter Performance on x86}的
@@ -2613,7 +2619,7 @@ Limit counters也通过充当counter的测试
 	在\cref{tab:count:Statistical/Limit Counter Performance on x86}的
 	\path{count_stat.c}行中，我们看到读取端随线程数量
 	线性扩展。
-	考虑到线程越多需要汇总的每线程counter越多，
+	考虑到线程越多需要汇总的每线程计数器越多，
 	这怎么可能？
 }\QuickQuizAnswerB{
 	读取端代码必须扫描整个固定大小的数组，
@@ -2627,20 +2633,20 @@ Limit counters也通过充当counter的测试
 %
 \QuickQuizE{
 	即使在\cref{tab:count:Statistical/Limit Counter Performance on x86}的
-	第四行，这些statistical counter实现的
+	第四行，这些统计计数器实现的
 	读取端性能也相当糟糕。
 	那为什么还要使用它们？
 }\QuickQuizAnswerE{
 	``用合适的工具做合适的事。''
 
 	从\cref{fig:count:Atomic Increment Scalability on x86}
-	可以看出，单变量atomic递增
+	可以看出，单变量原子递增
 	不适合任何涉及大量并行更新的工作。
 	相比之下，\cref{tab:count:Statistical/Limit Counter Performance on x86}
 	上半部分所示的算法在处理更新密集的情况时
 	表现出色。
 	当然，如果你面对的是读取密集的情况，
-	应该使用其他方法，例如具有单个atomic递增变量
+	应该使用其他方法，例如具有单个原子递增变量
 	的最终一致性设计，该变量可以通过单次加载读出，
 	类似于\cref{sec:count:Eventually Consistent Implementation}
 	中使用的方法。
@@ -2650,7 +2656,7 @@ Limit counters也通过充当counter的测试
 \cref{tab:count:Statistical/Limit Counter Performance on x86}的下半部分
 展示了并行limit counting算法的性能。
 对上限计数的精确性要求带来了不小的更新端性能损失，
-不过在这个x86系统上，用信号替代atomic操作
+不过在这个x86系统上，用信号替代原子操作
 可以减轻这种损失。
 所有这些实现在面对多个读取者并发读取时都存在
 读取端锁竞争问题。
@@ -2659,10 +2665,10 @@ Limit counters也通过充当counter的测试
 \QuickQuizB{
 	根据\cref{tab:count:Statistical/Limit Counter Performance on x86}
 	下半部分所示的性能数据，
-	我们应该总是优先选择信号而不是atomic操作，对吧？
+	我们应该总是优先选择信号而不是原子操作，对吧？
 }\QuickQuizAnswerB{
 	这取决于工作负载。
-	注意在64核系统上，你需要超过一百次非atomic操作
+	注意在64核系统上，你需要超过一百次非原子操作
 	（每次大约有40纳秒的性能增益）才能弥补
 	一次信号的开销（接近5\emph{微秒}的性能损失）。
 	虽然不乏具有更高读取强度的工作负载，
@@ -2753,7 +2759,7 @@ Linux内核也做了一些启动时的动态设定，
 
 当然，即使是通用计数也是相当专门化的。
 我们需要用计算机做大量其他事情。
-下一节将我们从counter中学到的东西
+下一节将我们从计数器中学到的东西
 与本书后续章节讨论的主题联系起来。
 
 \subsection{并行计数的经验教训}
@@ -2764,14 +2770,14 @@ Linux内核也做了一些启动时的动态设定，
 
 本章的例子表明，\emph{分区}是提升可扩展性和性能的重要工具。
 计数有时可以完全被分区，
-如\cref{sec:count:Statistical Counters}中的statistical counters，
+如\cref{sec:count:Statistical Counters}中的统计计数器，
 或者部分被分区，
 如\cref{sec:count:Approximate Limit Counters,%
-sec:count:Exact Limit Counters}中的limit counters。
+sec:count:Exact Limit Counters}中的限值计数器。
 分区将在\cref{chp:Partitioning and Synchronization Design}中
 更深入地讨论，
 特别是部分并行化将在\cref{sec:SMPdesign:Parallel Fastpath}中讨论，
-在那里它被称为\emph{parallel快速路径}。
+在那里它被称为\emph{并行快速路径}。
 
 \QuickQuiz{
 	但如果我们要将所有东西都分区，
@@ -2788,7 +2794,7 @@ sec:count:Exact Limit Counters}中的limit counters。
 	\item	只有应用程序中性能最关键的部分
 		需要被分区，这些部分通常是
 		应用程序的一小部分。
-	\item	虽然cache miss与单个寄存器到寄存器指令
+	\item	虽然缓存未命中与单个寄存器到寄存器指令
 		相比相当慢，但它们通常比进程间通信原语
 		快得多，而进程间通信原语反过来又比
 		TCP/IP网络之类的东西快得多。
@@ -2803,7 +2809,7 @@ sec:count:Exact Limit Counters}中的limit counters。
 而锁正是\cref{chp:Locking}的主题。
 与之相反，分区后的数据一般都完全处于各个线程的控制，
 所以无须使用同步。
-这种\emph{data ownership}将在
+这种\emph{数据所有权}将在
 \cref{sec:SMPdesign:Data Ownership}中介绍，
 并在\cref{chp:Data Ownership}中得到更详细的讨论。
 
@@ -2815,8 +2821,8 @@ sec:count:Exact Limit Counters}中的limit counters。
 列出的每种计数算法都使用了某种形式的批量优化。
 
 最后，\cref{sec:count:Eventually Consistent Implementation}中
-提到的最终一致性statistical counter展示出，
-延迟处理（在这里是指更新全局counter）
+提到的最终一致性统计计数器展示出，
+延迟处理（在这里是指更新全局计数器）
 可以显著提升性能和可扩展性。
 这种方法允许常见情况下的代码使用
 比其他方式便宜得多的同步操作。
@@ -2830,11 +2836,10 @@ sec:count:Exact Limit Counters}中的limit counters。
 \item	部分分区——也就是只分区主要情况的代码路径——
 	性能也很出色。
 \item	部分分区可以应用在代码上（如
-	\cref{sec:count:Statistical Counters}的statistical
-	counters只分区了写操作，没有分区读操作），
+	\cref{sec:count:Statistical Counters}的统计计数器只分区了写操作，没有分区读操作），
 	但是也可以应用在时间上
 	（如\cref{sec:count:Approximate Limit Counters}和
-	\cref{sec:count:Exact Limit Counters}的limit counters
+	\cref{sec:count:Exact Limit Counters}的限值计数器
 	在离上限较远时运行很快，离上限较近时运行变慢）。
 \item	跨时间分区通常在本地批量更新，
 	以减少昂贵的全局操作次数，
@@ -2856,7 +2861,7 @@ sec:count:Exact Limit Counters}中的limit counters。
 	会影响算法和数据结构的设计。
 	\Cref{fig:count:Atomic Increment Scalability on x86}
 	展现了这一点：
-	atomic递增对于双CPU系统来说完全可以接受，
+	原子递增对于双CPU系统来说完全可以接受，
 	但对于八CPU系统来说就完全不合适了。
 	% @@@ Rework the above sentence.
 \end{enumerate}

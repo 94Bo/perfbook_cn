@@ -2,15 +2,32 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\section{风险指针（hazard pointer）助手}
+\section{风险指针助手}
 \label{sec:together:Hazard-Pointer Helpers}
 %
 \epigraph{重要的是小事情，成百上千的小事情。}
 	 {Cliff Shaw}
 
-本节探讨一些可以借助 hazard pointer 解决的问题。
-此外，hazard pointer 有时也可以用来解决
+本节探讨一些可以借助风险指针解决的问题。
+此外，风险指针有时也可以用来解决
 \cref{sec:together:RCU Rescues} 中提出的问题，反之亦然。
+
+\subsection{风险指针转换指南}
+\label{sec:together:Hazard-Pointer Conversion Guide}
+
+从引用计数转换为风险指针需要以下步骤：
+
+\begin{enumerate}
+\item	分配并释放风险指针本身；在\cref{sec:defer:Hazard Pointers}给出的
+	简单实现中，这包括从静态分配给当前线程的两个风险指针中选择一个，
+\item	在受风险指针保护的节点中添加一个\tco{hazptr_head}结构，
+\item	一旦从数据结构中移除这样的节点，就将其退役，
+	例如把它传给\tco{hazptr_free_later()}，以及
+\item	仔细审查代码，找出任何依赖立即检测到引用计数为零的地方。
+\end{enumerate}
+
+必须显式退役，因为不存在高效且可扩展的方法来精确判断
+引用给定数据元素的风险指针数量何时降为零。
 
 \subsection{可扩展引用计数}
 \label{sec:together:Scalable Reference Count}
@@ -18,16 +35,16 @@
 假设引用计数正在成为性能或可扩展性的瓶颈。
 你能做什么？
 
-一种方法是改用\IXpl{hazard pointer}。
+一种方法是改用\IXalt{风险指针}{hazard pointer}。
 
 两者之间存在一些差异，
-最显著的也许是使用 hazard pointer 时，
+最显著的也许是使用风险指针时，
 确定相应的引用计数何时达到零的代价极其昂贵。
 
-解决此问题的一种方法是在引用计数和 hazard pointer 之间分担负载。
+解决此问题的一种方法是在引用计数和风险指针之间分担负载。
 每个数据元素都有一个引用计数器，
 一方面跟踪引用该元素的其他数据元素的数量，
-另一方面读者使用 hazard pointer。
+另一方面读者使用风险指针。
 
 要使这种安排既高效又正确可能相当具有挑战性，
 因此有兴趣的读者可以查看
@@ -41,11 +58,11 @@ Folly 开源库中实现的 UnboundedQueue 和 ConcurrentHashMap 数据结构。
 导致更新被过度延迟。
 如果该读者可以合理地转换为使用引用计数
 而非读写锁，但性能和可扩展性的考虑又阻止使用
-实际的引用计数器，那么 hazard pointer 提供了
+实际的引用计数器，那么风险指针提供了
 引用计数的一种可扩展变体。
 
 关键点在于，读写锁的读者会阻塞该锁的所有更新，
-而 hazard pointer 只是保持住实际需要的数据，
+而风险指针只是保持住实际需要的数据，
 同时仍允许更新继续进行。
 
 如果该读者无法合理地转换为使用引用计数，

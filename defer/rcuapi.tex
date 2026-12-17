@@ -70,9 +70,9 @@ Linux内核RCU API因此已扩展以适应lockdep，
 lockdep允许\co{rcu_dereference()}及其相关函数在未受
 \co{rcu_read_lock()}保护时发出警告。
 Linux内核RCU还检查一些双重释放错误、
-RCU read-side critical section中的无限循环，
-以及在RCU read-side critical section中尝试调用
-quiescent state的情况。
+RCU读侧临界区中的无限循环，
+以及在RCU读侧临界区中尝试调用
+静止状态的情况。
 
 现实世界软件适应人类认知局限性的另一种方式是
 通过抽象。
@@ -155,7 +155,7 @@ Tasks RCU Rude、Tasks RCU Trace和通用API的等待读者部分，
 	    &
 		&
 		    \\
-{\bf Read-side critical section标记} &
+{\bf 读侧临界区标记} &
     \tco{rcu_read_lock()}~! \tco{rcu_read_unlock()}~!  ~~~~~~~~~~~~~~~~~~
     （更多参见\cref{tab:defer:RCU Markers for Read-Side Critical Sections}。） &
 	\tco{srcu_read_lock()} \tco{srcu_read_unlock()} ~~~~~~~~~~~~~~~~~
@@ -175,14 +175,14 @@ Tasks RCU Rude、Tasks RCU Trace和通用API的等待读者部分，
 		\tco{synchronize_rcu_tasks_rude()} &
 		    \tco{synchronize_rcu_tasks_trace()}
 		    \tco{rcu_trace_implies_rcu_gp()} \\
-{\bf 更新侧原语（异步/callback） } &
+{\bf 更新侧原语（异步/回调） } &
     \tco{call_rcu()} ! ~~~~~~
     \tco{call_rcu_hurry()} &
 	\tco{call_srcu()} &
 	    \tco{call_rcu_tasks()} &
 		\tco{call_rcu_tasks_rude()} &
 		    \tco{call_rcu_tasks_trace()} \\
-{\bf 更新侧原语（等待callback） } &
+{\bf 更新侧原语（等待回调） } &
     \tco{rcu_barrier()} &
 	\tco{srcu_barrier()} &
 	    \tco{rcu_barrier_tasks()} &
@@ -239,13 +239,13 @@ Tasks RCU Rude、Tasks RCU Trace和通用API的等待读者部分，
 	    亚微秒级 &
 		亚微秒级 &
 		    亚微秒级 \\
-{\bf Grace period延迟 } &
+{\bf grace period 延迟 } &
     数十毫秒 &
         毫秒级 &
 	    秒级 &
 		毫秒级 &
 		    数十毫秒 \\
-{\bf 加速grace period延迟 } &
+{\bf 加速 grace period 延迟 } &
     数十微秒 &
         微秒级 &
 	    不适用 &
@@ -290,7 +290,7 @@ Tasks RCU Rude、Tasks RCU Trace和通用API的等待读者部分，
 \bottomrule
 \end{tabular}
 }
-\caption{RCU Read-Side Critical Section标记}
+\caption{RCU读侧临界区标记}
 \label{tab:defer:RCU Markers for Read-Side Critical Sections}
 \end{table*}
 
@@ -319,7 +319,7 @@ Tasks RCU Rude、Tasks RCU Trace和通用API的等待读者部分，
 \bottomrule
 \end{tabular}
 }
-\caption{SRCU Read-Side Critical Section标记}
+\caption{SRCU读侧临界区标记}
 \label{tab:defer:SRCU Markers for Read-Side Critical Sections}
 \end{table*}
 
@@ -396,47 +396,47 @@ Tasks RCU Rude、Tasks RCU Trace和通用API的等待读者部分，
 
 ``RCU''列对应于三个Linux内核RCU
 实现的合并~\cite{PaulEMcKenney2019RCUCVE,McKenney:2019:CRS:3319647.3325836}，
-其中RCU read-side critical section以
+其中RCU 读侧临界区以
 \apik{rcu_read_lock()}开始、以\apik{rcu_read_unlock()}结束。
 这些临界区也可以使用
 \cref{tab:defer:RCU Markers for Read-Side Critical Sections}中的API，包括
 \apik{rcu_read_lock_bh()}、\apik{rcu_read_lock_sched()}、
 \apik{rcu_read_unlock_bh()}或\apik{rcu_read_unlock_sched()}。
 此外，任何禁用下半部、中断或抢占的代码区域
-也充当RCU read-side critical section。
-RCU read-side critical section可以嵌套。\footnote{
+也充当RCU 读侧临界区。
+RCU 读侧临界区可以嵌套。\footnote{
 	请注意\co{guard(rcu)()}和\co{scoped_guard(rcu)}
 	提供的RAII变体。}
 对应的同步更新侧原语
 \apik{synchronize_rcu()}和\apik{synchronize_rcu_expedited()}，
 以及它们的同义词\apik{synchronize_net()}，
-等待任何类型的当前正在执行的RCU read-side critical section完成。
+等待任何类型的当前正在执行的RCU 读侧临界区完成。
 这种等待的时长被称为``\IX{grace period}''，
 \apik{synchronize_rcu_expedited()}旨在以增加CPU开销和IPI
-为代价减少\IXh{grace-period}{latency}。
+为代价减少\IXalth{grace period 延迟}{grace-period}{latency}。
 异步更新侧原语\apik{call_rcu()}在
 后续grace period之后调用指定的函数和指定的参数。
 例如，\co{call_rcu(p,f);}将导致
-``RCU callback'' \co{f(p)}在后续grace period之后被调用。
+``RCU 回调'' \co{f(p)}在后续grace period之后被调用。
 使用\co{CONFIG_RCU_LAZY=y}构建的内核会将
 \co{call_rcu()}本来会立即启动的grace period延迟最多数秒。
 在这种延迟不可接受的情况下，可以使用
 \apik{call_rcu_hurry()}来立即启动grace period。
 有些情况下，例如卸载使用\co{call_rcu()}或
 \co{call_rcu_hurry()}的Linux内核模块时，
-需要等待所有未完成的RCU callback完成~\cite{PaulEMcKenney2007rcubarrier}。
+需要等待所有未完成的RCU 回调完成~\cite{PaulEMcKenney2007rcubarrier}。
 \apik{rcu_barrier()}原语完成此任务。
 
 \QuickQuizSeries{%
 \QuickQuizB{
-	如何防止大量RCU read-side critical section
+	如何防止大量RCU 读侧临界区
 	无限期地阻塞\co{synchronize_rcu()}调用？
 }\QuickQuizAnswerB{
-	无需做任何事情来防止RCU read-side critical section
+	无需做任何事情来防止RCU 读侧临界区
 	无限期地阻塞\co{synchronize_rcu()}调用，
 	因为\co{synchronize_rcu()}调用只需等待
-	\emph{已有的}RCU read-side critical section。
-	因此，只要每个RCU read-side critical section
+	\emph{已有的}RCU 读侧临界区。
+	因此，只要每个RCU 读侧临界区
 	的持续时间是有限的，RCU grace period也将保持有限。
 }\QuickQuizEndB
 %
@@ -474,9 +474,8 @@ RCU read-side critical section可以嵌套。\footnote{
 %
 \QuickQuizM{
 	既然任何禁用中断的代码区域都充当
-	RCU read-side critical section，那么原子操作（atomic operation）和
-	单条机器指令是否也充当微小的RCU read-side
-	critical section？
+	RCU 读侧临界区，那么原子操作（atomic operation）和
+	单条机器指令是否也充当微小的RCU 读侧临界区？
 }\QuickQuizAnswerM{
 	是的，确实如此。
 
@@ -493,7 +492,7 @@ RCU read-side critical section可以嵌套。\footnote{
 	要理解原因，请记住Jack Slingwine和我发明RCU的
 	一大优势在于我们标记了RCU读者。
 	听听所有那些独立发明了类似RCU东西但
-	未能标记其read-side critical section的人的话：
+	未能标记其读侧临界区的人的话：
 	你确实需要标记你的RCU读者！
 	包括你的单指令RCU读者。
 }\QuickQuizEndM
@@ -503,9 +502,8 @@ RCU read-side critical section可以嵌套。\footnote{
 	之间有什么区别？
 }\QuickQuizAnswerE{
 	它们等待的东西不同。
-	\co{synchronize_rcu()}等待已有的RCU read-side
-	critical section完成，而\co{rcu_barrier()}等待
-	先前\co{call_rcu()}调用的callback被调用。
+	\co{synchronize_rcu()}等待已有的RCU 读侧临界区完成，而\co{rcu_barrier()}等待
+	先前\co{call_rcu()}调用的回调被调用。
 
 \begin{table}
 \renewcommand*{\arraystretch}{1.2}
@@ -559,19 +557,19 @@ RCU read-side critical section可以嵌套。\footnote{
 	函数并发调用，每个原语必须等待多久，
 	空单元格表示无需等待。
 	如你所见，\co{synchronize_rcu()}只有在
-	RCU read-side critical section中才需要等待，
+	RCU 读侧临界区中才需要等待，
 	在这种情况下它必须等待结束该临界区的
 	\co{rcu_read_unlock()}。
-	相反，RCU read-side critical section对
+	相反，RCU 读侧临界区对
 	\co{rcu_barrier()}没有影响。
 	然而，当\co{rcu_barrier()}在\co{call_rcu()}调用之后
-	执行时，它必须等到相应的RCU callback被调用。
+	执行时，它必须等到相应的RCU 回调被调用。
 
 	话虽如此，有一种特殊情况，每次
 	\co{rcu_barrier()}调用都可以被直接的
 	\co{synchronize_rcu()}调用替换，即
 	\co{synchronize_rcu()}是用\co{call_rcu()}实现的，
-	且只有一个全局callback列表的情况。
+	且只有一个全局回调列表的情况。
 	但请勿在可移植代码中这样做！！！
 }\QuickQuizEndE
 }
@@ -582,7 +580,7 @@ RCU read-side critical section可以嵌套。\footnote{
 例如，当受RCU保护的对象缓存可能在本应允许
 释放它们的grace period期间被重用时。
 虽然这可以通过仔细使用与\co{call_rcu()}排队的
-RCU callback交互的标志来处理，但这可能不便，
+RCU 回调交互的标志来处理，但这可能不便，
 并且由于注定失败的\co{call_rcu()}调用的开销而浪费CPU时间。
 
 在这些情况下，RCU的轮询grace period原语可以提供帮助。
@@ -599,17 +597,16 @@ RCU的轮询grace period API中还有相当多的其他函数。
 	也可能非常有帮助。}
 
 最后，RCU可用于提供
-\IX{type-safe memory}~\cite{Cheriton96a}，
+\IXalt{类型安全内存}{type-safe memory}~\cite{Cheriton96a}，
 如\cref{sec:defer:Type-Safe Memory}所述。
 在RCU的上下文中，类型安全内存保证给定的
-数据元素在访问它的任何RCU read-side critical section
+数据元素在访问它的任何RCU 读侧临界区
 期间不会改变类型。
 要使用基于RCU的类型安全内存，请将
 \apik{SLAB_TYPESAFE_BY_RCU}传递给\apik{kmem_cache_create()}。
 
 \cref{tab:defer:RCU Wait-to-Finish APIs}中的``SRCU''列
-展示了一个专用的RCU API，允许在SRCU read-side
-critical section~\cite{PaulEMcKenney2006c}中进行通用的睡眠，
+展示了一个专用的RCU API，允许在SRCU 读侧临界区~\cite{PaulEMcKenney2006c}中进行通用的睡眠，
 这些临界区由\apik{srcu_read_lock()}和\apik{srcu_read_unlock()}界定。
 然而，与RCU不同，SRCU的\apik{srcu_read_lock()}返回一个值，
 必须将其传入对应的\apik{srcu_read_unlock()}。
@@ -617,8 +614,8 @@ critical section~\cite{PaulEMcKenney2006c}中进行通用的睡眠，
 \apik{srcu_struct}，因此没有方便的地方存储每任务的
 读者嵌套计数。
 （请记住，虽然Linux内核提供动态分配的
-每CPU存储，但目前还没有动态分配的每任务存储。）
-SRCU read-side critical section也可以用
+per-CPU存储，但目前还没有动态分配的每任务存储。）
+SRCU 读侧临界区也可以用
 \cref{tab:defer:SRCU Markers for Read-Side Critical Sections}中显示的API标记，
 同样注意新的RAII变体。
 
@@ -641,10 +638,10 @@ SRCU read-side critical section也可以用
 用\co{cleanup_srcu_struct()}清理。
 
 无论如何创建，这些不同的\co{srcu_struct}结构
-防止SRCU read-side critical section阻塞
+防止SRCU 读侧临界区阻塞
 不相关的\apik{synchronize_srcu()}和
 \apik{synchronize_srcu_expedited()}调用。
-当然，在SRCU read-side critical section内使用
+当然，在SRCU 读侧临界区内使用
 \apik{synchronize_srcu()}或\apik{synchronize_srcu_expedited()}
 可能导致自死锁，因此应当避免（v6.4及更高版本中
 lockdep会检查这一点）。
@@ -656,11 +653,11 @@ lockdep会检查这一点）。
 \apik{poll_state_synchronize_srcu()}函数允许轮询SRCU grace period API。
 
 \QuickQuiz{
-	在什么条件下可以在SRCU read-side critical section内
+	在什么条件下可以在SRCU 读侧临界区内
 	安全地使用\co{synchronize_srcu()}？
 }\QuickQuizAnswer{
 	原则上，你可以在使用某个\co{srcu_struct}的
-	SRCU read-side critical section内，
+	SRCU 读侧临界区内，
 	对另一个\co{srcu_struct}使用\co{synchronize_srcu()}或
 	\co{synchronize_srcu_expedited()}。
 	然而，在实践中这样做几乎肯定是个坏主意。
@@ -688,7 +685,7 @@ srcu_read_unlock(&ssb, idx);
 与普通RCU类似，可以使用异步的\apik{call_srcu()}函数来
 避免自死锁。
 然而，使用\co{call_srcu()}时必须特别小心，
-因为单个任务可能非常快速地注册SRCU callback。
+因为单个任务可能非常快速地注册SRCU 回调。
 鉴于SRCU读者可以阻塞任意长的时间，
 这可能消耗任意大量的内存。
 相比之下，使用同步的\co{synchronize_srcu()}
@@ -696,7 +693,7 @@ srcu_read_unlock(&ssb, idx);
 然后才能开始等待下一个。
 
 同样与RCU类似，有一个\apik{srcu_barrier()}函数，
-等待所有先前\co{call_srcu()} callback被调用。
+等待所有先前\co{call_srcu()} 回调被调用。
 
 换言之，SRCU通过允许开发者限制其作用域来
 弥补其极弱的前向进展保证。
@@ -728,18 +725,18 @@ srcu_read_unlock(&ssb, idx);
 此代码可能被抢占，但它永远不会直接或间接
 调用\apik{schedule()}。
 这提示了一种RCU变体，其中自愿上下文切换和
-空闲执行是唯一的quiescent state。
+空闲执行是唯一的静止状态。
 此变体就是Tasks RCU。
 
 Tasks RCU的不寻常之处在于没有读侧标记函数，
 鉴于其主要用例无处放置此类标记，这倒是件好事。
-相反，\co{schedule()}的调用直接充当quiescent state，
+相反，\co{schedule()}的调用直接充当静止状态，
 但仅限于那些对应自愿上下文切换的\co{schedule()}调用。
 更新可以使用\apik{synchronize_rcu_tasks()}来等待所有
 已有的蹦床执行完成，或者使用其异步对应物
 \apik{call_rcu_tasks()}。
 还有一个\apik{rcu_barrier_tasks()}，等待所有先前
-\co{call_rcu_tasks()}调用对应的callback完成。
+\co{call_rcu_tasks()}调用对应的回调完成。
 没有\co{synchronize_rcu_tasks_expedited()}，因为
 尚未有此需求，不过实现一个有用的变体也并非
 没有挑战。
@@ -764,7 +761,7 @@ Tasks RCU的不寻常之处在于没有读侧标记函数，
 玩具实现的更有效变体。
 此变体使每个CPU执行一次上下文切换，
 这样任何自愿上下文切换或任何可抢占的代码区域
-都可以充当quiescent state。
+都可以充当静止状态。
 Tasks RCU Rude变体使用Linux内核的workqueue设施来
 强制并发上下文切换，与玩具实现采取的
 串行逐CPU方法形成对比。
@@ -918,7 +915,7 @@ SRCU指针订阅（遍历） &
 	有时自动化代码检查器如``sparse''
 	（或者实际上人类也是如此）
 	很难确定给定的RCU遍历原语对应于
-	哪种类型的RCU read-side critical section。
+	哪种类型的RCU 读侧临界区。
 	例如，考虑\cref{lst:defer:Diverse RCU Read-Side Nesting}
 	中所示的代码。
 
@@ -947,7 +944,7 @@ rcu_read_unlock();
 }
 
 \apik{rcu_pointer_handoff()}原语简单地返回其唯一参数，
-但对于检查从RCU read-side critical section泄漏指针的
+但对于检查从RCU 读侧临界区泄漏指针的
 工具很有用。
 使用\co{rcu_pointer_handoff()}向此类工具表明，
 所讨论结构的保护已从RCU移交给某种其他机制，
@@ -966,7 +963,7 @@ rcu_read_unlock();
 安全地遍历受RCU保护的指针。
 同样，简单地使用C语言访问加载这些指针
 可能导致看到被指向数据中的初始化前垃圾。
-类似地，在RCU read-side critical section之外
+类似地，在RCU 读侧临界区之外
 以任何方式加载这些指针都可能导致被指向的对象
 随时被释放。
 然而，如果指针仅用于测试而不进行解引用，
@@ -979,7 +976,7 @@ rcu_read_unlock();
 \co{rcu_read_lock()}、\co{srcu_read_lock()}或其他RCU读侧
 标记的保护。
 相比之下，\co{rcu_access_pointer()}原语不涉及
-\co{lockdep}，因此在RCU read-side critical section
+\co{lockdep}，因此在RCU 读侧临界区
 之外使用时不会引发\co{lockdep}警告。
 
 另一种不需要保护的情况是更新侧代码
@@ -1102,7 +1099,7 @@ Linux的\co{hlist}的一个变体名为\co{hlist_nulls}，
 	获取更新侧锁，然后重做搜索，
 	但这可能引入死锁。
 	另一种完全避免问题的方法是让读者
-	在RCU read-side critical section内搜索，
+	在RCU 读侧临界区内搜索，
 	并在连续更新之间等待RCU grace period。
 	一种折中方案是每$N$次更新等待一个RCU grace period，
 	对于某个合适的$N$值。
@@ -1321,7 +1318,7 @@ kfree(p);				\lnlbl[kfree]
 一个grace period将已过去，因此所有在
 \apik{list_replace_rcu()}之前开始的读取都将已完成。
 特别是，任何可能持有对\co{5,6,7}元素引用的读者
-都保证已退出其RCU read-side critical section，
+都保证已退出其RCU 读侧临界区，
 因此被禁止继续持有引用。
 因此，不再有任何读者持有对旧元素的引用，
 如\cref{fig:defer:RCU Replacement in Linked List}
@@ -1376,7 +1373,7 @@ Linux内核中绝大多数RCU使用依赖于
 停滞警告控制 &
 	\tco{rcu_cpu_stall_reset()} \\
 \midrule
-Callback检查 &
+回调检查 &
 	\tco{rcu_head_init()} \\
 &	\tco{rcu_head_after_call_rcu()} \\
 \midrule
@@ -1424,29 +1421,29 @@ lockdep支持 &
 它允许调用者在当前grace period的剩余时间内
 抑制RCU CPU停滞警告。
 RCU CPU停滞警告有助于定位
-RCU read-side critical section运行时间过长的情况，
+RCU 读侧临界区运行时间过长的情况，
 内核调试器等可以抑制它们是有用的，
 例如在遇到断点时。
 
-Callback检查由\apik{rcu_head_init()}和
+回调检查由\apik{rcu_head_init()}和
 \apik{rcu_head_after_call_rcu()}提供。
 前者在将\co{rcu_head}结构传递给\co{call_rcu()}之前
 对其调用，然后\co{rcu_head_after_call_rcu()}将
-检查callback是否已用指定函数调用。
+检查回调是否已用指定函数调用。
 
 对lockdep~\cite{JonathanCorbet2006lockdep}的支持包括
 \apik{rcu_read_lock_held()}、
 \apik{rcu_read_lock_bh_held()}、
 \apik{rcu_read_lock_sched_held()}和
 \apik{srcu_read_lock_held()}，
-每个在相应类型的RCU read-side critical section内
+每个在相应类型的RCU 读侧临界区内
 调用时返回\co{true}。
 
 \QuickQuiz{
 	为什么没有用于Tasks RCU的\co{rcu_read_lock_tasks_held()}？
 }\QuickQuizAnswer{
 	因为Tasks RCU没有读侧标记。
-	相反，Tasks RCU的read-side critical section
+	相反，Tasks RCU的读侧临界区
 	由自愿上下文切换界定。
 }\QuickQuizEnd
 
@@ -1461,7 +1458,7 @@ Callback检查由\apik{rcu_head_init()}和
 \apik{RCU_LOCKDEP_WARN()}在lockdep启用且
 其参数求值为\co{true}时发出警告。
 例如，\co{RCU_LOCKDEP_WARN(!rcu_read_lock_held())}
-在RCU read-side critical section之外调用时会发出警告。
+在RCU 读侧临界区之外调用时会发出警告。
 
 \apik{RCU_NONIDLE()}可用于强制RCU在执行
 作为唯一参数传入的语句时保持监视。
@@ -1472,7 +1469,7 @@ Callback检查由\apik{rcu_head_init()}和
 消除对\co{RCU_NONIDLE()}的需要。
 
 最后，\apik{rcu_sleep_check()}在RCU、RCU-bh或
-RCU-sched read-side critical section内调用时发出警告。
+RCU-sched 读侧临界区内调用时发出警告。
 
 \subsubsection{RCU的API可以在哪里使用？}
 \label{sec:defer:Where Can RCU's APIs Be Used?}
@@ -1602,24 +1599,25 @@ C++的\co{std::rcu_barrier()}自由函数。
 \subsubsection{那么，RCU\emph{到底}是什么？}
 \label{sec:defer:So; What is RCU Really?}
 
-在其核心，RCU不多不少就是一个支持
-插入的发布和订阅、等待所有RCU读者完成、
-以及维护多个版本的API。
-话虽如此，可以在RCU之上构建更高层的构造，
-包括\cref{sec:defer:RCU Usage}中列出的
-读写锁、引用计数和存在性保证构造。
-此外，我毫不怀疑Linux社区将继续
-发现RCU的有趣新用途，
-正如他们对内核中许多同步原语所做的那样。
+再次强调，RCU背后的核心概念不过是：
+更新者等待所有先前存在的读者完成，
+但既不阻塞新读者，也不一定会被新读者阻塞。
 
-当然，对RCU更完整的理解还应包括
-这些API可以做的所有事情。
+针对不同的RCU使用场景，会用不同的技术来扩展这一核心概念。
+最常见的使用场景增加了相应API：为插入提供发布和订阅支持，
+并为删除提供移除支持。
+其他使用场景也在RCU的核心概念之上构建，包括
+\cref{sec:defer:RCU Usage}中介绍的读写锁、引用计数、
+存在保证及其他机制。
+此外，我毫不怀疑Linux社区将继续
+发现RCU的有趣新用途——正如他们二十多年来所做的那样~\cite{PaulEMcKenney2008WhatIsRCUAPI,PaulEMcKenney2024RCUAPI}，
+也正如他们对内核中许多其他同步原语所做的那样。
 
 然而，对于许多人来说，对RCU的完整理解
 必须包括RCU实现的示例。
 \Cref{chp:app:``Toy'' RCU Implementations}因此展示了一系列
 复杂度和能力递增的"玩具"RCU实现，
 不过有些人可能更喜欢经典的
-``User-Level Implementations of Read-Copy
+``用户级 Implementations of Read-Copy
 Update''~\cite{MathieuDesnoyers2012URCU}。
 对于其他所有人，下一节给出了一些RCU用例的概述。

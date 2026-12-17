@@ -8,7 +8,7 @@
 
 推迟工作的策略可以追溯到有记载的历史之前。
 它偶尔被嘲笑为拖延，甚至是纯粹的懒惰。
-然而，在过去几十年中，工作者们已经认识到这种策略在简化和优化
+然而，在过去几十年中，人们已经认识到这种策略在简化和优化
 并行算法方面的价值~\cite{Kung80,
 HMassalinPhD,ValerieAurora2008Synthesis}。
 信不信由你，并行编程中的``懒惰''往往能在性能和可扩展性方面
@@ -19,13 +19,13 @@ HMassalinPhD,ValerieAurora2008Synthesis}。
 那些愿意并且能够阅读和理解本章的人将揭开许多秘密，包括：
 
 \begin{enumerate}
-\item	等待并发代码粗心开发者的引用计数陷阱。
+\item	等待着粗心的并发代码开发者的引用计数陷阱。
 \label{sec:defer:Mysteries reference-counting trap}
 \item	一种并发引用计数器，它不仅避免了这个陷阱，
 	而且还避免了昂贵的原子读-修改-写访问，
 	此外还避免了对所遍历数据结构的任何类型的写操作。
 \label{sec:defer:Mysteries hazard pointers}
-\item	被低估的受限形式的软件事务内存（transactional memory），
+\item	未受到充分重视的受限形式软件事务内存（software transactional memory），
 	在 Linux 内核中被大量使用。
 \label{sec:defer:Mysteries sequence locking}
 \item	一种同步原语，允许对并发更新的链式数据结构进行遍历，
@@ -40,7 +40,7 @@ HMassalinPhD,ValerieAurora2008Synthesis}。
 工作延迟的一般方法包括
 引用计数（\cref{sec:defer:Reference Counting}）、
 风险指针（\cref{sec:defer:Hazard Pointers}）、
-顺序锁（\cref{sec:defer:Sequence Locks}）、
+顺序锁（\cref{sec:defer:Sequence Locks}）
 和 RCU（\cref{sec:defer:Read-Copy Update (RCU)}）。
 最后，\cref{sec:defer:Which to Choose?}
 描述如何在本章涵盖的工作延迟方案中进行选择，
@@ -65,7 +65,7 @@ HMassalinPhD,ValerieAurora2008Synthesis}。
 	换句话说，这不是 OpenBSD、NetBSD，甚至也不是
 	FreeBSD，而是 Pre-BSD\@。}
 现代路由算法使用更复杂的数据结构，然而简单的算法有助于在
-直观的环境中突出并行性特有的问题。
+简单明了的场景中突出并行性特有的问题。
 
 我们进一步简化该算法，将搜索键从由源和目的 IP 地址及端口
 组成的四元组一直缩减为一个简单的整数。
@@ -76,8 +76,8 @@ HMassalinPhD,ValerieAurora2008Synthesis}。
 这个列表通常被频繁搜索且很少更新。
 在\cref{chp:Hardware and its Habits}中
 我们了解到，规避不便的物理定律（如光速有限和物质的原子本性）
-的最佳方法是对数据进行分区或依赖读多共享。
-本章将读多共享技术应用于 Pre-BSD 数据包路由。
+的最佳方法是对数据进行分区或依赖读多写少的共享。
+本章将读多写少共享技术应用于 Pre-BSD 数据包路由。
 
 \begin{figure}
 \centering

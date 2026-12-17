@@ -17,7 +17,7 @@
 	CPU 在该释放存储之前执行的所有内存引用指令的效果。
 	获取锁提供了类似的内存排序语义，
 	因此"获取加载"中有"获取"二字。
-	（另见"memory barrier"和"release store"。）
+	（另见"内存屏障"和"释放存储"。）
 \item[\IXGh{Address}{dependency}:]
 	加载指令返回的值被用于计算后续内存引用指令的地址。
 	地址依赖提供了弱内存排序，如
@@ -31,11 +31,11 @@
 	如果使用足够多的 CPU 来运行一个既有串行部分又有并发部分的任务，
 	那么性能和可扩展性将受到串行部分开销的限制。
 \item[\IXGalt{Associativity}{Cache associativity}:]
-	在一个给定的缓存中，当所有缓存行在该缓存中哈希值相同时，
-	能够同时容纳的缓存行数量。
-	一个每个可能的哈希值能容纳四个缓存行的缓存被称为
+	在一个给定的缓存中，当所有 cache line 在该缓存中哈希值相同时，
+	能够同时容纳的 cache line 数量。
+	一个每个可能的哈希值能容纳四个 cache line 的缓存被称为
 	"四路组相联"缓存，
-	而一个每个可能的哈希值只能容纳一个缓存行的缓存被称为
+	而一个每个可能的哈希值只能容纳一个 cache line 的缓存被称为
 	"直接映射"缓存。
 	一个相联度等于其容量的缓存被称为"全相联"缓存。
 	全相联缓存的优点是消除了相联度缺失，
@@ -70,7 +70,7 @@
 	但其中每个哈希桶（硬件术语称为"组"）
 	只能容纳有限数量的数据项。
 	每个缓存哈希桶能容纳的数据项数量被称为缓存的"相联度"。
-	这些数据项通常被称为"缓存行"，
+	这些数据项通常被称为"cache line（缓存行）"，
 	可以将其视为在 CPU 和内存之间流通的固定长度数据块。
 \item[\IXG{Cache Coherence}:]
 	大多数现代 SMP 机器的一个特性，即所有 CPU 将观察到
@@ -88,19 +88,19 @@
 \item[\IXG{Cache Geometry}:]
 	缓存的大小和相联度被称为其几何参数。
 	每个缓存可以被看作一个二维数组，
-	行是具有相同哈希值的缓存行（"组"），
-	列是每个缓存行具有不同哈希值的缓存行（"路"）。
+	行是具有相同哈希值的 cache line（"组"），
+	列是每个 cache line 具有不同哈希值的 cache line（"路"）。
 	给定缓存的相联度是其列数
 	（因此得名"路"——一个二路组相联缓存有两个"路"），
 	缓存的大小是其行数乘以列数。
 \item[\IXG{Cache Line}:]
 	(1) 在 CPU 和内存之间流通的数据单元，
 	通常大小为中等的 2 的幂次方。
-	典型的缓存行大小范围从 16 到 256 字节。 \\
-	(2) CPU 缓存中能够容纳一个缓存行单元数据的物理位置。 \\
-	(3) 内存中能够容纳一个缓存行单元数据并且在缓存行边界对齐的物理位置。
-	例如，在具有 256 字节缓存行的系统上，
-	内存中缓存行第一个字的地址将以 0x00 结尾。
+	典型的 cache line 大小范围从 16 到 256 字节。 \\
+	(2) CPU 缓存中能够容纳一个 cache line 单元数据的物理位置。 \\
+	(3) 内存中能够容纳一个 cache line 单元数据并且在 cache line 边界对齐的物理位置。
+	例如，在具有 256 字节 cache line 的系统上，
+	内存中 cache line 第一个字的地址将以 0x00 结尾。
 \item[\IXG{Cache Miss}:]
 	当 CPU 需要的数据不在该 CPU 的缓存中时，就会发生缓存缺失。
 	数据缺失可能有多种原因，包括：
@@ -114,9 +114,9 @@
 		与讨论软件缓存时"桶"一词的用法相同。}
 	容量的数据（"相联度"缺失），
 	\item 自该 CPU 上次访问以来，其他 CPU 已写入该数据
-	（或同一缓存行中的其他数据）
+	（或同一 cache line 中的其他数据）
 	（"通信"缺失），或者
-	\item 该 CPU 试图写入一个当前为只读的缓存行，
+	\item 该 CPU 试图写入一个当前为只读的 cache line，
 	可能是因为该行在其他 CPU 的缓存中有副本
 	（"写"缺失）。
 	\end{enumerate*}
@@ -144,10 +144,10 @@
 	使得给定线程对该组临界区的访问权限仅基于当前占用
 	该组临界区的线程集合，
 	而不基于该线程打算访问的数据。
-	代码锁定程序的可扩展性受到代码的限制；
+	代码锁程序的可扩展性受到代码的限制；
 	增加数据集的大小通常不会提高可扩展性
 	（实际上，通常会因增加"锁竞争"而\emph{降低}可扩展性）。
-	与"data locking"对比。
+	与"数据锁"对比。
 \item[\IXG{Combinatorial Explosion}:]
 	表示随着问题规模增大，形式化验证工具必须分析的
 	执行数量呈指数增长。
@@ -155,10 +155,10 @@
 	表示当给定的代码片段被分割时，形式化验证工具
 	必须分析的执行数量呈指数减少。
 \item[\IXGalth{Communication Miss}{communication}{cache miss}:]
-	由于自该 CPU 上次访问以来其他 CPU 已写入该缓存行
+	由于自该 CPU 上次访问以来其他 CPU 已写入该 cache line
 	而导致的缓存缺失。
 \item[\IXG{Concurrent}:]
-	在本书中，是 parallel 的同义词。
+	在本书中，是"并行"的同义词。
 	请参见
 	\cref{sec:app:questions:What is the Difference Between ``Concurrent'' and ``Parallel''?}
 	（\cpageref{sec:app:questions:What is the Difference Between ``Concurrent'' and ``Parallel''?} 页）
@@ -198,16 +198,16 @@
 	都有自己的锁。
 	如果每个线程使用的是数据结构的不同实例，
 	则所有线程可以同时执行在该组临界区中。
-	数据锁定的优点是随着数据实例数量的增长，
+	数据锁的优点是随着数据实例数量的增长，
 	可以自动扩展到更多的 CPU。
-	与"code locking"对比。
+	与"代码锁"对比。
 \item[\IXG{Data Race}:]
 	一种竞态条件，其中多个 CPU 或线程并发访问一个变量，
 	且其中至少一个访问是存储操作，
 	至少一个访问是普通访问。
 	需要注意的是，虽然数据竞争的存在通常表明存在错误，
 	但数据竞争的不存在绝不意味着没有错误。
-	（参见"Plain access"和"Race condition"。）
+	（参见"Plain access"和"竞态条件"。）
 \item[\IXG{Deadlock}:]
 	一种故障模式，其中若干线程中的每一个都无法取得进展，
 	直到其他线程取得进展。
@@ -219,7 +219,7 @@
 	一种前进保证，在没有故障的情况下，
 	至少一个线程在有限时间段内取得进展。
 \item[\IXGh{Direct-Mapped}{Cache}:]
-	只有一路的缓存，因此对于给定的哈希值只能容纳一个缓存行。
+	只有一路的缓存，因此对于给定的哈希值只能容纳一个 cache line。
 \item[\IXG{Efficiency}:]
 	有效性的度量，通常表示为实际达到的某个指标
 	与某个最大值之间的比率。
@@ -235,21 +235,21 @@
 \item[Epoch-Based Reclamation (EBR):]\glsuseriii{ebr}
 	一种由 \ppl{Keir}{Fraser} 提出的 \acr{rcu} 实现风格~\cite{KeirAnthonyFraserPhD,UCAM-CL-TR-579,KeirFraser2007withoutLocks}。
 \item[\IXG{Existence Guarantee}:]
-	存在性保证由一种同步机制提供，
+	存在保证由一种同步机制提供，
 	该机制在保证持续期间防止给定的动态分配对象被释放。
 	例如，\acr{rcu} 在 \acr{rcu} 读侧临界区持续期间
-	提供存在性保证。
+	提供存在保证。
 	类型安全内存提供了类似但严格更弱的保证。
 \item[\IXGh{Exclusive}{Lock}:]
-	排他锁是一种互斥机制，
+	互斥锁是一种互斥机制，
 	在受该锁保护的临界区集合中一次只允许一个线程进入。
 \item[\IXG{False Sharing}:]
 	如果两个 CPU 各自频繁写入一对数据项中的一个，
-	但这对数据项位于同一缓存行中，
-	该缓存行将被反复无效化，
+	但这对数据项位于同一 cache line 中，
+	该 cache line 将被反复无效化，
 	在两个 CPU 的缓存之间来回"乒乓"。
 	这是"缓存颠簸"的常见原因，
-	也称为"缓存行弹跳"（后者在 Linux 社区中最为常用）。
+	也称为"cache line 弹跳"（后者在 Linux 社区中最为常用）。
 	伪共享可以极大地降低性能和可扩展性。
 \item[\IXG{Forward-Progress Guarantee}:]
 	保证在指定条件下执行将以一定速率前进的算法或程序。
@@ -269,22 +269,22 @@
 \item[\IXGh{Fully Associative}{Cache}:]
 	全相联缓存只包含一个组，
 	因此它可以容纳适合其容量的任意内存子集。
-\item[\IXG{Grace Period}:]
-	宽限期是任意连续的时间间隔，在此期间，
+\item[\IXG{grace period}:]
+	grace period（宽限期）是任意连续的时间间隔，在此期间，
 	任何在该间隔开始之前开始的 \acr{rcu} 读侧临界区
 	都已在该间隔结束之前完成。
-	许多 \acr{rcu} 实现将宽限期定义为一个时间间隔，
-	在此期间每个线程至少经过了一个静默状态。
-	由于 \acr{rcu} 读侧临界区按定义不能包含静默状态，
+	许多 \acr{rcu} 实现将 grace period 定义为一个时间间隔，
+	在此期间每个线程至少经过了一个静止状态。
+	由于 \acr{rcu} 读侧临界区按定义不能包含静止状态，
 	这两个定义几乎总是可以互换的。
 \item[Hardware Transactional Memory (HTM):]\glsuseriii{htm}
 	基于为此目的提供的硬件指令的事务内存系统，
 	如 \cref{sec:future:Hardware Transactional Memory}
 	中所述。
-	（参见"Transactional memory"。）
+	（参见"事务内存"。）
 \item[\IXG{Hazard Pointer}:]
 	引用计数的可扩展对应物，其中对象的引用计数
-	由引用该对象的特殊危险指针的数量隐式表示。
+	由引用该对象的特殊风险指针的数量隐式表示。
 \item[\IXG{Heisenbug}:]
 	一种对时序敏感的错误，当你添加打印语句或跟踪代码
 	试图追踪它时，它就消失了。
@@ -297,7 +297,7 @@
 	从而在添加线程时获得巨大的超线性加速比
 	（假设有足够的 CPU 可用）。
 \item[\IXG{Immutable}:]
-	在本书中，是 read-mostly 的同义词。
+	在本书中，是"读多"的同义词。
 \item[Inter-Processor Interrupt (IPI):]\glsuseriii{ipi}
 	处理器间中断，即由 CPU 而非 I/O 设备发送的中断。
 	IPI 在 Linux 内核中被大量使用，例如，
@@ -319,7 +319,7 @@
 	参见 ``Inter-Processor Interrupt (IPI)''。
 \item[IRQ:]\glsuseriii{irq}
 	中断请求（Interrupt request），在 Linux 内核社区中
-	常被用作"中断"的缩写，如"irq handler"。
+	常被用作"中断"的缩写，如"irq 处理程序"。
 \item[\IXG{Latency}:]
 	给定操作完成所需的挂钟时间。
 \item[\IXG{Linearizable}:]
@@ -331,7 +331,7 @@
 \item[\IXG{Livelock}:]
 	一种故障模式，其中若干线程中的每一个都能执行，
 	但一系列反复失败的操作阻止了任何线程取得有用的前进进展。
-	例如，不正确地使用条件锁定
+	例如，不正确地使用条件加锁
 	（例如 Linux 内核中的 \co{spin_trylock()}）
 	可能导致活锁。
 	更多信息请参见
@@ -339,7 +339,7 @@
 \item[\IXG{Lock}:]
 	一种可用于保护临界区的软件抽象，
 	因此是"互斥机制"的一个例子。
-	"排他锁"在受该锁保护的临界区集合中一次只允许一个线程进入，
+	"互斥锁"在受该锁保护的临界区集合中一次只允许一个线程进入，
 	而"读写锁"允许任意数量的读线程，
 	或仅一个写线程进入受该锁保护的临界区集合。
 	（需要明确的是，如果有一个写线程在给定读写锁的
@@ -372,7 +372,7 @@
 	一种编译器指令，可能还包含特殊的内存屏障指令。
 	内存屏障的目的是将在内存屏障之前执行的内存引用指令
 	排序到在内存屏障之后执行的指令之前。
-	（另见"read memory barrier"和"write memory barrier"。）
+	（另见"read 内存屏障"和"write 内存屏障"。）
 \item[\IXG{Memory Consistency}:]
 	一组属性，对多组变量的访问看起来发生的顺序施加约束。
 	内存一致性模型的范围从顺序一致性
@@ -382,15 +382,15 @@
 	具有已修改（modified）、独占（exclusive）、
 	共享（shared）和无效（invalid）（MESI）状态的
 	缓存一致性协议，
-	因此该协议以给定缓存中缓存行可以采取的状态命名。
+	因此该协议以给定缓存中 cache line 可以采取的状态命名。
 	已修改的行最近被该 CPU 写入，
 	并且是对应内存位置当前值的唯一代表。
-	独占缓存行未被写入，但该 CPU 有权随时写入它，
+	独占 cache line 未被写入，但该 CPU 有权随时写入它，
 	因为该行保证不会被复制到任何其他 CPU 的缓存中
 	（尽管主存中的对应位置是最新的）。
-	共享缓存行（可能）在某些其他 CPU 的缓存中有副本，
-	这意味着该 CPU 在写入此缓存行之前必须与其他 CPU 交互。
-	无效缓存行不包含任何值，
+	共享 cache line（可能）在某些其他 CPU 的缓存中有副本，
+	这意味着该 CPU 在写入此 cache line 之前必须与其他 CPU 交互。
+	无效 cache line 不包含任何值，
 	而是代表缓存中的"空位"，
 	可以从内存中加载数据到其中。
 \item[\IXGaltr{Moore's Law}{Moore's Law}:]
@@ -416,7 +416,7 @@
 	它允许你对禁用中断运行的代码进行分析。
 \item[\IXG{Non-Blocking}:]
 	一组学术前进保证，包括
-	有界人口无关无等待、
+	有界且与线程数无关的无等待、
 	有界无等待、
 	无等待、
 	无锁、
@@ -439,7 +439,7 @@
 \item[NUCA:]\glsuseriii{nuca}
 	非统一缓存架构（Non-uniform cache architecture），
 	其中多组 CPU 共享缓存和/或存储缓冲区。
-	因此，同一组中的 CPU 之间交换缓存行的速度
+	因此，同一组中的 CPU 之间交换 cache line 的速度
 	比与其他组中的 CPU 交换要快得多。
 	由具有硬件线程的 CPU 组成的系统通常具有 NUCA 架构。
 \item[NUMA:]\glsuseriii{numa}
@@ -468,7 +468,7 @@
 	例如，锁的获取和释放通常被认为是开销，
 	具体来说是同步开销。
 \item[\IXG{Parallel}:]
-	在本书中，是 concurrent 的同义词。
+	在本书中，是"并发"的同义词。
 	请参见
 	\cref{sec:app:questions:What is the Difference Between ``Concurrent'' and ``Parallel''?}
 	（\cpageref{sec:app:questions:What is the Difference Between ``Concurrent'' and ``Parallel''?} 页）
@@ -502,23 +502,23 @@
 \item[\IXG{Quiescent State}:]
 	在 \acr{rcu} 中，代码中不可能持有对 \acr{rcu} 保护数据结构的引用的点，
 	通常是 \acr{rcu} 读侧临界区之外的任何点。
-	所有线程都至少各经过一个静默状态的任何时间间隔
-	被称为"宽限期"。
+	所有线程都至少各经过一个静止状态的任何时间间隔
+	被称为"grace period"。
 \item[Quiescent-State-Based Reclamation (QSBR):]\glsuseriii{qsbr}
-	一种以显式静默状态为特征的 \acr{rcu} 实现风格。
+	一种以显式静止状态为特征的 \acr{rcu} 实现风格。
 	在 \acr{qsbr} 实现中，读侧标记
 	（Linux 内核中的 \co{rcu_read_lock()} 和 \co{rcu_read_unlock()}）
 	是空操作~\cite{McKenney98,Slingwine95}。
 	软件其他部分的钩子（例如 Linux 内核调度器）
-	提供静默状态。
+	提供静止状态。
 \item[\IXG{Race Condition}:]
 	多个 CPU 或线程可以交互的任何情况，
 	尽管该术语通常在此类交互不希望发生的情况下使用。
-	（参见"Data race"。）
+	（参见"数据竞争"。）
 \item[\IXGaltr{RCU-Protected Data}{RCU-protected data}:]
 	一块动态分配的内存，其释放将被延迟，
 	使得从不再有任何 \acr{rcu} 读者可访问的指向该块的指针的时刻
-	到该块被释放的时刻之间会经过一个 \acr{rcu} 宽限期。
+	到该块被释放的时刻之间会经过一个 \acr{rcu} grace period。
 	这确保在该块被释放时没有 \acr{rcu} 读者能够访问它。
 \item[\IXGaltr{RCU-Protected Pointer}{RCU-protected pointer}:]
 	指向 \acr{rcu} 保护数据的指针。
@@ -532,7 +532,7 @@
 \item[\IXGalthmr{RCU Read-Side Critical Section}{RCU read-side}{critical section}:]
 	受 \acr{rcu} 保护的代码段，例如以
 	\co{rcu_read_lock()} 开始并以 \co{rcu_read_unlock()} 结束。
-	（参见"Read-side critical section"。）
+	（参见"读侧临界区"。）
 \item[Read-Copy Update (RCU):]\glsuseriii{rcu}
 	一种同步机制，可以被视为读写锁或引用计数的替代品。
 	RCU 为读者提供极低的开销访问，
@@ -545,18 +545,18 @@
 	要么可以避免（如 Linux 内核的 System V IPC 实现）。
 \item[\IXGh{Read}{Memory Barrier}:]
 	仅保证影响加载指令排序的内存屏障，即从内存的读取。
-	（另见"memory barrier"和"write memory barrier"。）
+	（另见"内存屏障"和"write 内存屏障"。）
 \item[\IXGalth{Read Miss}{read}{cache miss}:]
-	由于相应的 CPU 试图读取或写入其缓存中不存在的缓存行
+	由于相应的 CPU 试图读取或写入其缓存中不存在的 cache line
 	而导致的缓存缺失。
-	请注意，缓存行通常大于机器字，
-	因此存储指令必须读取整个缓存行才能写入其中的一部分。
+	请注意，cache line 通常大于机器字，
+	因此存储指令必须读取整个 cache line 才能写入其中的一部分。
 \item[\IXG{Read Mostly}:]
 	读多数据（顾名思义）很少被更新。
 	然而，它可能在任何时候被更新。
 \item[\IXG{Read Only}:]
-	只读数据（顾名思义）除了初始化时间之外从不更新。
-	在本书中，是 immutable 的同义词。
+	只读数据（顾名思义）除了在时间之初的初始化之外从不更新。
+	在本书中，是不可变的同义词。
 \item[\IXGh{Read-Side}{Critical Section}:]
 	由某种读写同步机制以读方式获取保护的代码段。
 	例如，如果一组临界区由给定全局读写锁的读获取保护，
@@ -564,7 +564,7 @@
 	则第一组临界区将是该锁的读侧临界区。
 	任意数量的线程可以同时执行读侧临界区，
 	但前提是没有线程正在执行写侧临界区中的任何一个。
-	（另见"RCU read-side critical section"。）
+	（另见"RCU 读侧临界区"。）
 \item[\IXGh{Reader-Writer}{Lock}:]
 	读写锁是一种互斥机制，
 	允许任意数量的读线程或仅一个写线程
@@ -579,7 +579,7 @@
 	还必须在给定的时间内获得该结果的情况。
 \item[\IXG{Reference Count}:]
 	跟踪给定对象或实体的用户数量的计数器。
-	引用计数提供存在性保证，有时用于实现垃圾收集器。
+	引用计数提供存在保证，有时用于实现垃圾收集器。
 \item[\IXG{Release Store}:]
 	具有释放语义的内存写入操作。
 	通常的用法是将获取加载与释放存储配对使用，
@@ -588,7 +588,7 @@
 	CPU 在该释放存储之前执行的所有内存引用指令的效果。
 	释放锁提供了类似的内存排序语义，
 	因此"释放存储"中有"释放"二字。
-	（另见"acquire load"和"memory barrier"。）
+	（另见"获取加载"和"内存屏障"。）
 \item[\IXG{Scalability}:]
 	衡量给定系统能够多有效地利用额外资源的指标。
 	对于并行计算，额外的资源通常是额外的 CPU。
@@ -601,7 +601,7 @@
 \item[Software Transactional Memory (HTM):]\glsuseriii{stm}
 	一种能够在没有特殊硬件支持的计算机系统上运行的
 	事务内存系统。
-	（参见"Transactional memory"。）
+	（参见"事务内存"。）
 \item[\IXG{Starvation}:]
 	至少一个 CPU 或线程由于一系列不幸的资源分配决策
 	而无法取得进展的状态，如
@@ -614,7 +614,7 @@
 	每个线程都在有限时间段内取得进展。
 \item[\IXG{Store Buffer}:]
 	给定 CPU 使用的一小组内部寄存器，
-	用于在对应的缓存行正在传输到该 CPU\@ 时
+	用于在对应的 cache line 正在传输到该 CPU\@ 时
 	记录待处理的存储操作。
 	也称为"存储队列"。
 \item[\IXG{Store Forwarding}:]
@@ -634,7 +634,7 @@
 \item[\IXG{Synchronization}:]
 	避免 CPU 或线程之间破坏性交互的手段。
 	同步机制包括原子 RMW 操作、内存屏障、
-	锁、引用计数、危险指针、序列锁、
+	锁、引用计数、风险指针、序列锁、
 	RCU、非阻塞同步和事务内存。
 \item[\IXG{Teachable}:]
 	教师认为自己完全理解并因此乐于教授的
@@ -642,7 +642,7 @@
 \item[\IXG{Throughput}:]
 	以每单位时间完成的工作项为特征的性能指标。
 \item[Transactional Lock Elision (TLE):]\glsuseriii{tle}
-	使用事务内存来模拟锁定。
+	使用事务内存来模拟加锁。
 	同步改为通过对要由锁保护的数据的冲突访问来进行。
 	在某些情况下，这可以提高性能，
 	因为 TLE 避免了对锁字的
@@ -659,7 +659,7 @@
 	但重新分配的对象保证是兼容类型的。
 	在 Linux 内核中，类型安全内存在 \acr{rcu} 读侧临界区内
 	为从标有 \co{SLAB_TYPESAFE_BY_RCU} 标志的 slab 分配的内存提供。
-	严格更强的存在性保证还防止受保护对象被释放。
+	严格更强的存在保证还防止受保护对象被释放。
 \item[Unbounded Transactional Memory (UTM):]\glsuseriii{utm}
 	基于为此目的提供的硬件指令的事务内存系统，
 	但具有特殊的硬件或软件能力，
@@ -667,7 +667,7 @@
 	这样的系统至少可以部分避免
 	\cref{sec:future:Transaction-Size Limitations}
 	中指出的 HTM 事务大小限制。
-	（参见"Hardware transactional memory"。）
+	（参见"硬件事务内存"。）
 \item[\IXG{Unfairness}:]
 	至少一个 CPU 或线程的进展因一系列不幸的资源分配决策
 	而受到阻碍的状态，如
@@ -685,17 +685,17 @@
 \item[\IXG{Wait Free}:]
 	一种前进保证，其中每个线程都在有限时间段内取得进展。
 \item[\IXGalth{Warm-up Miss}{warm-up}{cache miss}:]
-	由于对应的缓存行从未在对应 CPU 的缓存中存在过
+	由于对应的 cache line 从未在对应 CPU 的缓存中存在过
 	而导致的缓存缺失。
 	在基准测试中，可以通过在测量阶段之前
 	用几次预测量阶段的基准测试迭代来预热缓存，
 	从而避免预热缺失。
 \item[\IXGh{Write}{Memory Barrier}:]
 	仅保证影响存储指令排序的内存屏障，即对内存的写入。
-	（另见"memory barrier"和"read memory barrier"。）
+	（另见"内存屏障"和"read 内存屏障"。）
 \item[\IXGalth{Write Miss}{write}{cache miss}:]
-	由于相应的 CPU 试图写入一个只读缓存行而导致的缓存缺失，
-	例如由于该缓存行在其他 CPU 的缓存中有副本。
+	由于相应的 CPU 试图写入一个只读 cache line 而导致的缓存缺失，
+	例如由于该 cache line 在其他 CPU 的缓存中有副本。
 \item[\IXG{Write Mostly}:]
 	写多数据（再次顾名思义）被频繁更新。
 \item[\IXGh{Write-Side}{Critical Section}:]

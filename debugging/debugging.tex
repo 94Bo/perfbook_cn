@@ -229,7 +229,7 @@ Bug来自开发者。
 	才有机会生成高质量的测试。
 
 	当然，节省破坏性工作的一种方法是在手边有待测源代码的情况下
-	生成测试，这称为白盒测试（white-box testing，相对于黑盒测试black-box testing）。
+	生成测试，这称为白盒测试（white-box testing，相对于黑盒测试（black-box testing））。
 	然而，这并非万能药：
 	你会发现，你的思维很容易被程序能处理的内容所限制，
 	从而无法生成真正具有破坏性的输入。
@@ -392,7 +392,7 @@ chp:Tools of the Trade}为你提供了
 	恰恰是被检验的代码包含了预期的bug集合！
 
 	正确性的替代定义则聚焦于缺少有问题的属性，
-	例如，证明软件没有use-after-free bug、
+	例如，证明软件没有释放后使用（use-after-free）bug、
 	没有\co{NULL}指针解引用、没有数组越界引用等等。
 	不要误解，发现和消除这些类别的bug可以非常有用。
 	但事实仍然是，缺少某些类别的bug
@@ -477,7 +477,7 @@ chp:Tools of the Trade}为你提供了
 即密集的测试。
 例如，非常多的人测试Linux内核。
 有些人在补丁提交时就测试它们，也许包括你的补丁。
-其他人测试-next树，这很有帮助，但从你编写补丁到它出现在-next树中，
+其他人测试 -next 树，这很有帮助，但从你编写补丁到它出现在 -next 树中，
 可能会有几周甚至几个月的延迟，届时补丁在你脑中就不会那么新鲜了。
 还有一些人测试维护者的树，通常也有类似的时间延迟。
 
@@ -528,9 +528,9 @@ chp:Tools of the Trade}为你提供了
 来最小化运行时数据收集的开销。
 Linux内核中的一个例子是
 "trace events"~\cite{StevenRostedt2010perfTraceEventP1,StevenRostedt2010perfTraceEventP2,StevenRostedt2010perfTraceEventP3,StevenRostedt2010perfHP+DeathlyMacros}，
-它使用每CPU缓冲区来允许以极低的开销收集数据。
+它使用per-CPU缓冲区来允许以极低的开销收集数据。
 即便如此，启用追踪有时也会改变时序，
-足以隐藏bug，导致\emph{Heisenbug}，这在
+足以隐藏bug，导致\emph{海森bug}（heisenbug），这在
 \cref{sec:debugging:Probability and Heisenbugs}
 特别是\cref{sec:debugging:Hunting Heisenbugs}中讨论。
 在内核中，BPF可以在内核中进行数据缩减，减少
@@ -539,7 +539,7 @@ Linux内核中的一个例子是
 一个好的起点是Brendan Gregg的博客。\footnote{
 	\url{http://www.brendangregg.com/blog/}}
 
-即使你避免了Heisenbug，其他陷阱仍在等着你。
+即使你避免了海森bug，其他陷阱仍在等着你。
 例如，虽然机器确实无所不知，
 但它知道的信息几乎总是远超你脑子所能容纳的。
 因此，高质量的测试套件通常配有精妙的脚本来分析大量的输出。
@@ -553,7 +553,7 @@ Linux内核中的一个例子是
 
 追踪的另一个问题，特别是\co{printk()}调用的问题，
 是它们的开销可能使其无法在生产环境中使用。
-在这种情况下，断言（assertion）可能会有帮助。
+在这种情况下，断言可能会有帮助。
 
 \section{断言}
 \label{sec:debugging:Assertions}
@@ -561,7 +561,7 @@ Linux内核中的一个例子是
 \epigraph{一个人只有停止提问，才会真正变成傻瓜。}
 	 {Charles P. Steinmetz}
 
-断言（assertion）通常以下列方式实现：
+断言通常以下列方式实现：
 
 \begin{VerbatimN}
 if (something_bad_is_happening())
@@ -609,7 +609,7 @@ if (something_bad_is_happening())
 KCSAN有相当高的误报率，特别是从那些将C语言视为
 带有额外语法的汇编语言的开发者的角度来看。
 因此KCSAN提供了一个\co{data_race()}构造来豁免
-已知良性的\IXpl{data race}，以及\co{ASSERT_EXCLUSIVE_ACCESS()}
+已知良性的数据竞争（\IXpl{data race}），以及\co{ASSERT_EXCLUSIVE_ACCESS()}
 和\co{ASSERT_EXCLUSIVE_WRITER()}断言来显式检查数据
 竞争~\cite{MarcoElver2020FearDataRaceDetector1,MarcoElver2020FearDataRaceDetector2}。
 
@@ -641,7 +641,7 @@ sparse静态分析器~\cite{JonathanCorbet2004sparse}
 \item	从过长的常量接收赋值。
 \item	空的\co{switch}语句。
 \item	不匹配的锁获取和释放原语。
-\item	对每CPU原语的误用。
+\item	对per-CPU原语的误用。
 \item	在非RCU指针上使用RCU原语，反之亦然。
 \end{enumerate}
 
@@ -955,7 +955,7 @@ Linux内核社区的审查过程很可能有改进的空间：
 \section{概率与海森bug}
 \label{sec:debugging:Probability and Heisenbugs}
 %
-\epigraph{Heisenbug和印象派艺术都是这样：你靠得越近，看到的反而越少。}
+\epigraph{海森bug和印象派艺术都是这样：你靠得越近，看到的反而越少。}
 	 {佚名}
 
 你的并行程序有时候会失败。
@@ -978,6 +978,10 @@ Linux内核社区的审查过程很可能有改进的空间：
 永恒问题的答案是什么？
 
 不幸的是，诚实的回答是需要无限量的测试才能获得绝对的确定性。
+事实上，那些认为停机问题~\cite{AlanMTuring1937HaltingProblem,GeoffreyKPullum2000HaltingProblem}会影响真实系统的人可能主张，
+即使进行可数无限小时的测试也仍然不够。
+不过，我们还是坚持下去吧，并且可以放心：
+所有真实系统都是有限状态机，因此不在停机问题的适用范围之内。
 
 \QuickQuiz{
 	假设你有大量的系统可供使用。
@@ -1183,7 +1187,7 @@ Linux内核社区的审查过程很可能有改进的空间：
 使测试运行更快并使故障更容易发生是开发高度可靠软件的基本技能。
 这些技能将在\cref{sec:debugging:Hunting Heisenbugs}中涵盖。
 
-\subsection{离散测试统计的近似使用}
+\subsection{离散测试的统计滥用}
 \label{sec:debugging:Statistics Abuse for Discrete Testing}
 
 但假设你有一个连续测试，大约每十小时失败三次，
@@ -1219,7 +1223,7 @@ Theory and Its Applications"~\cite{Feller58}，而更直观的推导
 
 让我们使用泊松分布来重新处理
 \cref{sec:debugging:Statistics Abuse for Discrete Testing}中的例子。
-回忆一下，这个例子涉及对一个每小时30\pct\ 失败率的bug的修复。
+回忆一下，这个例子涉及对一个每小时失败率30\pct\ 的bug的所谓修复。
 如果我们需要99\pct\ 的把握确认修复确实降低了失败率，
 需要多长时间的无错误测试运行？
 在这种情况下，$m$为零，因此
@@ -1430,42 +1434,42 @@ $1.2 \times 10^{-8}$，换句话说，我们有很高的置信度
 \subsection{追踪海森bug}
 \label{sec:debugging:Hunting Heisenbugs}
 
-这一思路也有助于解释海森bug（Heisenbug）：
+这一思路也有助于解释海森bug：
 添加追踪和断言可以轻易减小bug出现的概率，
 这就是为什么极其轻量的追踪和断言机制
 如此至关重要。
 
-"Heisenbug"一词的灵感来自量子物理学中的\pplsur{Weiner}{Heisenberg}
-\IX{Uncertainty Principle}，该原理指出
+"海森bug（\IXB{heisenbug}）"一词的灵感来自量子物理学中的\pplsur{Weiner}{Heisenberg}
+不确定性原理（\IX{Uncertainty Principle}），该原理指出
 不可能在任何给定时间点同时精确计量一个粒子的位置和速度~\cite{WeinerHeisenberg1927Uncertain}。
 任何试图更精确测量该粒子位置的手段，都会
 导致其速度的不确定性增加，反之亦然。
 类似的效果也出现在海森bug上：试图追踪海森bug，
 会根本性地改变其症状，甚至导致bug不再出现。\footnote{
-	"Heisenbug"一词其实是用词不当，因为大多数Heisenbug
+	"海森bug"一词其实是用词不当，因为大多数海森bug
 	完全可以用经典物理学中的\emph{观察者效应}来解释。
 	尽管如此，这个名字已经约定俗成。}
 当然，添加调试开销有时确实会使bug更容易出现。
-但开发者更可能记住Heisenbug消失的挫败感，
+但开发者更可能记住海森bug消失的挫败感，
 而不是bug变得更容易复现时的喜悦！
 
 既然物理学启发了这个问题的命名，那么
 物理学也应该启发解决方案，这才公平。
 幸运的是，粒子物理学能够胜任这项任务：
-为什么不创建一个\IXBhy{anti-}{heisenbug}来湮灭Heisenbug呢？
-或者，更准确地说，湮灭Heisenbug中的"Heisen"性质？
-虽然为给定的Heisenbug构造一个anti-heisenbug
+为什么不创建一个反海森bug（\IXBhy{anti-}{heisenbug}）来湮灭海森bug呢？
+或者，更准确地说，湮灭海森bug中的"海森"性质？
+虽然为给定的海森bug构造一个反海森bug
 更像是一门艺术而不是科学，但以下各节描述了多种方法来实现这一点：
 
 \begin{enumerate}
-\item	在容易竞争的区域添加延迟（\cref{sec:debugging:Add Delay}）。
+\item	在容易发生竞态的区域添加延迟（\cref{sec:debugging:Add Delay}）。
 \item	增加工作负载强度
 	（\cref{sec:debugging:Increase Workload Intensity}）。
 \item	隔离可疑子系统
 	（\cref{sec:debugging:Isolate Suspicious Subsystems}）。
 \item	使罕见事件不再罕见
 	（\cref{sec:debugging:Make Rare Events Less Rare}）。
-\item	计算险些发生的情况（\cref{sec:debugging:Count Near Misses}）。
+\item	统计险些发生的情况（\cref{sec:debugging:Count Near Misses}）。
 \item	主动追踪技术
 	（\cref{sec:debugging:Proactive Hunting Techniques}）。
 \end{enumerate}
@@ -1477,13 +1481,13 @@ $1.2 \times 10^{-8}$，换句话说，我们有很高的置信度
 
 考虑\cref{sec:count:Why Isn't Concurrent Counting Trivial?}中的有损计数代码。
 添加\co{printf()}语句很可能会大大减少甚至消除丢失的计数。
-然而，将加载-加-存储序列转换为加载-加-延迟-存储序列
+然而，将load-add-store序列转换为load-add-delay-store序列
 将大大增加丢失计数的发生率（试试看！）。
-一旦你发现了一个涉及\IX{race condition}的bug，
-通常可以通过以这种方式添加延迟来创建一个anti-heisenbug。
+一旦你发现了一个涉及竞态条件（\IX{race condition}）的bug，
+通常可以通过以这种方式添加延迟来创建一个反海森bug。
 
-当然，这就引出了一个前提问题：如何首先找到竞态条件（race condition）。
-虽然极其幸运的开发者可能在添加调试代码时偶然创建基于延迟的anti-heisenbug，
+当然，这就引出了一个前提问题：如何首先找到竞态条件。
+虽然极其幸运的开发者可能在添加调试代码时偶然创建基于延迟的反海森bug，
 但这在总体上是一门暗黑艺术。
 不过，也有一些方法可以帮你找到竞态条件。
 
@@ -1533,7 +1537,7 @@ $1.2 \times 10^{-8}$，换句话说，我们有很高的置信度
 软件配置的一个重要方面是其修改历史，
 这就是为什么\co{git bisect}如此有用的原因。
 对修改历史进行二分搜索可以提供关于
-Heisenbug性质方面有价值的线索，在这种情况下，大概是通过定位一个显示软件对添加
+海森bug性质的非常有价值的线索，在这种情况下，大概是通过定位一个显示软件对添加
 或移除给定延迟产生响应变化的提交来实现的。
 
 \QuickQuiz{
@@ -1564,8 +1568,8 @@ Heisenbug性质方面有价值的线索，在这种情况下，大概是通过�
 
 通常情况下，给定的测试套件对特定子系统施加的
 压力相对较低，以至于时序上的一点微小变化
-就能使Heisenbug消失。
-在这种情况下，创建anti-heisenbug的一种方法是增加
+就能使海森bug消失。
+在这种情况下，创建反海森bug的一种方法是增加
 工作负载强度，这很有可能增加bug出现的概率。
 如果概率增加到足够高，就可能在
 添加轻量级诊断（如追踪）的同时不会导致bug消失。
@@ -1588,7 +1592,7 @@ Heisenbug性质方面有价值的线索，在这种情况下，大概是通过�
 \end{enumerate}
 
 然而，一般来说bug位于特定的子系统中，
-而程序的结构限制了能够对该子系统施加的压力量。
+而程序的结构限制了能够对该子系统施加的压力。
 下一节将解决这个问题。
 
 \subsubsection{隔离可疑子系统}
@@ -1596,7 +1600,7 @@ Heisenbug性质方面有价值的线索，在这种情况下，大概是通过�
 
 如果程序的结构使得难以或不可能对受怀疑的
 子系统施加足够的压力，
-一个有用的anti-heisenbug是对该子系统进行隔离测试的
+一个有用的反海森bug是对该子系统进行隔离测试的
 压力测试。
 Linux内核的\co{rcutorture}模块正是对RCU采取了这种方法：
 施加比生产环境中可行的更大的压力给RCU，
@@ -1610,20 +1614,19 @@ Linux内核的\co{rcutorture}模块正是对RCU采取了这种方法：
 \subsubsection{使罕见事件不再罕见}
 \label{sec:debugging:Make Rare Events Less Rare}
 
-Heisenbug有时是由罕见事件引起的，例如
+海森bug有时是由罕见事件引起的，例如
 内存分配失败、条件锁获取失败、
 CPU热插拔操作、超时、丢包、大规模状态变化等。
-对应的anti-heisenbug因此简单地就是让这些罕见事件
+对应的反海森bug因此简单地就是让这些罕见事件
 更频繁地发生。
 例如，TREE03 rcutorture场景在CPU热插拔操作之间
-仅等待200毫秒。
+仅等待200毫秒，而正常情况下这些操作之间相隔数分钟，甚至数周。
 另一个例子，大多数rcutorture场景每分钟
 模拟一次RCU回调洪泛。
 最后一个例子，x86 CPU的内存管理压力测试
-可能做得好的方式是频繁地将一个对齐的2\,MB内存块
-在2\,MB和4\,KB页面之间来回转换。
+不妨让一个内存块频繁地在一个大页面和一组较小页面之间来回转换。
 
-为这类Heisenbug构造anti-heisenbug的另一种方式
+为这类海森bug构造反海森bug的另一种方式
 是引入虚假失败。
 例如，不直接调用\co{malloc()}，而是调用
 一个包装函数，该函数使用随机数来决定是
@@ -1647,7 +1650,40 @@ CPU热插拔操作、超时、丢包、大规模状态变化等。
 	请检查你的假设！
 }\QuickQuizEnd
 
-\subsubsection{计算险些发生的情况}
+要降低到什么程度才够呢？
+
+这取决于已安装基数。
+例如，据说2017年Linux内核在全球有超过200亿个实例在运行。
+在这种情况下，单个系统上每一百万年才发生一次的错误，
+在整个已安装基数上每天会遇到50多次。
+如果一次测试在一小时的运行中有50\pct 的概率遇到这个错误，
+那就需要把该错误的发生概率提高超过十个数量级，
+这对当今的测试方法构成了严峻挑战。
+
+所有这一切都假设你对哪些罕见事件很重要、
+以及如何让它们不那么罕见有所了解。
+我参与过的一些项目，其相关罕见事件可谓多种多样：
+空调（启动时消耗大量功率，使供给计算机的电压瞬间降得过低，
+有时导致故障）、
+缓存状态（导致性能出现古怪波动，以及罕见的竞态条件故障）、
+I/O错误（包括磁盘错误、丢包和重复的以太网MAC地址），
+甚至还有鼠海豚（它们忍不住对着我们的应答器阵列发出哔哔声，
+玩得不亦乐乎，结果完全破坏了这个阵列作为
+高精度声学定位和导航系统的用途）。
+
+因此，深入理解代码及其如何影响环境、又如何受环境影响，
+是无可替代的。
+仅举一例，直到一群鼠海豚开始玩弄我们的阵列之前，
+我对它们会如何影响应答器阵列还浑然不知，倒也乐得清闲。
+幸运的是，我那些经验更丰富的同事理解这个问题以及如何解决：
+关掉应答器阵列，等鼠海豚觉得无聊并游出听觉范围。
+
+如果你的软件是同类中的第一个呢？
+在这种情况下，我发现好好睡一觉可以是非常有效的调试工具。
+
+另一种有效的调试工具是下一节讨论的险些发生情况。
+
+\subsubsection{统计险些发生的情况}
 \label{sec:debugging:Count Near Misses}
 
 Bug通常是那种要么全有、要么全无的东西，bug要么发生，要么不发生，
@@ -1725,15 +1761,15 @@ grace period的险些发生版本敏感的统计数据。
 总结险些发生情况的计数，一般方法是用更频繁的、
 被认为与不频繁的失败相关的险些发生情况来替代
 对不频繁失败的计数。
-这些险些发生的情况可以被看作是对真实失败的Heisenbug的
-anti-heisenbug，因为险些发生的情况更频繁，
+这些险些发生的情况可以被看作是对真实失败的海森bug的
+反海森bug，因为险些发生的情况更频繁，
 在你的代码发生变化（例如你添加调试代码时
 做出的更改）时可能更加稳健。
 
 \subsubsection{主动追踪技术}
 \label{sec:debugging:Proactive Hunting Techniques}
 
-前面各节讨论的大多数anti-heisenbug技术是向后看的。
+前面各节讨论的大多数反海森bug技术是向后看的。
 毕竟，先前的经验是了解哪些代码区域容易出现竞态条件、
 工作负载的哪些方面最值得增加强度、
 哪些子系统值得怀疑、哪些罕见事件很重要、
@@ -1741,7 +1777,7 @@ anti-heisenbug，因为险些发生的情况更频繁，
 
 你能做什么来领先一步？
 
-在anti-heisenbug游戏中领先比为特定情况构造anti-heisenbug
+在反海森bug游戏中领先比为特定情况构造反海森bug
 更像是一门艺术，但以下一些技术可能会有帮助：
 
 \begin{enumerate}
@@ -1825,7 +1861,10 @@ sec:debuggingStatistics for Continuous Testing}
 它们的数量和可能的类型有一些了解。
 普通统计仍然没有帮助（至少在我们能够复现某个bug之前），
 但稳健的\footnote{
-	也就是说残酷的。}
+	也就是说残酷的。
+	或者，\cref{chp:Formal Verification}中描述的形式化验证
+	可以把基于时间的低概率转化为与时间无关的确定性，
+	至少对足够小的程序来说是这样。}
 测试方法可以提供很大帮助。
 因此，目标是利用经验和良好的验证实践
 将黑天鹅变成灰色，用有针对性的测试和分析将灰天鹅变成白色，
@@ -1850,7 +1889,10 @@ sec:debuggingStatistics for Continuous Testing}
 极致的性能和线性可扩展性并不是必需的，
 但一个运行得比优化后的顺序版本还慢的并行程序，几乎没有什么用处。
 而且确实存在每一微秒都关系重大、每一纳秒都不可缺的情况。
-因此，对于并行程序来说，性能不足就像软件错误一样是bug。
+因此，对于并行程序来说，性能不足就像不正确一样是bug。\footnote{
+	那些可能断言停机问题在一般情况下禁止性能估计的人应当记住，
+	现实世界的计算机系统都属于有限状态机的特殊情况，
+	停机问题并不适用于它们。}
 
 \QuickQuizSeries{%
 \QuickQuizB{
@@ -1945,9 +1987,18 @@ sec:debuggingStatistics for Continuous Testing}
 
 创建一个近似应用程序的基准测试可以帮助克服这些障碍。
 精心构造的基准测试可以帮助提升性能、
-可扩展性、\IXh{energy}{efficiency}等。
+可扩展性、\IXalth{能效}{energy}{efficiency}等。
 然而，要注意避免在基准测试工作上投入过多。
 毕竟，至少要在应用程序本身上投入一点也是重要的~\cite{Gray91}。
+
+同样重要的是要理解，任何性能结果——无论来自基准测试还是应用程序本身——
+都是把代码和数据结构中的大量复杂性概括为几个数字，
+而且往往只是单独一个数字。
+依赖如此极端的概括可能勇敢到愚蠢的程度。
+尽管在惊人大的比例的情况下我们都能蒙混过关，
+但把所有这些代码和数据抽象掉，偶尔会引发严重问题。
+
+幸运的是，性能剖析通常有助于引导这种概括走上正确方向。
 
 \subsection{性能剖析}
 \label{sec:debugging:Profiling}
@@ -2030,7 +2081,7 @@ sec:debuggingStatistics for Continuous Testing}
 	虚拟化、内存错误等。
 	假设这些干扰源随机发生，可以通过减少
 	迭代次数来最小化它们的影响。
-\item	\IX{Thermal throttling}可能低估可扩展性，因为增加
+\item	\IXalt{热节流}{Thermal throttling}可能低估可扩展性，因为增加
 	CPU活动会增加热量产生，而在没有足够冷却的系统上
 	（大多数系统！），这可能导致CPU频率随着CPU数量的
 	增加而降低。\footnote{
@@ -2040,7 +2091,21 @@ sec:debuggingStatistics for Continuous Testing}
 	否则，如果你对理论可扩展性感兴趣，
 	请使用具有足够冷却的系统或将CPU时钟频率降低到
 	冷却系统能够处理的水平。
+\item	其他混杂因素包括数据结构规模（对不同规模的平均性能
+	结果是否有意义，可能视情况而定）、应用程序配置
+	（包括TSAN或lockdep这类高开销调试选项），
+	以及硬件差异（包括彻底的错误以及内存和大容量存储
+	纠错开销）。
 \end{enumerate}
+
+\QuickQuiz{
+	为什么不干脆控制所有混杂因素呢？
+}\QuickQuizAnswer{
+	这是一个好方法。
+
+	或者，如果你知道所有混杂因素的话，这会是一个好方法。
+	而墨菲定律说，你不会知道所有混杂因素。
+}\QuickQuizEnd
 
 第一和第四个干扰源提供了相互矛盾的建议，
 这正是我们生活在现实世界中的一个标志。
@@ -2092,9 +2157,9 @@ Linux特定的控制组（cgroups）可用于此相同目的。
 这种方法在减少干扰方面可以相当有效，
 在许多情况下已经足够。
 然而，它确实有局限性，例如，它无法对
-通常用于内务任务的每CPU内核线程做任何事情。
+通常用于内务任务的per-CPU内核线程做任何事情。
 
-避免来自每CPU内核线程干扰的一种方法是
+避免来自per-CPU内核线程干扰的一种方法是
 以高实时优先级运行你的测试，例如使用
 POSIX \co{sched_setscheduler()}系统调用。
 然而请注意，如果你这样做，你就隐式地承担了
@@ -2227,9 +2292,12 @@ int runtest(void)
 同一系统调用也可用于检测次要页面错误(\co{ru_minflt})
 和主要页面错误(\co{ru_majflt})。
 
-不幸的是，检测内存错误和固件干扰是非常
-依赖于特定系统的，检测虚拟化引起的干扰也是如此。
-虽然避免优于检测，检测优于统计，
+不幸的是，典型的笔记本电脑和服务器会进行大量后台处理，
+以至于即使不到一秒的基准测试运行也很难避免上下文切换。
+此外，检测内存错误和固件干扰非常依赖于特定系统，
+检测虚拟化引起的干扰也是如此。
+
+因此，虽然避免优于检测，检测优于统计，
 但有时候人们不得不借助统计方法，
 下一节将讨论这个主题。
 
@@ -2425,62 +2493,12 @@ int runtest(void)
 \ContributedBy{fig:debugging:Choose Validation Methods Wisely}{Melissa Broussard}
 \end{figure}
 
-一个关键的选择是统计方法。
-虽然本章描述的方法在绝大多数时间中都运行得很好，
-但它们确实有其局限性，这要归功于停机问题~\cite{AlanMTuring1937HaltingProblem,GeoffreyKPullum2000HaltingProblem}。
-幸运的是，有大量的特殊情况，
-我们不仅可以搞清楚程序是否会停止，还可以
-预估它在停止前会运行多长时间，如
-\cref{sec:debugging:Performance Estimation}所讨论的。
-此外，对于某些程序能或者不能正常工作的情况，
-我们通常可以预估它有多大的比例能够正常运行，如
-\cref{sec:debugging:Probability and Heisenbugs}所讨论的。
-
-然而，盲目依赖这些预估，是勇敢到近乎愚蠢的行为。
-毕竟，我们正在将代码和数据结构中的大量复杂性
-归结为单一的数值。
-即使我们在令人惊讶的很大比例的情况下可以侥幸逃脱，
-将所有代码和数据抽象掉偶尔也会导致严重问题。
-
-一个可能的问题是变异性，即重复运行给出大相径庭的结果。
-这通常使用标准差来处理，然而，
-用两个数字来总结一个大型复杂程序的行为
-和只用一个数字一样鲁莽。
-令人惊讶的是，在计算机编程中，使用
-均值或同时使用均值及标准差通常就足够了。
-然而，这并不完全有保证。
-
-变异性的一个原因是混杂因素。
-例如，链表搜索消耗的CPU时间取决于链表的长度。
-将列表长度大不相同的运行结果进行平均是没用的，
-即使加上标准差也好不了多少。
-正确的做法是控制列表长度，要么将其长度保持恒定，
-要么用一个链表长度的函数来测量CPU时间。
-
-当然，这个建议假设你知道影响因素是什么，
-而墨菲定律认为这不大可能。
-我参与过的项目中遇到过各种各样的影响因素，
-包括空调（启动时消耗大量电力，导致供给计算机的电压
-瞬间下降过低，有时导致故障）、cache状态（导致性能的
-奇怪变化）、I/O错误（包括磁盘错误、丢包
-和重复的以太网MAC地址），甚至是海豚（它们
-忍不住去玩弄一组应答器，而这些应答器在没有海豚时本可用于
-高精度声学定位和导航）。
-这也是为什么充足的睡眠是如此有效的调试工具的原因之一。
-
 简而言之，验证总是需要对系统行为进行某种度量。
 要有任何用处，这种度量必须对系统进行严重的简化，
 这反过来意味着它可能会产生误导。
 正如俗语所说：``要小心。
 外面是一个真实的世界。''
 
-但如果你在开发Linux内核，截至2017年估计
-全世界有超过200亿个实例在运行呢？
-在这种情况下，在单个系统上每百万年发生一次的bug
-在全球安装基础上每天会被触发超过50次。
-一个在一小时运行中有50\pct\ 机会遇到此bug的测试
-需要将该bug的发生概率增加超过
-十个数量级，这对当今的测试方法论构成了严峻挑战。
 一个有时能有效应用于这类情况的重要工具
 是形式化验证，这是下一章的主题，
 以及更具推测性的\cref{sec:future:Formal Regression Testing?}。

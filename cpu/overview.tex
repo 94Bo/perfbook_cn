@@ -86,15 +86,13 @@ CPU常常猜错。
 对于超线程（或SMT，如果你更喜欢这个叫法的话）来说情况更糟，
 特别是在具有推测执行功能的流水线超标量乱序CPU上。
 在这种日益常见的情况下，共享一个核心的所有硬件线程也共享该核心的资源，
-包括寄存器、cache、执行单元等等。
+包括寄存器、缓存、执行单元等等。
 指令通常被解码为微操作，共享执行单元和数百个硬件寄存器的使用通常
 由一个微操作调度器来协调。
 这样一个双线程核心的概略图如
 \cref{fig:cpu:Rough View of Modern Micro-Architecture}所示，
 更精确（因而也更复杂）的图可以在教科书~\cite{Hennessy2026}、
-学术论文和培训材料~\cite{GuilhermeAmadio2026CPUHWopt}中找到。\footnote{
-	这是一个2010年代末的Intel核心的示例：
-	\url{https://en.wikichip.org/wiki/intel/microarchitectures/skylake_(server)}。}
+学术论文和培训材料~\cite{GuilhermeAmadio2026CPUHWopt}中找到。
 因此，一个硬件线程的执行可能而且经常会受到共享同一核心的
 其他硬件线程的行为的干扰。
 
@@ -117,7 +115,7 @@ CPU常常猜错。
 在1980年代，微处理器从内存读取一个值的时间通常比执行一条指令还短。
 而在较近的时期，同样是读取内存里一个值的时间，微处理器可以执行数百甚至数千条指令。
 这种差距主要源于\IXr{Moore's Law}使得CPU性能的增长速度大大超过
-内存\IX{latency}的降低速度，也有部分来源于内存容量的增长速度。
+内存\IXalt{延迟}{latency}的降低速度，也有部分来源于内存容量的增长速度。
 例如，1970年代的典型小型计算机通常只有4\,KB
 （是的，是千字节，不是兆字节，更别提吉字节或太字节了）的主存，
 且访问只需一个CPU周期。\footnote{
@@ -125,7 +123,7 @@ CPU常常猜错。
 如今的CPU设计师仍然可以设计出单周期访问的4\,KB内存，
 即使在具有多GHz时钟频率的系统上也是如此。
 事实上他们确实经常设计这样的内存，只不过现在称之为
-``零级cache''，容量也大大超过4\,KB。
+``零级缓存''，容量也大大超过4\,KB。
 
 \begin{figure}
 \centering
@@ -134,8 +132,8 @@ CPU常常猜错。
 \ContributedBy{fig:cpu:CPU Meets a Memory Reference}{Melissa Broussard}
 \end{figure}
 
-虽然现代微处理器上的大容量cache极大地减少了内存访问延迟，
-但只有高度可预测的数据访问模式才能让cache发挥最大效用。
+虽然现代微处理器上的大容量缓存极大地减少了内存访问延迟，
+但只有高度可预测的数据访问模式才能让缓存发挥最大效用。
 不幸的是，像遍历链表这样的常见操作具有极其不可预测的内存访问模式——
 毕竟，如果这些模式是可预测的，我们也就不会被指针所困扰了，对吧？
 因此，如\cref{fig:cpu:CPU Meets a Memory Reference}所示，
@@ -147,7 +145,7 @@ CPU常常猜错。
 \subsection{原子操作}
 \label{sec:cpu:Atomic Operations}
 
-还有一种障碍是\IX{atomic}操作。
+还有一种障碍是\IXalt{原子}{atomic}操作。
 原子操作（atomic operation）的概念在某种意义上与CPU流水线一次执行多条指令的
 运作方式相冲突。
 拜硬件设计者的精密设计所赐，现代CPU使用了许多极其巧妙的技巧使这些操作
@@ -169,14 +167,14 @@ CPU常常猜错。
 
 非原子操作则与之相反，CPU可以从cache line中按照数据到达的顺序加载值，
 并将结果放入store buffer中，无需等待cache line的所有权切换。
-虽然有一些硬件优化有时可以隐藏cache延迟，
+虽然有一些硬件优化有时可以隐藏缓存延迟，
 但原子操作对性能的影响往往如
 \cref{fig:cpu:CPU Meets an Atomic Operation}所描绘的那样。
 
 不幸的是，原子操作通常只适用于单个数据元素。
 由于许多并行算法要求在多个数据元素的更新之间维持排序约束，
-大多数CPU提供了memory barrier。
-这些memory barrier也是性能消耗的障碍，如下一节所述。
+大多数CPU提供了内存屏障。
+这些内存屏障也是性能消耗的障碍，如下一节所述。
 
 \QuickQuiz{
 	什么类型的机器能够对多个数据元素执行原子操作？
@@ -197,10 +195,10 @@ CPU常常猜错。
 \subsection{内存屏障（memory barrier）}
 \label{sec:cpu:Memory Barriers}
 
-\IXpl{Memory barrier}将在
+\IXalt{内存屏障}{Memory barrier}将在
 \cref{chp:Advanced Synchronization: Memory Ordering}和
 \cref{chp:app:whymb:Why Memory Barriers?}中更详细地讨论\@。
-在此期间，考虑以下简单的基于lock的\IX{critical
+在此期间，考虑以下简单的基于锁的\IXalt{临界区}{critical
 section}：
 
 \begin{VerbatimN}[samepage=true]
@@ -212,20 +210,20 @@ spin_unlock(&mylock);
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{cartoons/r-2023-Memory-barrier}}
-\caption{CPU遭遇Memory Barrier}
+\caption{CPU遭遇内存屏障}
 \ContributedBy{fig:cpu:CPU Meets a Memory Barrier}{Melissa Broussard}
 \end{figure}
 
 如果CPU没有按照上述语句的顺序执行，
 变量``a''就会在没有``mylock''保护的情况下被递增，
 这肯定和我们获取锁的目的不一致。
-为了防止这种有害的乱序执行，锁操作原语中必须包含显式或隐式的memory barrier。
-由于memory barrier的作用就是阻止CPU（更不用说编译器）
+为了防止这种有害的乱序执行，锁操作原语中必须包含显式或隐式的内存屏障。
+由于内存屏障的作用就是阻止CPU（更不用说编译器）
 为了提高性能而进行的乱序执行，
-所以memory barrier几乎总是会降低性能，
+所以内存屏障几乎总是会降低性能，
 如\cref{fig:cpu:CPU Meets a Memory Barrier}所描绘的那样。
 
-与原子操作一样，CPU设计师一直在努力降低\IXh{memory-barrier}{overhead}，
+与原子操作一样，CPU设计师一直在努力降低\IXalth{内存屏障开销}{memory-barrier}{overhead}，
 并已取得了实质性进展。
 
 \subsection{功能单元的不足}
@@ -279,7 +277,7 @@ spin_unlock(&mylock);
 \ContributedBy{fig:cpu:Encounters Thermal Throttling}{Melissa Broussard, remixed}
 \end{figure}
 
-欢迎来到现代\IX{thermal throttling}的世界。
+欢迎来到现代\IXalt{热节流}{thermal throttling}的世界。
 
 如果你通过更高效地利用CPU的功能单元来减少时钟周期数，
 你就会增加该CPU消耗的功率。
@@ -292,7 +290,7 @@ spin_unlock(&mylock);
 如果性能至关重要，正确的修复方法是改善散热，
 这种方法受到硬核玩家、超频爱好者
 （其中一些人善于利用液氮）以及性能优先的系统供应商
-（其中有一家使用每CPU一个铝制散热器，每个重达一磅，即0.454公斤）的青睐。
+（其中有一家使用per-CPU一个铝制散热器，每个重达一磅，即0.454公斤）的青睐。
 但如果你无法修改计算机的散热系统，
 例如因为你是从云服务提供商租用的，
 那么你就需要采取其他优化方法。
@@ -301,12 +299,12 @@ spin_unlock(&mylock);
 
 有些人建议根据各种CPU核心时钟频率来归一化给定测试的结果，
 这可能有所帮助。
-然而，cache miss和内存访问的延迟并不依赖于CPU核心时钟频率。
+然而，缓存未命中和内存访问的延迟并不依赖于CPU核心时钟频率。
 此外，如果被测代码涉及多个CPU之间的紧密交互，
 那么在一个CPU上运行的代码的性能将取决于其他CPU的核心时钟频率。
 
 最后，如果目标是获得可重复的benchmark测量结果，
-一种方法是将传统的cache预热扩展为包括热预热，
+一种方法是将传统的缓存预热扩展为包括热预热，
 所需的预热时间取决于被测系统的大小，因而也取决于其热惯性。
 
 另一种可重复benchmark的方法适用于基于事件的应用程序，
@@ -335,23 +333,23 @@ spin_unlock(&mylock);
 \subsection{缓存未命中（cache miss）}
 \label{sec:cpu:Cache Misses}
 
-对多线程程序来说，还有一个额外的障碍影响CPU性能——``cache miss''。
-正如前文提到的，现代CPU使用大容量cache来降低由于较高的内存访问延迟带来的性能损失。
-但是，对于在多个CPU间频繁共享的变量，cache事实上起到了反效果。
+对多线程程序来说，还有一个额外的障碍影响CPU性能——``缓存未命中''。
+正如前文提到的，现代CPU使用大容量缓存来降低由于较高的内存访问延迟带来的性能损失。
+但是，对于在多个CPU间频繁共享的变量，缓存事实上起到了反效果。
 因为当某个CPU想去修改该变量时，极有可能该变量的值刚被其他CPU修改过。
-在这种情况下，该变量存在于其他CPU而不是当前CPU的cache中，
-这将导致代价高昂的cache miss
+在这种情况下，该变量存在于其他CPU而不是当前CPU的缓存中，
+这将导致代价高昂的缓存未命中
 （更多细节参见\cref{sec:app:whymb:Cache Structure}）。
-这种cache miss是CPU性能的主要障碍，
+这种缓存未命中是CPU性能的主要障碍，
 如\cref{fig:cpu:CPU Meets a Cache Miss}所示。
 
 \QuickQuiz{
-	那么CPU设计师是否也大幅降低了cache miss的开销？
+	那么CPU设计师是否也大幅降低了缓存未命中的开销？
 }\QuickQuizAnswer{
 	不幸的是，改善不大。
 	在CPU数量不变的情况下有一些降低，
 	但有限的光速和物质的原子性质限制了他们
-	为更大系统降低cache miss开销的能力。
+	为更大系统降低缓存未命中开销的能力。
 	\Cref{sec:cpu:Hardware Free Lunch?}
 	讨论了未来可能取得进展的一些途径。
 }\QuickQuizEnd
@@ -359,7 +357,7 @@ spin_unlock(&mylock);
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{cartoons/r-2014-CPU-track-meet-cache-miss-toll-booth}}
-\caption{CPU遭遇Cache Miss}
+\caption{CPU遭遇缓存未命中}
 \ContributedBy{fig:cpu:CPU Meets a Cache Miss}{Melissa Broussard}
 \end{figure}
 
@@ -371,13 +369,13 @@ spin_unlock(&mylock);
 但在2026年的今天，这样的计算机已是例外而非常态。
 事实上，大多数计算机的存在只是为了响应从世界各地传来的请求。
 这些请求由计算机系统内的设备接收，
-然后这些设备\emph{\IXB{interrupt}}（中断）CPU以通知其有新请求到达。
+然后这些设备\emph{\IXBalt{中断}{interrupt}}（中断）CPU以通知其有新请求到达。
 CPU还必须通过这些相同的设备发送响应，
 而当传输完成时，这些设备又可能中断CPU。
 CPU之间也可以使用\IXacrfpl{ipi}（处理器间中断）互相中断。
 
 无论哪种方式，CPU都会禁用进一步的中断，
-开始执行\emph{\IXB{interrupt handler}}（中断处理程序），
+开始执行\emph{\IXBalt{中断处理程序}{interrupt handler}}（中断处理程序），
 一旦处理程序完成，CPU重新启用中断并恢复执行被中断的指令序列。
 这些中断会占用CPU原本正在执行的任务的时间，
 如\cref{fig:cpu:CPU; Interrupted}中所描绘的那样。
@@ -411,21 +409,21 @@ CPU的禁用和启用中断指令还带来了额外的挑战，
 \ContributedBy{fig:cpu:CPU Waits for I/O Completion}{Melissa Broussard}
 \end{figure}
 
-Cache miss可以视为CPU之间的I/O操作，
+缓存未命中可以视为CPU之间的I/O操作，
 这应该是代价最低廉的I/O操作之一。
 涉及网络、大容量存储器或（更糟的是）人类本身的I/O操作，
 对性能的影响远远大于前几节提到的各种障碍，
 如\cref{fig:cpu:CPU Waits for I/O Completion}所示。
 
 这也是共享内存式的并行计算和分布式系统式的并行编程的一个不同点：
-共享内存式并行编程的程序一般不会处理比cache miss更糟的情况，
+共享内存式并行编程的程序一般不会处理比缓存未命中更糟的情况，
 而分布式并行编程的程序则很可能遭遇网络通信延迟。
 这两种情况的延迟都可看作通信的开销——在顺序程序中所没有的开销。
 因此，通信开销占实际执行工作量的比率是一项关键的设计参数。
 并行硬件设计的一个主要目标是尽可能降低这个比率，
 以达到性能和可扩展性上的目标。
 反过来，正如将在\cref{chp:Partitioning and Synchronization Design}中看到的，
-并行软件设计的一个主要目标是降低像cache miss这样的
+并行软件设计的一个主要目标是降低像缓存未命中这样的
 昂贵操作的发生频率。
 
 当然，说某个操作属于性能障碍是一方面，

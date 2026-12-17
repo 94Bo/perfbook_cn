@@ -17,7 +17,7 @@
 另一次遍历之间持有引用，并且元素可能在任何位置和任何时间
 被添加到结构中或从中移除。
 \Cref{sec:defer:Which to Choose? (Production Use)}
-然后指出了\IXpl{hazard pointer}、顺序锁和RCU的
+然后指出了\IXalt{风险指针}{hazard pointer}、顺序锁和RCU的
 一些公开可见的生产用途\@。
 本讨论应该帮助你在这些技术之间做出明智的选择。
 
@@ -80,12 +80,12 @@
 
 "读者"行总结了
 \cref{fig:defer:Pre-BSD Routing Table Protected by RCU QSBR}
-中呈现的结果，表明除了\IXalt{reference counting}{reference count}
+中呈现的结果，表明除了\IXalt{引用计数}{reference count}
 之外，其他技术都享有相当快速和可扩展的读者。
 
 "内存开销"行评估了每种技术对外部存储的需求，
 用于记录读者保护信息。
-RCU依赖quiescent state，因此不需要存储来表示读者，
+RCU依赖静止状态，因此不需要存储来表示读者，
 无论是在对象内部还是外部。
 引用计数可以在结构中每个对象内使用一个整数，
 不需要额外存储。
@@ -117,10 +117,10 @@ SRCU、Tasks RCU和Tasks Trace RCU等专用实现是此规则的例外。
 新引用（如RCU那样），还是引用获取可能失败从而导致重试操作
 （如引用计数、风险指针和顺序锁的情况）。
 在引用计数和风险指针的情况下，
-只有在尝试获取对给定对象的引用时该对象正在被删除过程中失败，
+只有在尝试获取对给定对象的引用失败、且该对象正在被删除的过程中时，
 才需要重试，这个主题在下一节中有更详细的讨论。
-顺序锁当然必须在其critical section与任何更新并发
-运行时重试该critical section。
+顺序锁当然必须在其临界区与任何更新并发
+运行时重试该临界区。
 
 \QuickQuiz{
 	但是Linux内核的\co{kref}引用计数器不是允许
@@ -160,9 +160,29 @@ RCU必须等待所有已有读者完成，无论这些读者是否与
 那么顺序锁无法保护指针这一点就无关紧要了。
 
 最后，有一些关于根据延迟动态采样在风险指针和RCU之间
-动态切换的工作~\cite{Balmau:2016:FRM:2935764.2935790}。
-这将风险指针和RCU之间的选择推迟到运行时，
-并将决策责任委托给软件。
+动态切换的工作~\cite{Balmau:2016:FRM:2935764.2935790,JeehoonKang2020MarryHazptrRCU}。
+这些工作将风险指针和RCU之间的选择推迟到运行时，
+并把决策责任委托给软件。
+然而，明智的做法是记住：风险指针相对于RCU的最大优势在于，
+对给定对象保持长期引用的风险指针读者不会阻止其他对象被释放。
+相比之下，任何长时间运行的RCU读者都会阻止
+所有受RCU保护的对象被释放。
+另一方面，RCU相对于风险指针的最大优势在于，
+RCU读者可以无条件地遍历受RCU保护的指针。
+相比之下，就像许多引用计数用例一样，
+如果目标对象被并发移除，风险指针可以（而且必须）拒绝允许遍历，
+在许多情况下需要从头重新开始遍历。
+这两个方面互为镜像：
+RCU之所以允许无条件遍历，是因为任何RCU读者都会阻止
+释放所有受RCU保护的对象；
+风险指针之所以可以释放任何已经移除、不再受保护
+且当前没有被风险指针引用的对象，
+是因为风险指针可以拒绝允许指针遍历。
+这些镜像特性或许可以解释，
+为什么将风险指针和RCU合并为单一同步机制的尝试未能流行起来。
+相反，成功的创新分别改进了这两种机制，
+以突出各自的优势并尽量减少其劣势。
+RCU与风险指针相结合的使用场景也很可能出现。
 
 尽管如此，这张表在选择这些技术时应该非常有帮助。
 但那些希望了解更多细节的读者应该继续阅读下一节。
@@ -189,7 +209,7 @@ RCU必须等待所有已有读者完成，无论这些读者是否与
 					& RCU \\
 %		  RC	  HP	  SL	  RCU \\
 	\midrule
-	存在性保证
+	存在保证
 		& 复杂
 			& 是
 				& 否
@@ -204,23 +224,23 @@ RCU必须等待所有已有读者完成，无论这些读者是否与
 			& 无
 				& 无
 					& 无 \\
-	读者每个critical section开销
+	读者每个临界区开销
 		& 不适用
 			& 不适用
 				& 两次\tco{smp_mb()}
 					& 从无到两次\tco{smp_mb()} \\
 	读者每个对象遍历开销
-		& 读-修改-写原子操作、memory\-/barrier指令和缓存未命中
+		& 读-修改-写原子操作、内存屏障指令和缓存未命中
 			& \tco{smp_mb()}\parnote[*]{通过使用Linux内核的
 				\tco{membarrier()}系统调用，此\tco{smp_mb()}
 				可以降级为编译器\tco{barrier()}。}
 				& 无，但不安全
 					& 无（volatile访问） \\
 	读者前进保证
-		& Lock free
-			& Lock free
+		& 无锁
+			& 无锁
 				& 阻塞
-					& Bounded wait free（QSBR \& urcu） \\
+					& 有界无等待（QSBR \& urcu） \\
 	读者引用获取
 		& 可能失败（有条件）
 			& 可能失败（有条件）
@@ -232,8 +252,8 @@ RCU必须等待所有已有读者完成，无论这些读者是否与
 				& 有界
 					& 无界 \\
 	回收前进保证
-		& Lock free
-			& Lock free
+		& 无锁
+			& 无锁
 				& 不适用
 					& 阻塞 \\
 	自动回收
@@ -261,31 +281,31 @@ RCU必须等待所有已有读者完成，无论这些读者是否与
 提供了更详细的经验法则，可以帮助你在本章介绍的四种延迟处理
 技术之间做出选择。
 
-如"存在性保证"行所示，
-如果你需要链式数据元素的\IXpl{existence guarantee}，
+如"存在保证"行所示，
+如果你需要链式数据元素的\IXalt{存在保证}{existence guarantee}，
 你必须使用引用计数、风险指针或RCU\@。
-顺序锁不提供存在性保证，而是提供更新检测，
-重试任何遇到更新的read-side critical section。
+顺序锁不提供存在保证，而是提供更新检测，
+重试任何遇到更新的读侧临界区。
 
 当然，如"更新与读者并发推进"行所示，
 这种更新检测意味着顺序锁不允许更新者和读者
 并发地向前推进。
 毕竟，阻止这种并发前进正是使用顺序锁的全部意义！
 这种情况指出了一种方式：将顺序锁与引用计数、
-风险指针或RCU结合使用，以同时提供存在性保证和更新检测。
+风险指针或RCU结合使用，以同时提供存在保证和更新检测。
 事实上，Linux内核在路径名查找期间就以这种方式结合了RCU和
 顺序锁。
 
-"读者间争用"、"读者每个critical section开销"和
+"读者间争用"、"读者每个临界区开销"和
 "读者每个对象遍历开销"行给出了这些技术读侧开销的大致感觉。
 引用计数的开销可能相当大，读者之间存在争用，
 而且每遍历一个对象都需要一个完全有序的读-修改-写原子操作。
-风险指针为每个遍历的数据元素产生一次\IX{memory barrier}的开销，
-顺序锁为每次尝试执行critical section产生一对
-memory barrier的开销。
-RCU实现的开销从零到每个read-side critical section一对
-memory barrier不等，因此RCU提供了最佳性能，
-特别是对于遍历许多数据元素的read-side critical section。
+风险指针为每个遍历的数据元素产生一次\IXalt{内存屏障}{memory barrier}的开销，
+顺序锁为每次尝试执行临界区产生一对
+内存屏障的开销。
+RCU实现的开销从零到每个读侧临界区一对
+内存屏障不等，因此RCU提供了最佳性能，
+特别是对于遍历许多数据元素的读侧临界区。
 当然，所有延迟处理变体的读侧开销都可以通过批处理来减少，
 使得每个读侧操作覆盖更多数据。
 
@@ -296,7 +316,7 @@ memory barrier不等，因此RCU提供了最佳性能，
 }\QuickQuizAnswer{
 	是的，确实如此。
 	然而，这样做可以被认为将风险指针的
-	"回收前进保证"行（稍后讨论）从lock-free变为阻塞，
+		"回收前进保证"行（稍后讨论）从无锁变为阻塞，
 	因为在内核中禁用中断自旋的CPU将阻止非对称屏障的
 	更新侧部分完成。
 	在Linux内核中，理论上可以通过以下方式防止此类阻塞：
@@ -313,29 +333,29 @@ memory barrier不等，因此RCU提供了最佳性能，
 }\QuickQuizEnd
 
 "读者前进保证"行显示只有RCU具有
-\IXalth{bounded wait-free}{bounded}{wait free}
-\IX{forward-progress guarantee}，这意味着
+\IXalth{有界无等待}{bounded}{wait free}
+\IXalt{前进保证}{forward-progress guarantee}，这意味着
 它可以通过执行有界数量的指令来完成有限遍历。
 
 \QuickQuiz{
 	等等！！！
 	Linux内核RCU的\co{rcu_read_unlock()}可能进行锁获取，
-	这不可能是wait-free的！
+	这不可能是无等待的！
 	你在搞什么？？？
 }\QuickQuizAnswer{
 	你似乎错过了那个单元格中的"（QSBR \& urcu）"。
 
 	非抢占式Linux内核使用QSBR，其中\co{rcu_read_lock()}
-	不仅是bounded population-oblivious wait free，
+	不仅是与参与者数量无关的有界无等待，
 	而且执行零条指令。
 
 	用户空间RCU执行有限数量的简单指令序列，
-	因此也符合bounded population-oblivious wait free。
+	因此也符合与参与者数量无关的有界无等待。
 
 	一个例外是用户空间RCU的"防弹"变体，其中第一次调用
 	\co{rcu_read_lock()}会将当前线程注册为RCU读者。
 	但只有第一次调用如此，因此可以通过确保每个线程在
-	执行任何需要wait-free前进保证的工作之前
+	执行任何需要无等待前进保证的工作之前
 	调用\co{rcu_read_lock()}来消除这一额外开销。
 
 	但是可抢占式Linux内核呢？
@@ -353,7 +373,7 @@ memory barrier不等，因此RCU提供了最佳性能，
 	延迟执行，从而提供了出色的前进
 	保证~\cite{BjoernBrandenburgPhD,DanielBristot2019RTtrace,Hillier86,DipankarSarma2004OLSscalability}。
 
-	简而言之，wait-free同步等形式化概念有其用武之地，
+	简而言之，无等待同步等形式化概念有其用武之地，
 	但真正重要的是弄清楚你的用户真正需要什么，
 	然后为他们实现它。
 }\QuickQuizEnd
@@ -396,8 +416,8 @@ RCU支持无条件引用获取意味着它必须避免释放给定RCU读者
 
 这种内存占用和获取失败之间的张力有时在Linux内核中
 通过结合使用RCU和引用计数器来解决。
-RCU用于短期引用，这意味着RCU read-side critical section可以很短。
-这些短的RCU read-side critical section反过来意味着相应的
+RCU用于短期引用，这意味着RCU读侧临界区可以很短。
+这些短的RCU读侧临界区反过来意味着相应的
 RCU \IXpl{grace period}也可以很短，从而限制了内存占用。
 对于少数需要更长期引用的数据元素，使用引用计数。
 这意味着引用获取失败的复杂性只需要处理那些少数数据元素：
@@ -413,11 +433,13 @@ RCU更新者必须等待读者，这也排除了完全非阻塞的更新。
 然而，在某些情况下唯一的阻塞操作是等待释放内存，
 这导致了一种在很多目的上与非阻塞一样好的
 情况~\cite{MathieuDesnoyers2012URCU}。
+此外，使用RCU轮询API可以提供RCU grace period的非阻塞视图，
+如\cref{sec:together:Nurturing Non-Blocking Synchronization}所述。
 
 如"自动回收"行所示，只有引用计数可以自动释放内存，
 而且仅限于非循环数据结构。
-风险指针和RCU的某些用例可以使用\emph{link count}提供
-自动回收，link count可以被视为引用计数，
+风险指针和RCU的某些用例可以使用\emph{链接计数}提供
+自动回收，链接计数可以被视为引用计数，
 但仅适用于来自数据结构其他部分的入向链接~\cite{MagedMichael2018FollyHazptr}。
 
 最后，"代码行数"行显示了Pre-BSD路由表实现的大小，
@@ -453,13 +475,13 @@ RCU更新者必须等待读者，这也排除了完全非阻塞的更新。
 变体~\cite{KeithBostic2010WiredTigerhazptr}。
 2015年发布的MongoDB 3.0包含了WiredTiger，因此也包含了风险指针。
 
-2011年，Samy Al Bahra向Concurrency Kit库添加了
+2011年，Samy Al Bahra向并发 Kit库添加了
 风险指针~\cite{SamyAlBahra2011ckhp}。
 
 2014年，Maxim Khizhinsky向libcds添加了
 风险指针~\cite{MaximKhizhinsky2014libcdsHazptr}。
 
-2015年，David Gwynne向OpenBSD引入了shared reference pointer，
+2015年，David Gwynne向OpenBSD引入了共享引用指针（shared reference pointer），
 一种风险指针的形式~\cite{DavidGwynne2015srp}。
 
 2017--2018年，Rust语言的
@@ -479,7 +501,7 @@ Linux内核在2003年的v2.5.60中添加了
 这是从x86实现\co{gettimeofday()}系统调用时使用的一种
 临时技术泛化而来。
 
-2011年，Samy Al Bahra向Concurrency Kit库添加了
+2011年，Samy Al Bahra向并发 Kit库添加了
 顺序锁~\cite{SamyAlBahra2011ckseqlock}。
 
 2013年，Paolo Bonzini向QEMU模拟器添加了简单的
@@ -496,7 +518,7 @@ eigen库也有一个由类似于顺序锁的机制管理的
 \subsubsection{RCU的生产用途}
 \label{sec:defer:Production Uses of RCU}
 
-IBM的VM/XA在1980年代的某个时候采用了passive serialization，
+IBM的VM/XA在1980年代的某个时候采用了被动序列化，
 一种类似于RCU的机制~\cite{Hennessy89}。
 
 DYNIX/ptx在1993年采用了RCU~\cite{McKenney98,Slingwine95}。
@@ -513,12 +535,12 @@ Knot DNS项目于2010年开始使用用户空间RCU
 后来添加了RCU保护的链表~\cite{AviKivity2013OSvRCUlist}
 和RCU保护的哈希表~\cite{AviKivity2013OSvRCUhash}。
 
-2011年，Samy Al Bahra向Concurrency Kit库添加了epoch
+2011年，Samy Al Bahra向并发 Kit库添加了epoch
 （RCU的一种形式~\cite{UCAM-CL-TR-579,KeirFraser2007withoutLocks}）~\cite{SamyAlBahra2011ckEpoch}。
 
-NetBSD在2012年的v6.0中开始使用上述passive
-serialization~\cite{NetBSD2012pserialize}。
-其中，passive serialization被用于NetBSD数据包过滤器
+NetBSD在2012年的v6.0中开始使用上述被动
+序列化~\cite{NetBSD2012pserialize}。
+其中，被动序列化被用于NetBSD数据包过滤器
 （NPF）~\cite{MindaugasRasiukevicius2014NPFRCU}。
 
 2015年，Paolo Bonzini通过用户空间RCU库的友好分支向QEMU模拟器

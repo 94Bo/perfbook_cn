@@ -2,13 +2,13 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\section{基于锁的存在性保证}
+\section{基于锁的存在保证}
 \label{sec:locking:Lock-Based Existence Guarantees}
 %
 \epigraph{存在先于本质并支配本质。}{Jean-Paul Sartre}
 
 并行编程中的一个关键挑战是提供
-\emph{\IXpl{existence guarantee}}~\cite{Gamsa99}，
+\emph{\IXalt{存在保证}{existence guarantee}}~\cite{Gamsa99}，
 以便对给定对象的访问尝试可以依赖于该对象在整个访问尝试期间一直存在。
 
 \begin{listing}
@@ -31,11 +31,11 @@ int delete(int key)
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{无存在性保证的逐元素加锁（有缺陷！）}
+\caption{无存在保证的逐元素加锁（有缺陷！）}
 \label{lst:locking:Per-Element Locking Without Existence Guarantees (Buggy!)}
 \end{listing}
 
-在某些情况下，存在性保证是隐式的：
+在某些情况下，存在保证是隐式的：
 
 \begin{enumerate}
 \item	基础模块中的全局变量和静态局部变量将在应用程序运行期间一直存在。
@@ -46,13 +46,13 @@ int delete(int key)
 	那么该函数就有一个活跃实例。
 \end{enumerate}
 
-这些隐式存在性保证很直观，但涉及隐式存在性保证的
+这些隐式存在保证很直观，但涉及隐式存在保证的
 bug 确实可能发生。
 
 \QuickQuiz{
-	依赖隐式存在性保证怎么会导致 bug？
+	依赖隐式存在保证怎么会导致 bug？
 }\QuickQuizAnswer{
-	以下是一些因不当使用隐式存在性保证而导致的 bug：
+	以下是一些因不当使用隐式存在保证而导致的 bug：
 	\begin{enumerate}
 	\item	程序将一个全局变量的地址写入文件，
 		然后该程序的后续实例读取该地址并尝试解引用它。
@@ -78,7 +78,7 @@ bug 确实可能发生。
 保证锁存在的一种直接方法是将锁放在全局变量中，但全局加锁的缺点是限制了可扩展性。
 一种随数据结构大小增长而提高可扩展性的方法是在结构的每个元素中放置一个锁。
 不幸的是，将用于保护数据元素的锁放在数据元素本身中
-容易产生微妙的\IXpl{race condition}，如
+容易产生微妙的\IXalt{竞态条件}{race condition}，如
 \cref{lst:locking:Per-Element Locking Without Existence Guarantees (Buggy!)}
 所示。
 
@@ -96,7 +96,7 @@ bug 确实可能发生。
 
 
 \begin{fcvref}[ln:locking:Per-Element Locking Without Existence Guarantees]
-要看到其中一个 race condition，请考虑以下事件序列：
+要看到其中一个竞态条件，请考虑以下事件序列：
 \begin{enumerate}
 \item	线程~0 调用 \co{delete(0)}，执行到代码清单的 \clnref{acq}，获取了锁。
 \item	线程~1 并发调用 \co{delete(0)}，也执行到 \clnref{acq}，
@@ -109,9 +109,9 @@ bug 确实可能发生。
 	其他类型的结构。
 \item	线程~1 的 \co{spin_lock()} 操作失败，因为
 	它认为是 \co{p->lock} 的东西已经不再
-	是一个 spinlock 了。
+	是一个自旋锁了。
 \end{enumerate}
-因为没有存在性保证，当线程试图在 \clnref{acq} 上获取
+因为没有存在保证，当线程试图在 \clnref{acq} 上获取
 该元素的锁时，数据元素的身份可能已经改变了！
 \end{fcvref}
 
@@ -139,7 +139,7 @@ int delete(int key)
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{具有基于锁的存在性保证的逐元素加锁}
+\caption{具有基于锁的存在保证的逐元素加锁}
 \label{lst:locking:Per-Element Locking With Lock-Based Existence Guarantees}
 \end{listing}
 
@@ -155,7 +155,7 @@ int delete(int key)
 实现的基础~\cite{Shavit95,DaveDice2006DISC}。
 然而，
 \cref{chp:Deferred Processing}
-描述了提供存在性保证的更简单——也更快——的方法。
+描述了提供存在保证的更简单——也更快——的方法。
 \end{fcvref}
 
 % @@@ Optimized sharded locking from P1726R5, and pointer-zap implications.

@@ -325,7 +325,7 @@ sec:advsync:Implementing Parallel Real-Time Applications}
 无论如何，要支持阶段~4更严格的要求，
 需要仔细选择硬件、驱动程序和软件配置。
 
-这种逐阶段方法的一个关键优势是\IX{latency}预算可以被分解，
+这种逐阶段方法的一个关键优势是\IXalt{延迟}{latency}预算可以被分解，
 从而使应用的各个组件可以独立开发，每个组件都有自己的延迟预算。
 当然，与任何其他类型的预算一样，关于哪个组件获得整体预算的
 多少份额，可能会偶尔发生冲突。
@@ -937,7 +937,7 @@ Linux内核\rt\ 补丁集选择的解决方案是区分
 这被称为\emph{蜘蛛侠原则}：
 能力越大，责任越大。
 
-\paragraph{优先级继承}用于处理priority inversion（优先级反转），
+\paragraph{优先级继承}用于处理优先级反转（优先级反转），
 优先级反转可能由可抢占中断处理程序获取的锁等因素
 引起~\cite{LuiSha1990PriorityInheritance}。
 假设一个低优先级线程持有一个锁，但被一组中等优先级线程抢占，
@@ -1012,7 +1012,7 @@ Linux内核\rt\ 补丁集选择的解决方案是区分
 
 \QuickQuiz{
 	但如果你同一时间只允许一个读者读获取读写锁，
-	那这不就和排他锁一样了吗？？？
+	那这不就和互斥锁一样了吗？？？
 }\QuickQuizAnswer{
 	确实如此，除了API之外。\@
 	而API很重要，因为它使Linux内核能够在不让\rt\ 补丁集
@@ -1103,7 +1103,7 @@ void __rcu_read_unlock(void)		        \lnlbl[unl:b]
 避免了逐一跟踪内核中每个任务状态的需要。
 一个\IX{grace period}（宽限期）被允许在以下条件满足后结束：
 \begin{enumerate*}[(1)]
-\item 所有CPU都已完成了在当前宽限期开始之前
+\item 所有CPU都已完成了在当前grace period开始之前
 生效的任何RCU读端临界区，并且
 \item 在这些先前存在的临界区之一中被抢占的所有任务
 都已将自己从列表中移除。
@@ -1152,8 +1152,8 @@ void __rcu_read_unlock(void)		        \lnlbl[unl:b]
 	加载之后恰好发生了抢占。
 	这难道不会导致任务未能调用
 	\co{rcu_read_unlock_special()}，从而未能将自己
-	从阻塞当前宽限期的任务列表中移除，
-	进而导致该宽限期无限期延长吗？
+	从阻塞当前grace period的任务列表中移除，
+	进而导致该grace period无限期延长吗？
 	\end{fcvref}
 }\QuickQuizAnswer{
 	这确实是一个真正的问题，它在RCU的调度器钩子中得到解决。
@@ -1265,7 +1265,7 @@ $ echo 0f > /proc/irq/44/smp_affinity
 请注意，调度时钟中断需要特殊处理，将在本节后面讨论。
 
 OS抖动的第二个来源是内核线程和守护进程。
-单个内核线程，如RCU的宽限期kthread
+单个内核线程，如RCU的grace period kthread
 （\co{rcu_bh}、\co{rcu_preempt}和\co{rcu_sched}），
 可以使用\co{taskset}命令、\co{sched_setaffinity()}系统调用
 或\co{cgroups}强制分配到任何所需的CPU上。
@@ -1427,34 +1427,34 @@ I/O的其他工作负载有害~\cite{AbdullahAljuhni2018nohzfull}。
 \label{sec:advsync:Real-Time Components}
 
 与所有工程领域一样，一套健壮的组件对于
-\IX{productivity}（生产力）和\IX{reliability}（可靠性）至关重要。
+\IXalt{生产力}{productivity}（生产力）和\IXalt{可靠性}{reliability}（可靠性）至关重要。
 本节不是实时软件组件的完整目录——
 这样的目录可以填满多本书——
 而是对可用组件类型的简要概述。
 
-寻找实时软件组件的自然场所是提供wait-free（无等待）
+寻找实时软件组件的自然场所是提供无等待（无等待）
 同步的算法~\cite{Herlihy91}，事实上无锁算法
 对实时计算非常重要。
-然而，wait-free同步只保证在有限时间内向前推进。
+然而，无等待同步只保证在有限时间内向前推进。
 虽然一个世纪是有限的，但当你的截止时间以微秒甚至毫秒
 衡量时，这是没有帮助的。
 
-尽管如此，有一些重要的wait-free算法确实提供了
+尽管如此，有一些重要的无等待算法确实提供了
 有界响应时间，包括原子测试并设置、
 原子交换、
 原子取并加、
 基于环形数组的单生产者/单消费者FIFO队列，
-以及众多per-thread分区算法。
-此外，最近的研究证实了这样一个观察：具有lock-free保证的
+以及众多每线程分区算法。
+此外，最近的研究证实了这样一个观察：具有无锁保证的
 算法\footnote{
-	Wait-free算法保证所有线程都在有限时间内向前推进，
-	而lock-free算法只保证至少有一个线程在有限时间内
+	无等待算法保证所有线程都在有限时间内向前推进，
+	而无锁算法只保证至少有一个线程在有限时间内
 	向前推进。
 	更多细节参见\cref{sec:advsync:Non-Blocking Synchronization}。}
-在实践中也提供相同的延迟（在wait-free的意义上），
+在实践中也提供相同的延迟（在无等待的意义上），
 假设有一个随机公平的调度器且没有故障停止
 bug~\cite{DanAlitarh2013PracticalProgress}。
-这意味着许多非wait-free的栈和队列仍然适用于实时用途。
+这意味着许多非无等待的栈和队列仍然适用于实时用途。
 
 \QuickQuiz{
 	但是，即使出现故障停止bug也能正确运行，
@@ -1464,7 +1464,7 @@ bug~\cite{DanAlitarh2013PracticalProgress}。
 
 	是，因为非阻塞算法可以在面对故障停止bug时提供容错，
 	但不是，因为这对于实际的容错来说远远不够。
-	例如，假设你有一个wait-free队列，
+	例如，假设你有一个无等待队列，
 	进一步假设一个线程刚刚出队了一个元素。
 	如果该线程此时因故障停止bug而死亡，
 	它刚刚出队的元素实际上就丢失了。
@@ -1641,7 +1641,7 @@ if (clock_gettime(CLOCK_REALTIME, &timeend) != 0) {
 该程序的实时响应约束非常严格，
 不允许自旋或阻塞，从而排除了锁，
 也不允许使用重试循环，从而排除了序列锁
-和\IXpl{hazard pointer}。
+和\IXalt{风险指针}{hazard pointer}。
 幸运的是，温度和压力通常是受控的，
 因此默认的硬编码数据集通常就足够了。
 

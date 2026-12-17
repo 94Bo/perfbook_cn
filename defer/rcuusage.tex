@@ -25,7 +25,7 @@ RCU所替换的机制 & 页码 \\
 \midrule
 用于pre-BSD路由的RCU &
 	\pageref{sec:defer:RCU for Pre-BSD Routing} \\
-等待已有事务完成 &
+等待已有事物完成 &
 	\pageref{sec:defer:Wait for Pre-Existing Things to Finish} \\
 分阶段状态变更 &
 	\pageref{sec:defer:Phased State Change} \\
@@ -33,7 +33,7 @@ RCU所替换的机制 & 页码 \\
 	\pageref{sec:defer:Add-Only List} \\
 类型安全内存 &
 	\pageref{sec:defer:Type-Safe Memory} \\
-存在性保证 &
+存在保证 &
 	\pageref{sec:defer:Existence Guarantee} \\
 轻量级垃圾收集器 &
 	\pageref{sec:defer:Light-Weight Garbage Collector} \\
@@ -188,7 +188,7 @@ RCU~\cite{MathieuDesnoyers2009URCU,PaulMcKenney2013LWNURCU}的\co{RCU_SIGNAL}
 	因为RCU QSBR对整个应用程序施加了一些
 	可能无法容忍的约束，
 	例如，要求应用程序中的每一个线程
-	都定期通过一个quiescent state。
+	都定期通过一个静止状态。
 	除此之外，这意味着RCU QSBR对
 	库的编写者没有帮助，他们可能更适合使用其他
 	风格的用户空间RCU~\cite{PaulMcKenney2013LWNURCU}。
@@ -226,13 +226,13 @@ RCU~\cite{MathieuDesnoyers2009URCU,PaulMcKenney2013LWNURCU}的\co{RCU_SIGNAL}
 在阅读这些节的同时，请思考哪个用例
 最能描述Pre-BSD路由。
 
-\subsubsection{等待已有事务完成}
+\subsubsection{等待已有事物完成}
 \label{sec:defer:Wait for Pre-Existing Things to Finish}
 
 如\cref{sec:defer:RCU Fundamentals}所述，
 RCU的一个重要组成部分
 是等待RCU读者完成的方式。
-RCU的一大优势是它允许你等待数千种不同的事务完成，
+RCU的一大优势是它允许你等待数千种不同的事物完成，
 而无需显式地跟踪每一个，也不会招致
 使用显式跟踪的方案所固有的
 性能下降、可扩展性限制、复杂的死锁
@@ -250,12 +250,12 @@ RCU的一大优势是它允许你等待数千种不同的事务完成，
 
 \begin{enumerate}
 \item	进行一项变更，例如改变操作系统对NMI的响应方式。
-\item	等待所有已有的read-side critical section
-	完全结束（例如，使用
+\item	等待所有已有的读侧临界区
+	完全结束（例如，调用
 	\co{synchronize_sched()}原语）。\footnote{
 		在Linux内核v5.1及更高版本中，\co{synchronize_sched()}已
 		被纳入\co{synchronize_rcu()}。}
-	这里的关键观察是，后续的RCU read-side critical section
+	这里的关键观察是，后续的RCU读侧临界区
 	保证能看到所做的任何变更。
 \item	清理，例如返回表示变更已成功完成的状态。
 \end{enumerate}
@@ -470,7 +470,7 @@ void maint(void)
 此分阶段状态变更的伪代码示例如
 \cref{lst:defer:Phased State Change for Maintenance Operations}所示。
 常规操作由\co{cco()}在从\clnref{rrl}到\clnref{rul}的
-RCU read-side critical section内执行。
+RCU读侧临界区内执行。
 其中\clnref{if}检查全局的\co{be_careful}标志，
 相应地调用\co{cco_carefully()}或\co{cco_quickly()}。
 \end{fcvref}
@@ -497,12 +497,12 @@ RCU read-side critical section内执行。
 	在清理阶段让\co{cco()}调用\co{cco_carefully()}或
 	\co{cco_quickly()}不是都可以吗？
 }\QuickQuizAnswerB{
-	问题在于\co{cco()}函数从\co{be_careful}的加载
-	与\co{cco_quickly()}函数执行的任何内存加载之间
+	问题在于\co{cco()}函数从\co{be_careful}的load
+	与\co{cco_quickly()}函数执行的任何内存load之间
 	没有排序保证。
 	由于没有排序保证，如果没有第二次调用
 	\co{synchronize_rcu()}，内存排序可能导致
-	\co{cco_quickly()}中的加载与\co{do_maint()}中的存储重叠。
+	\co{cco_quickly()}中的load与\co{do_maint()}中的store重叠。
 
 	另一种替代方案是通过将\co{READ_ONCE()}
 	改为\co{smp_load_acquire()}、将
@@ -564,7 +564,7 @@ Pre-BSD路由表的仅添加变体可以从
 如果使用无锁技术，\co{routelist}也将面临严重的内存争用。
 避免这种争用的通常方法是使用一种并发友好的
 数据结构，如哈希表（参见\cref{chp:Data Structures}）。
-另一种方法是将每CPU数据结构定期合并
+另一种方法是将per-CPU数据结构定期合并
 到一个全局数据结构中。
 
 另一方面，如果永远不进行删除操作，
@@ -572,40 +572,57 @@ Pre-BSD路由表的仅添加变体可以从
 耗尽所有可用内存。
 因此，大多数受RCU保护的数据结构也实现了删除操作。
 
+\QuickQuiz{
+	等等，RCU 的核心概念不是更新者等待所有已有的读者完成吗？
+}\QuickQuizAnswer{
+	你忘了后半句：``但既不阻塞新读者，也不一定会被新读者阻塞''，
+	不过没关系。
+
+	确实有使用仅添加链表的生产环境软件在运行。
+	读者就是应用程序中的任何代码区域。
+	每当这个应用程序被关闭（例如为了维护或更新）时，
+	都会经历一个 grace period。
+	关闭应用程序会结束应用程序中的所有代码区域，
+	从而标志着所有读者的结束。
+
+	因此，RCU 的核心概念确实体现在这类应用程序中，
+	只不过方式比较隐晦。
+}\QuickQuizEnd
+
 \subsubsection{类型安全内存}
 \label{sec:defer:Type-Safe Memory}
 
 许多无锁算法不要求给定的数据元素
-在引用它的整个RCU read-side critical section期间
+在引用它的整个RCU读侧临界区期间
 保持相同的身份——但前提是该数据元素保持
 相同的类型。
 换言之，这些无锁算法可以容忍给定数据元素
 在被引用期间被释放并重新分配为相同类型的结构，
 但必须禁止类型更改。
-这种保证在学术文献中被称为``\IX{type-safe memory}''~\cite{Cheriton96a}，
+这种保证在学术文献中被称为``\IXalt{类型安全内存}{type-safe memory}''~\cite{Cheriton96a}，
 它比\cref{sec:defer:Existence Guarantee}中讨论的
-\IXpl{existence guarantee}更弱，
+\IXalt{存在保证}{existence guarantee}更弱，
 因此使用起来相当困难。
 Linux内核中的类型安全内存算法利用slab缓存，
 通过\co{SLAB_TYPESAFE_BY_RCU}特别标记这些缓存，
 以便在将释放的slab返回到系统内存时使用RCU。
 这种RCU的使用保证了这种slab中任何正在使用的元素
-将在所有已有的RCU read-side critical section持续期间
+将在所有已有的RCU读侧临界区持续期间
 保留在该slab中，从而保持其类型。
 
 \QuickQuiz{
-	但如果多个线程中有任意长的RCU read-side critical section
+	但如果多个线程中有任意长的RCU读侧临界区
 	序列，使得在任何时间点系统中总有至少一个线程
-	在执行RCU read-side critical section呢？
+	在执行RCU读侧临界区呢？
 	这不会阻止\co{SLAB_TYPESAFE_BY_RCU} slab中的
 	任何数据被归还给系统，可能导致
 	OOM事件吗？
 }\QuickQuizAnswer{
 	确实可能存在任意长的时间段，
-	在此期间总有至少一个线程处于RCU read-side critical section中。
+	在此期间总有至少一个线程处于RCU读侧临界区中。
 	然而，\cref{sec:defer:Type-Safe Memory}中
 	描述的关键词是``正在使用''和``已有的''。
-	请记住，给定的RCU read-side critical section
+	请记住，给定的RCU读侧临界区
 	在概念上只被允许获取对在该临界区期间
 	对读者可见的数据元素的引用。
 	此外，请记住slab不能被归还给系统，
@@ -613,14 +630,14 @@ Linux内核中的类型安全内存算法利用slab缓存，
 	RCU grace period不能在它们全部被释放之前开始。
 
 	因此，slab缓存只需等待那些在最后一个元素
-	释放之前开始的RCU read-side critical section。
-	后来的RCU read-side critical section在先前的
+	释放之前开始的RCU读侧临界区。
+	后来的RCU读侧临界区在先前的
 	临界区结束之前开始并不重要。
 	那些后来的临界区不可能访问所讨论的slab中的数据。
 	这反过来意味着，在最后一个元素释放之后
 	开始的任何RCU grace period都可以——在该grace period
 	结束后，slab可以被归还给系统。
-	并且无穷无尽的有限持续时间的RCU read-side critical section
+	并且无穷无尽的有限持续时间的RCU读侧临界区
 	流不会无限期地延迟grace period。
 }\QuickQuizEnd
 
@@ -634,7 +651,7 @@ Linux内核中的类型安全内存算法利用slab缓存，
 相反，\co{SLAB_TYPESAFE_BY_RCU}通过阻止
 \co{kmem_cache_free()}将完全释放的数据结构slab
 归还给系统来运作，直到一个RCU grace period过去之后。
-简而言之，虽然给定的RCU read-side critical section
+简而言之，虽然给定的RCU读侧临界区
 可能看到给定的\co{SLAB_TYPESAFE_BY_RCU}数据元素
 被任意频繁地释放和重新分配，
 但在该临界区完成之前，该元素的类型保证不会改变。
@@ -649,13 +666,13 @@ Linux内核中的类型安全内存算法利用slab缓存，
 
 因此，虽然基于类型安全的无锁算法
 在极少数困难情况下可以极为有用，
-但你应当尽可能使用存在性保证。
+但你应当尽可能使用存在保证。
 毕竟，更简单几乎总是更好！
 另一方面，基于类型安全的无锁算法可以
 提供更好的缓存局部性，从而提高性能。
 这种改善的缓存局部性源于这样一个事实：
 此类算法可以立即重新分配刚释放的内存块。
-相比之下，基于存在性保证的算法必须等待
+相比之下，基于存在保证的算法必须等待
 所有已有的读者完成后才能重新分配内存，
 届时该内存可能已被从CPU缓存中淘汰。
 
@@ -665,19 +682,19 @@ RCU的类型安全内存用例结合了等待完成
 slab分配器通过\co{SLAB_TYPESAFE_BY_RCU}标志
 指定的延迟回收。
 
-\subsubsection{存在性保证}
+\subsubsection{存在保证}
 \label{sec:defer:Existence Guarantee}
 
 Gamsa等人~\cite{Gamsa99}
-讨论了\IXpl{existence guarantee}，并描述了一种
-类似RCU的机制如何能够提供这些存在性保证
+讨论了\IXalt{存在保证}{existence guarantee}，并描述了一种
+类似RCU的机制如何能够提供这些存在保证
 （参见PDF第7页的第5节），
 \cref{sec:locking:Lock-Based Existence Guarantees}
 讨论了如何通过加锁来保证存在性，
 以及这样做所带来的缺点。
-其效果是，如果在RCU read-side critical section中
+其效果是，如果在RCU读侧临界区中
 访问了任何受RCU保护的数据元素，
-则该数据元素在整个RCU read-side critical section
+则该数据元素在整个RCU读侧临界区
 期间都保证继续存在。
 
 \begin{listing}
@@ -710,19 +727,19 @@ int delete(int key)
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{存在性保证实现每元素加锁}
+\caption{存在保证实现每元素加锁}
 \label{lst:defer:Existence Guarantees Enable Per-Element Locking}
 \end{listing}
 
 \begin{fcvref}[ln:defer:Existence Guarantees Enable Per-Element Locking]
 \Cref{lst:defer:Existence Guarantees Enable Per-Element Locking}
-展示了基于RCU的存在性保证如何通过一个
+展示了基于RCU的存在保证如何通过一个
 从哈希表中删除元素的函数来实现每元素加锁。
 \Clnref{hash}计算哈希函数，\clnref{rdlock}进入一个
-RCU read-side critical section。
+RCU读侧临界区。
 如果\clnref{chkkey}发现哈希表的对应桶
 为空或其中的元素不是我们要删除的，
-则\clnref{rdunlock1}退出RCU read-side critical section，
+则\clnref{rdunlock1}退出RCU读侧临界区，
 \clnref{ret_0:a}返回失败。
 \end{fcvref}
 
@@ -745,13 +762,13 @@ RCU read-side critical section。
 \begin{fcvref}[ln:defer:Existence Guarantees Enable Per-Element Locking]
 否则，\clnref{acq}获取更新侧自旋锁，
 \clnref{chkkey2}然后检查该元素是否仍然是我们想要的。
-如果是，\clnref{rdunlock2}离开RCU read-side critical section，
+如果是，\clnref{rdunlock2}离开RCU读侧临界区，
 \clnref{remove}将其从表中移除，\clnref{rel1}释放锁，
-\clnref{sync_rcu}等待所有已有的RCU read-side critical section完成，
+\clnref{sync_rcu}等待所有已有的RCU读侧临界区完成，
 \clnref{kfree}释放新移除的元素，
 \clnref{ret_1}返回成功。
 如果该元素已不再是我们想要的，\clnref{rel2}释放锁，
-\clnref{rdunlock3}离开RCU read-side critical section，
+\clnref{rdunlock3}离开RCU读侧临界区，
 \clnref{ret_0:b}返回删除指定键失败。
 \end{fcvref}
 
@@ -760,7 +777,7 @@ RCU read-side critical section。
 	\begin{fcvref}[ln:defer:Existence Guarantees Enable Per-Element Locking]
 	为什么在
 	\cref{lst:defer:Existence Guarantees Enable Per-Element Locking}的
-	\clnref{rdunlock2}行退出RCU read-side critical section，
+	\clnref{rdunlock2}行退出RCU读侧临界区，
 	然后在\clnref{rel1}才释放锁，是可以的？
 	\end{fcvref}
 }\QuickQuizAnswerB{
@@ -768,12 +785,12 @@ RCU read-side critical section。
 	首先请注意，\clnref{chkkey2}上的第二次检查是必要的，
 	因为在我们等待获取锁的期间，
 	其他CPU可能已经移除了此元素。
-	然而，我们在获取锁时处于RCU read-side critical section中，
+	然而，我们在获取锁时处于RCU读侧临界区中，
 	这保证了此元素不可能被重新分配
 	并重新插入到此哈希表中。
 	此外，一旦我们获取了锁，锁本身就保证了
 	元素的存在，因此我们不再需要处于
-	RCU read-side critical section中。
+	RCU读侧临界区中。
 	% The question as to whether it is necessary to re-check the
 	% element's key is left as an exercise to the reader.
 	% A re-check is necessary if the key can mutate or if it is
@@ -786,7 +803,7 @@ RCU read-side critical section。
 	\begin{fcvref}[ln:defer:Existence Guarantees Enable Per-Element Locking]
 	为什么不在
 	\cref{lst:defer:Existence Guarantees Enable Per-Element Locking}的
-	\clnref{rdunlock3}行退出RCU read-side critical section之前，
+	\clnref{rdunlock3}行退出RCU读侧临界区之前，
 	先在\clnref{rel2}行释放锁呢？
 	\end{fcvref}
 }\QuickQuizAnswerM{
@@ -803,13 +820,13 @@ RCU read-side critical section。
 		在\clnref{acq}处等待。
 	\item	CPU~0执行\clnref{remove,rel1}，
 		并在\clnref{sync_rcu}处阻塞，等待CPU~1
-		退出其RCU read-side critical section。
+		退出其RCU读侧临界区。
 	\item	CPU~1现在获取了锁，但\clnref{chkkey2}上的测试
 		失败了，因为CPU~0已经移除了该元素。
 		CPU~1现在执行\clnref{rel2}
 		（为了本快速测验的目的，我们已将其与\clnref{rdunlock3}
 		交换）
-		并退出其RCU read-side critical section。
+		并退出其RCU读侧临界区。
 	\item	CPU~0现在可以从\co{synchronize_rcu()}返回，
 		因此执行\clnref{kfree}，将元素发送到
 		空闲列表。
@@ -845,7 +862,7 @@ RCU read-side critical section。
 \cref{fig:defer:Relationships Between RCU Use Cases}所示。
 他们可能还会注意到，与
 \cref{sec:locking:Lock-Based Existence Guarantees}
-中讨论的基于锁的存在性保证相比，
+中讨论的基于锁的存在保证相比，
 这具有死锁免疫的优势。
 
 \subsubsection{轻量级垃圾收集器}
@@ -864,7 +881,7 @@ RCU类似于GC，因为收集的\emph{时机}是自动
 \item 程序员必须手动指明给定的数据结构
 何时有资格被收集，且
 \item 程序员必须手动标记可能持有引用的
-RCU read-side critical section。
+RCU读侧临界区。
 \end{enumerate*}
 
 尽管存在这些差异，两者的相似性确实很深。
@@ -873,17 +890,17 @@ RCU read-side critical section。
 grace period~\cite{Kung80}，RCU与垃圾收集之间的联系
 也在较近期被注意到~\cite{HarshalSheth2016goRCU}。
 
-轻量级垃圾收集器用例与存在性保证用例非常相似，
+轻量级垃圾收集器用例与存在保证用例非常相似，
 只是在混合中添加了所需的非阻塞算法。
 此轻量级垃圾收集器用例也可以与下一节
-描述的存在性保证结合使用。
+描述的存在保证结合使用。
 
 \subsubsection{仅删除链表}
 \label{sec:defer:Delete-Only List}
 
 仅删除链表是\cref{sec:defer:Add-Only List}中
 介绍的仅添加链表的较不常用的对应物，
-可以被看作是没有发布/订阅组件的存在性保证用例，
+可以被看作是没有发布/订阅组件的存在保证用例，
 如\cref{fig:defer:Relationships Between RCU Use Cases}所示。
 仅删除链表可用于链表的所有可能成员
 在初始化时已知、且成员可以被移除的情况。
@@ -1006,7 +1023,7 @@ RCU的优势包括性能、
 	在那个时候，\co{rcu_read_lock()}和\co{rcu_read_unlock()}
 	在\co{CONFIG_PREEMPT=n}内核中是完全的空操作。
 	不幸的是，这种情况允许编译器将
-	产生页面错误的内存访问重排到RCU read-side critical section中。
+	产生页面错误的内存访问重排到RCU读侧临界区中。
 	当然，页面错误可以阻塞，这会破坏这些临界区。
 
 	而且这不是理论上的问题：
@@ -1134,8 +1151,7 @@ CPU数量越多、临界区越短，
 RCU的性能优势越大。
 以下事实进一步凸显了这些性能优势：
 100 CPU的系统已不再罕见，
-而且许多系统调用（因此它们包含的任何RCU read-side
-critical section）在微秒内完成。
+而且许多系统调用（因此它们包含的任何RCU读侧临界区）在微秒内完成。
 
 此外，如下一段所讨论的，
 RCU读侧原语几乎完全免疫死锁。
@@ -1164,22 +1180,22 @@ rcu_read_unlock();
 \end{VerbatimU}
 
 	\co{synchronize_rcu()}不能在所有已有的
-	RCU read-side critical section完成之前返回，
-	但它被包含在一个RCU read-side critical section中，
+	RCU读侧临界区完成之前返回，
+	但它被包含在一个RCU读侧临界区中，
 	而该临界区不能在\co{synchronize_rcu()}返回之前完成。
 	结果是经典的自死锁——当你试图在
 	读持有读写锁时进行写获取时，效果相同。
 
 	请注意，此自死锁场景不适用于RCU QSBR，
 	因为\co{synchronize_rcu()}执行的上下文切换
-	将充当此CPU的quiescent state，
+	将充当此CPU的静止状态，
 	从而允许grace period完成。
 	然而，如果说这更糟也不为过，因为
-	RCU read-side critical section使用的数据可能
+	RCU读侧临界区使用的数据可能
 	由于grace period完成而被释放。
 	而且Linux内核的lockdep设施会对你发出警告。
 
-	简而言之，不要在RCU read-side critical section内
+	简而言之，不要在RCU读侧临界区内
 	调用同步的RCU更新侧原语，
 	这些原语列在
 	\cref{tab:defer:RCU Wait-to-Finish APIs}中。
@@ -1216,7 +1232,7 @@ RCU死锁免疫的另一个有趣后果是它对
 例如，低优先级的RCU读者不能阻止高优先级的
 RCU更新者获取更新侧锁。
 类似地，低优先级的RCU更新者不能阻止高优先级的
-RCU读者进入RCU read-side critical section。
+RCU读者进入RCU读侧临界区。
 
 \QuickQuiz{
 	既免疫死锁又免疫优先级反转？？？
@@ -1250,7 +1266,7 @@ RCU读者进入RCU read-side critical section。
 \co{rcu_read_unlock()}并不总是无锁的。
 然而，如果其临界区没有被优先级提升，
 \co{rcu_read_unlock()}仍然是无锁的。
-此外，除非临界区被抢占，或者在-rt内核中获取了
+此外，除非临界区被抢占，或者在 -rt 内核中获取了
 非原始自旋锁，否则不会对临界区进行优先级提升。
 这意味着从任何给定CPU上运行的最高优先级任务的
 角度来看，\co{rcu_read_unlock()}通常是无锁的。
@@ -1303,7 +1319,7 @@ RCU读者和更新者确实可以并发运行。
 	是不兼容的。
 }\QuickQuizEnd
 
-一旦收到更新，rwlock写者不能在最后一个读者完成之前
+一旦收到更新，读写锁写者不能在最后一个读者完成之前
 继续，后续读者也不能在写者完成之前继续。
 然而，这些后续读者保证能看到新值，
 如最右边方框的绿色底纹所示。
@@ -1319,7 +1335,7 @@ RCU读者更快地看到更新后的值。
 对于读写锁，在写者开始之后开始的任何读者
 都保证能看到新值，而在写者自旋期间
 试图开始的任何读者可能看到也可能看不到新值，
-取决于所涉及的rwlock实现的读者/写者优先级。
+取决于所涉及的读写锁实现的读者/写者优先级。
 相比之下，对于RCU，在更新者完成之后开始的任何读者
 都保证能看到新值，而在更新者开始之后完成的
 任何读者可能看到也可能看不到新值，取决于时序。
@@ -1362,14 +1378,14 @@ Realtime RCU可以通过用\co{call_rcu()}
 }\QuickQuizAnswer{
 	也许可以，但可能性较小。
 
-	对于Tasks RCU，请回忆quiescent state是
+	对于Tasks RCU，请回忆静止状态是
 	自愿的上下文切换。
 	因此，所有在自愿上下文切换后未被阻塞的任务
 	可能都需要被提升，而降优先级的机制
 	可能不会很优雅。
 
 	对于Tasks RCU Rude，与旧的RCU Sched一样，
-	任何可抢占的代码区域都是quiescent state。
+	任何可抢占的代码区域都是静止状态。
 	因此，唯一可能需要提升的任务是那些
 	当前在禁用抢占的情况下运行的任务。
 	但提升禁用抢占的任务的优先级没有任何效果。
@@ -1377,7 +1393,7 @@ Realtime RCU可以通过用\co{call_rcu()}
 	可能性加倍地小，至少在其当前形式下是如此。
 }\QuickQuizEnd
 
-\paragraph{RCU Grace Period持续数毫秒}
+\paragraph{RCU grace period持续数毫秒}
 
 除了用户空间
 RCU~\cite{MathieuDesnoyers2009URCU,PaulMcKenney2013LWNURCU}、
@@ -1580,7 +1596,7 @@ RCU的较弱语义。
 彼此一致。
 \co{get_config()}函数在从\clnref{rrl}开始、
 在\clnref{rrul1}或\clnref{rrul2}结束的
-RCU read-side critical section内提供这种一致性，
+RCU读侧临界区内提供这种一致性，
 从而提供所需的时间同步。
 \Clnref{rderef}获取指向当前\co{myconfig}结构的指针。
 无论由于\co{set_config()}函数的调用而发生的任何并发更改，
@@ -1590,7 +1606,7 @@ RCU read-side critical section内提供这种一致性，
 否则，\clnref{copya,copyb}复制出\co{->a}和\co{->b}字段，
 \clnref{retsuccess}返回成功。
 这些\co{->a}和\co{->b}字段来自同一个\co{myconfig}
-结构，而RCU read-side critical section阻止此结构
+结构，而RCU读侧临界区阻止此结构
 被释放，从而保证这两个字段彼此一致。
 \end{fcvref}
 
@@ -1647,7 +1663,7 @@ RCU读者仍在访问时被释放。
 开始的所有读者将看到最右边的结构。
 在两条线之间，即在grace period期间，
 不同的读者可能看到不同的对象，但只要每个读者
-只加载\co{curconfig}指针一次，每个读者将看到
+只load\co{curconfig}指针一次，每个读者将看到
 其\co{myconfig}结构的一致视图。
 
 \QuickQuiz{
@@ -1669,7 +1685,7 @@ RCU读者仍在访问时被释放。
 
 简而言之，当操作合适的链式数据结构时，RCU
 结合时间和空间同步来近似读写锁，
-其中RCU read-side critical section充当
+其中RCU读侧临界区充当
 读写锁的读者，如
 \cref{fig:defer:Relationships Between RCU Use Cases,fig:defer:RCU Spatial/Temporal Synchronization}所示。
 RCU的时间同步由读侧标记提供，
@@ -1720,7 +1736,7 @@ RCU将时间和空间同步相结合，这与
 \subsubsection{准引用计数}
 \label{sec:defer:Quasi Reference Count}
 
-因为在有RCU read-side critical section正在进行时
+因为在有RCU读侧临界区正在进行时
 不允许grace period完成，RCU读侧原语可以
 用作一种受限的引用计数机制。
 例如，考虑以下代码片段：
@@ -1737,9 +1753,8 @@ rcu_read_unlock();  /* release reference. */
 因为在\co{rcu_dereference()}赋值给\co{p}之后
 开始的grace period不可能在我们到达匹配的
 \co{rcu_read_unlock()}之前结束。
-这种引用计数方案是受限的，因为在RCU read-side
-critical section内禁止等待RCU grace period，
-也禁止将一个RCU read-side critical section
+这种引用计数方案是受限的，因为在RCU读侧临界区内禁止等待RCU grace period，
+也禁止将一个RCU读侧临界区
 的引用从一个任务传递给另一个任务。
 
 不管这些限制如何，
@@ -1779,7 +1794,7 @@ kfree(p);
 	仅举一个重要性的例子：如果我们将RCU
 	视为受限的引用计数方案，
 	我们就永远不会被误导认为更新会排斥
-	RCU read-side critical section。
+	RCU读侧临界区。
 
 	然而，将RCU视为读写锁的替代品通常很有用，
 	例如，当你正在用RCU替换读写锁时。
@@ -1808,7 +1823,7 @@ kfree(p);
 fig:defer:Performance of Preemptible RCU vs. Reference Counting}所示，
 同样展示了在448 CPU、2.1\,GHz的Intel x86系统上
 分别对不可抢占和可抢占的Linux内核RCU采集的数据。
-不可抢占RCU相对于\IXalt{reference counting}{reference count}的
+不可抢占RCU相对于\IXalt{引用计数}{reference count}的
 优势从1个CPU上超过一个数量级
 到192个CPU上约四个数量级。
 可抢占RCU的优势从1个CPU上约三倍
@@ -1826,7 +1841,7 @@ fig:defer:Performance of Preemptible RCU vs. Reference Counting}所示，
 \cref{fig:defer:Response Time of RCU vs. Reference Counting}
 中在同一系统上所示。
 此外，与读写锁一样，许多系统调用
-（因此它们包含的任何RCU read-side critical section）
+（因此它们包含的任何RCU读侧临界区）
 在几微秒内完成。
 
 虽然传统引用计数通常与特定的数据结构相关联，
@@ -1834,10 +1849,10 @@ fig:defer:Performance of Preemptible RCU vs. Reference Counting}所示，
 但这种方法确实有一些缺点。
 例如，为大量不同的数据结构维护一个
 全局引用计数器通常会导致包含引用计数的
-缓存行反复弹跳。
+cache line（缓存行）反复弹跳。
 正如我们在
 \crefrange{fig:defer:Performance of RCU vs. Reference Counting}{fig:defer:Response Time of RCU vs. Reference Counting}
-中看到的，这种缓存行弹跳会严重降低性能。
+中看到的，这种cache line弹跳会严重降低性能。
 
 相比之下，RCU轻量级的\co{rcu_read_lock()}、
 \co{rcu_dereference()}和\co{rcu_read_unlock()}读侧原语
@@ -1853,8 +1868,7 @@ RCU可以被看作一种"批量引用计数"机制，
 其中每次调用\co{rcu_read_lock()}就获取了
 对每一个受RCU保护的对象的引用，而且几乎没有开销。
 然而，RCU附带的限制可能相当繁重。
-例如，在很多情况下，Linux内核禁止在RCU
-read-side critical section中睡眠的规定会破坏
+例如，在很多情况下，Linux内核禁止在RCU读侧临界区中睡眠的规定会破坏
 整个目的。
 这种情况可能更适合使用
 \cref{sec:defer:Hazard Pointers}中描述的风险指针机制。
@@ -1863,8 +1877,8 @@ read-side critical section中睡眠的规定会破坏
 在需要睡眠时桥接到显式引用计数器。
 
 另外，当引用必须由单个任务在
-包含睡眠的代码段中持有时，可以使用Sleepable
-RCU（SRCU）~\cite{PaulEMcKenney2006c}来适应。
+包含睡眠的代码段中持有时，可以使用
+可睡眠RCU（SRCU）~\cite{PaulEMcKenney2006c}来适应。
 这无法涵盖引用从一个任务"传递"给另一个任务的
 不少见情况，例如，在启动I/O时获取引用
 并在相应的完成中断处理程序中释放引用。
@@ -1874,7 +1888,7 @@ RCU（SRCU）~\cite{PaulEMcKenney2006c}来适应。
 当然，SRCU也有自身的限制，即
 \co{srcu_read_lock()}的返回值必须传入
 对应的\co{srcu_read_unlock()}，并且不得从
-硬件中断处理程序或\IXacrf{nmi}处理程序中
+硬件中断处理程序或\IXacr{nmi}处理程序中
 调用SRCU原语。
 关于这一限制带来多大问题以及如何最好地处理它，
 目前尚无定论。
@@ -1917,7 +1931,8 @@ RCU也可以被看作是一种简化的多版本并发控制
 	更多细节参见\cref{sec:together:Correlated Fields}。
 \item	使用一个保护"已删除"标志的每元素锁来允许
 	RCU读者拒绝过时
-	数据~\cite{PaulEdwardMcKenneyPhD,Arcangeli03}。
+	数据~\cite{PaulEdwardMcKenneyPhD,Arcangeli03}，
+	详见\cref{sec:together:Fresh and Consistent Data}。
 \item	提供一个被所有数据元素引用的存在标志，
 	这些数据元素的更新对RCU读者来说应当
 	表现为原子的~\cite{PaulEMcKennneyAtomicTreeN4037,PaulEMcKennneyAtomicTreeCPPCON2014,PaulEMcKenneyIssaquahUpdate2015,PaulEMcKenney2016IssaquahACMApp,PaulEMcKenney2016IssaquahCPPCON}。
@@ -1933,7 +1948,7 @@ RCU也可以被看作是一种简化的多版本并发控制
 你只需为你实际需要的一致性级别付费。
 
 如\cref{fig:defer:Relationships Between RCU Use Cases}所示，
-准多版本并发控制基于存在性保证，
+准多版本并发控制基于存在保证，
 添加了读侧快照操作和对读者与写者的约束，
 约束的确切形式由一致性需求决定，
 如上所述。
@@ -2015,7 +2030,7 @@ System-V信号量ID到相应内核内数据结构的映射。
 需要一致数据的读写工作负载也可能有用，
 尽管通常需要结合许多其他同步原语。
 例如，近期Linux内核中的目录项缓存使用RCU
-结合序列锁、每CPU锁和每数据结构锁，
+结合序列锁、per-CPU锁和每数据结构锁，
 在常见情况下允许路径名的无锁遍历。
 虽然RCU在此读写情况下可以非常有益，
 但相应的代码通常比读密集情况更复杂。
@@ -2027,7 +2042,7 @@ System-V信号量ID到相应内核内数据结构的映射。
 例如，如\cref{sec:defer:Type-Safe Memory}所述，
 在Linux内核中，\co{SLAB_TYPESAFE_BY_RCU}
 slab分配器标志为RCU读者提供类型安全内存，
-这可以极大地简化\IXacrl{nbs}和其他无锁算法。
+这可以极大地简化非阻塞同步（\IXacr{nbs}）和其他无锁算法。
 此外，如果罕见的读者处于实时系统的关键代码路径上，
 为这些读者使用RCU可能带来实时响应方面的
 收益，足以弥补增加的更新侧开销，

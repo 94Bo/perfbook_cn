@@ -12,7 +12,7 @@
 针对\ppl{Joseph}{Weizenbaum}的 FORTRAN SLIP 列表处理
 工具~\cite{Weizenbaum:1963:SLP:367593.367617}的一个 bug 报告。
 Knuth 报告这个 bug 是正当的，因为 SLIP 没有任何
-grace-period 保证的概念。
+grace period 保证的概念。
 
 已知最早的非 bug 报告形式的类似 RCU 机制的提及出现在
 \pplsur{H. T.}{Kung}和\pplsur{Philip L.}{Lehman}的
@@ -25,7 +25,7 @@ grace-period 保证的概念。
 	垃圾回收器？
 	被动序列化？
 	系统参考点？
-	Quiescent states？
+	静止状态？
 	老化？
 	代？
 	为什么这些早期论文的研究人员就不能统一一下术语呢？？？
@@ -79,7 +79,7 @@ RCU 于 2002 年末被 Linux 内核接受，
 	Kung 和 Lehman 的软件工程方面的不足包括
 	未标记读者（因此带来调试困难）、
 	未提供干净的 RCU API（因此将其机制绑定到特定数据结构），
-	以及不允许 grace period 后操作除释放内存外的任何其他操作
+	以及不允许在 grace period 之后进行除释放内存之外的任何其他操作
 	（因此排除了许多 RCU 使用场景）。
 
 	Kung 和 Lehman 提出了两种垃圾回收策略。
@@ -141,8 +141,8 @@ RCU 于 2002 年末被 Linux 内核接受，
 而不仅仅是匿名页面——\ppl{Peter}{Zijlstra}实际上最近已经
 做了原型，\ppl{Laurent}{Dufour}和\ppl{Michel}{Lespinasse}
 继续沿这些方向工作。
-\ppl{Matthew}{Wilcox}、\ppl{Liam}{Howlett}和
-\ppl{Suren}{Baghdasaryan}正在致力于使用 RCU 来实现对其他
+\ppl{Matthew}{Wilcox}、\ppl{Liam}{Howlett}、
+\ppl{Suren}{Baghdasaryan}等人正在致力于使用 RCU 来实现对其他
 内存管理数据结构的细粒度锁定和无锁访问。
 
 \ppl{Yandong}{Mao}和\ppl{Robert}{Morris}（MIT）以及
@@ -166,21 +166,21 @@ MongoDB、VoltDB 和 Redis 进行了比较，
 将 Masstree 应用于名为 Silo 的内存数据库，
 在一个著名的事务处理基准测试上实现了每秒 700K 事务
 （每分钟 42M 事务）。
-有趣的是，Silo 在不持有锁的情况下保证线性化，
-同时不承担 grace periods 的开销。
+有趣的是，Silo 在保证线性化的同时，不必在持有锁时
+承担 grace period 的开销。
 
 \ppl{Maya}{Arbel}和\ppl{Hagit}{Attiya}（以色列理工学院）
 采用了更严格的
 方法~\cite{MayaArbel2014RCUtree}来实现 RCU 保护的搜索树，
 与 Masstree 一样允许并发更新。
 该论文包括正确性证明，包括该树上所有操作
-都是\IX{linearizable}的证明。
-不幸的是，此实现通过在持有锁时承担 grace-period 等待的
+都是\IXalt{线性化}{linearizable}的证明。
+不幸的是，此实现通过在持有锁时承担 grace period 等待的
 全部延迟来实现线性化，这降低了仅更新工作负载的可扩展性。
 解决此问题的一种方法是放弃
 线性化~\cite{AndreasHaas2012FIFOisnt,PaulEMcKennneyAtomicTreeN4037}，
 然而 Arbel 和 Attiya 创建了一种减少低端
-grace-period 延迟的 RCU 变体。
+grace period 延迟的 RCU 变体。
 当然，没有免费的午餐，这种 RCU 变体似乎在约 32 个 CPU 处
 达到可扩展性极限。
 虽然放弃线性化以获得性能和可扩展性有很多可取之处，
@@ -200,8 +200,8 @@ Jacobson~\cite{Jacobson93}和 John~\cite{AjuJohn95}创建的版本。
 表明了对类似 RCU 机制的深层需求。
 \ppl{Timothy}{Harris}通过要求每个读者在开始其
 读侧遍历之前获取全局时间基准的快照来改进这两项早期工作。
-延迟释放读者可见对象，直到所有进程的读者快照
-指示该对象移除之后的时间。
+延迟释放读者可见对象，直到所有进程的读者快照所指示的时间
+都晚于该对象被移除的时间。
 然而，全局时间基准在某些系统上可能既昂贵又不准确。
 
 \ppl{Keir}{Fraser}创建了一种名为\IXacr{ebr}的用户空间 RCU，
@@ -210,8 +210,8 @@ Jacobson~\cite{Jacobson93}和 John~\cite{AjuJohn95}创建的版本。
 这项工作通过用软件计数器替换全局时钟来改进\ppl{Timothy}{Harris}的工作，
 从而消除了当时商品系统全局时钟的大部分开销和所有不准确性。
 有趣的是，这项工作一方面引用了 Linux 内核 RCU，
-但也为原始的不可抢占 Linux 内核 RCU 实现
-启发了\acr{qsbr}的名称。
+另一方面也为原始的不可抢占 Linux 内核 RCU 实现
+启发了\acr{qsbr}这一名称。
 
 \ppl{Mathieu}{Desnoyers}创建了用于跟踪的用户空间
 RCU~\cite{MathieuDesnoyers2009URCU,MathieuDesnoyersPhD,MathieuDesnoyers2012URCU,PaulMcKenney2013LWNURCU,PaulMcKenney2013LWNURCUhash,PaulMcKenney2013LWNURCUhashAPI,PaulMcKenney2013LWNURCUqueuestack,PaulMcKenney2013LWNURCUqueuestackAPI,PaulMcKenney2013LWNURCUatomicop,PaulMcKenney2013LWNURCUmenagerie,PaulMcKenney2013LWNURCUAPI,PaulMcKenney2013LWNURCUlist,PaulMcKenney2013LWNURCUmenagerieRCU}，
@@ -224,7 +224,7 @@ RCU~\cite{MathieuDesnoyers2009URCU,MathieuDesnoyersPhD,MathieuDesnoyers2012URCU,
 \ppl{Yujie}{Liu}（利哈伊大学）、\ppl{Victor}{Luchangco}（Oracle 实验室）和
 \ppl{Michael}{Spear}（同样利哈伊大学）~\cite{Liu:2013:MSA:2549695.2549732}
 将可扩展非零指示器
-（SNZI）~\cite{FaithEllen:2007:SNZI}用作 grace-period 机制。
+（SNZI）~\cite{FaithEllen:2007:SNZI}用作 grace period 机制。
 其预期用途是实现软件事务内存
 （见\cref{sec:future:Transactional Memory}），
 这施加了线性化要求，反过来似乎限制了可扩展性。
@@ -249,23 +249,23 @@ Liu 等人的论文从多个角度来看都很有趣~\cite{PaulEMcKenney2014Read
 
 \ppl{Pedro}{Ramalhete}和\ppl{Andreia}{Correia}~\cite{PedroRmalhete2015PoorMansRCU}
 产生了``穷人的 RCU''，尽管使用了一对
-\IXhpl{reader-writer}{lock}，仍然为
-读者提供了\IXalt{lock-free}{lock free}的\IXpl{forward-progress guarantee}~\cite{PaulEMcKenney2015ReadMostly}。
+\IXalth{读写锁}{reader-writer}{lock}，仍然为
+读者提供了\IXalt{无锁}{lock free}的\IXalt{前进保证}{forward-progress guarantee}~\cite{PaulEMcKenney2015ReadMostly}。
 
 \ppl{Maya}{Arbel}和\ppl{Adam}{Morrison}~\cite{Arbel:2015:PRR:2858788.2688518}
-产生了``谓词 RCU''，它努力缩短 grace-period 持续时间，
-以高效支持在 grace periods 期间持有更新侧锁的算法。
-这导致减少了更新批处理到 grace periods 中的数量和可扩展性，
-但确实成功提供了短 grace periods。
+产生了``谓词 RCU''，它努力缩短 grace period 持续时间，
+以高效支持在 grace period 期间持有更新侧锁的算法。
+这减少了更新向 grace period 的批处理，并降低了可扩展性，
+但确实成功提供了较短的 grace period。
 
 \QuickQuiz{
 	为什么不在等待 grace period 之前释放锁，
 	或者使用像 \co{call_rcu()} 这样的东西代替等待 grace period？
 }\QuickQuizAnswer{
-	作者希望支持\IX{linearizable}的树操作，
+	作者希望支持\IXalt{线性化}{linearizable}的树操作，
 	使得对树的并发添加、删除和搜索看起来
 	以某种全局一致的顺序执行。
-	在他们的搜索树中，这需要在 grace periods 期间持有锁。
+	在他们的搜索树中，这需要在 grace period 期间持有锁。
 	（在大多数情况下最好放弃线性化作为要求，
 	但线性化是一个出人意料地流行的（且昂贵的！\@）要求。）
 }\QuickQuizEnd
@@ -274,7 +274,7 @@ Liu 等人的论文从多个角度来看都很有趣~\cite{PaulEMcKenney2014Read
 \ppl{Pascal}{Felber}（纳沙泰尔大学）和\ppl{Patrick}{Marlier}（同样纳沙泰尔大学）~\cite{Matveev:2015:RLS:2815400.2815406}
 产生了一种类似 RCU 的机制，可以被认为是
 显式标记只读事务的软件事务内存。
-他们的使用场景要求在 grace periods 期间持有锁，
+他们的使用场景要求在 grace period 期间持有锁，
 这限制了可扩展性~\cite{PaulEMcKenney2015ReadMostly,PaulEMcKenney2015ReadMostlySidebar}。
 这似乎是第一个很好地利用 \co{rcutorture} 测试套件的
 学术 RCU 相关工作，也是第一个向 Linux 内核 RCU
@@ -282,22 +282,21 @@ Liu 等人的论文从多个角度来看都很有趣~\cite{PaulEMcKenney2014Read
 
 \ppl{Alexander}{Matveev}的 RLU 之后是
 \ppl{Jaeho}{Kim}等人的 MV-RLU~\cite{Kim:2019:MSR:3297858.3304040}。
-这项工作通过允许多个并发更新、避免在 grace periods 期间
-持有锁以及使用异步 grace periods
+这项工作通过允许多个并发更新、避免在 grace period 期间
+持有锁以及使用异步 grace period
 （例如 \co{call_rcu()} 代替 \co{synchronize_rcu()}）
 来改善 RLU 的可扩展性。
 该论文还做了一些有趣的性能评估选择，
-在\cpageref{sec:future:Deferred Reclamation}上的
-\cref{sec:future:Deferred Reclamation}中有进一步讨论。
+在\cref{sec:future:Deferred Reclamation}中有进一步讨论，
+相关内容从\cpageref{sec:future:Deferred Reclamation}开始。
 
 \ppl{Adam}{Belay}等人创建了一个 RCU 实现，
 保护其 IX 操作系统中 TCP/IP 地址解析协议（ARP）
 使用的数据结构~\cite{Belay:2016:IOS:3014162.2997641}。
 
 \ppl{Geoff}{Romer}和\ppl{Andrew}{Hunter}（均在 Google）
-为将基于 cell 的 API 用于单例数据结构的 RCU 保护
-提出了纳入 C++ 标准的
-建议~\cite{GeoffRomer2018C++DeferredReclamationP0561R4}。
+提出了一种基于 cell 的 API，用于 RCU 保护单例数据结构，
+以纳入 C++ 标准~\cite{GeoffRomer2018C++DeferredReclamationP0561R4}。
 
 \ppl{Dimitrios}{Siakavaras}等人将
 HTM 和 RCU 应用于搜索树~\cite{Siakavaras2017CombiningHA,DimitriosSiakavaras2020RCU-HTM-B+Trees}，

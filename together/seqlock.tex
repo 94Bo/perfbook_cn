@@ -2,18 +2,18 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\section{顺序锁（sequence lock）特技}
+\section{顺序锁特技}
 \label{sec:together:Sequence-Locking Specials}
 %
 \epigraph{不会跳舞的姑娘说乐队演奏得不好。}
 	 {意第绪谚语}
 
-本节探讨 sequence lock 的一些特殊用法。
+本节探讨顺序锁的一些特殊用法。
 
 \subsection{对决的顺序锁}
 \label{sec:together:Dueling Sequence Locks}
 
-经典的 sequence lock 用例使读者能够看到
+经典的顺序锁用例使读者能够看到
 一小组变量的一致快照，
 例如时间保持的校准常数。
 这在实践中运行得很好，
@@ -30,7 +30,7 @@
 维护两组校准常数。
 每组依次更新，但更新频率足够高，
 使读者可以充分利用任一组。
-每组都有自己的 sequence lock（\co{seqlock_t} 结构）。
+每组都有自己的顺序锁（\co{seqlock_t} 结构）。
 
 更新者交替更新两组，
 这样被延迟的更新者最多只会延迟其中一组的读者。
@@ -43,7 +43,7 @@
 因此读者在尝试访问另一组时就会成功。
 
 \QuickQuiz{
-	为什么不是所有 sequence lock 用例
+	为什么不是所有顺序锁用例
 	都以这种方式复制数据？
 }\QuickQuizAnswer{
 	如果数据太大，这种复制就不切实际，
@@ -68,8 +68,7 @@
 \subsection{关联数据元素}
 \label{sec:together:Correlated Data Elements}
 
-这种情况类似于 \cref{sec:together:Correlated Fields} 中的问题：
-存在一个 hash table，我们需要两个或更多数据元素的关联视图。
+假设我们有一个哈希表，需要其中两个或更多数据元素的关联视图。
 这些数据元素被同时更新，
 我们不希望看到第一个元素的旧版本，
 而看到其他元素的新版本。
@@ -84,31 +83,31 @@ Schr\"odinger 也是一个传统主义者，
 换句话说，Schr\"odinger 希望在数据库中
 要保持婚姻状态一致。
 
-一种方法是使用 sequence lock
+一种方法是使用顺序锁
 （参见 \cref{sec:defer:Sequence Locks}），
 这样婚姻相关的更新将在
 \co{write_seqlock()} 的保护下进行，
 而要求婚姻状况一致性的读请求将在
 \co{read_seqbegin()} / \co{read_seqretry()} 循环体之中进行。
-请注意，sequence lock 并不是 RCU 保护机制的替代品：
-sequence lock 是保护并发的修改操作，
+请注意，顺序锁并不是 RCU 保护机制的替代品：
+顺序锁是保护并发的修改操作，
 而 RCU 仍然是需要的，它保护并发的删除。
 
 当关联元素数量少、读取这些元素的时间短
 且更新速率低时，这种方法可以运行得很好。
 否则，更新可能会频繁发生，以至于读者总是不能完成。
-虽然 Schr\"odinger 不期望即使他最不理智的亲戚
-也会快速到足以使结婚和离婚成为问题，
+虽然 Schr\"odinger 并不认为就连他最不理智的亲戚
+也会结婚、离婚快到足以使这成为问题，
 但他确实意识到这个问题很有可能在其他情况下出现。
 避免读者饥饿（starvation）问题的一种方法是
 让读者在重试次数过多时使用更新侧原语，
 但这会同时降低性能和可扩展性。
-避免\IX{starvation}的另一种方法是使用多个 sequence lock，
+避免\IXalt{饥饿}{starvation}的另一种方法是使用多个顺序锁，
 在 Schr\"odinger 的情况下，也许每个物种一个。
 
 此外，如果更新侧原语使用得太频繁，
 由于锁竞争（lock contention）的原因将带来性能和可扩展性的问题。
-避免此问题的一种方法是维护每元素 sequence lock，
+避免此问题的一种方法是维护每元素顺序锁，
 并在更新它们的婚姻状态时应当持有双方配偶的锁。
 读者可以在任一配偶的锁之下进行重试循环，
 以获得对涉及该对成员的婚姻状态变化的稳定视图。
@@ -125,7 +124,7 @@ sequence lock 是保护并发的修改操作，
 
 这种技术在 Linux 内核中被大量使用，
 最值得注意的也许是 dcache 子系统~\cite{NeilBrown2015RCUwalk}。
-请注意，类似的方案也可能适用于 hazard pointer。
+请注意，类似的方案也可能适用于风险指针。
 
 这种方法为成功的读者提供顺序一致性，
 每个读者要么看到给定更新的效果，要么看不到，
@@ -155,7 +154,7 @@ sequence lock 是保护并发的修改操作，
 此外，移动可以通过将旧数据元素的新副本
 插入目标位置来实现。
 
-例如，考虑一个支持对读者原子重命名操作的 hash table。
+例如，考虑一个支持对读者原子重命名操作的哈希表。
 扩展 Schr\"odinger 的动物园，
 假设动物的名字发生变化，
 例如，Schr\"odinger 传统家庭中的每位新娘
@@ -171,7 +170,7 @@ sequence lock 是保护并发的修改操作，
 也不应该在新名字下查找新娘后又在旧名字下查找到她。
 
 可以使用 \cref{sec:together:Correlated Data Elements} 中描述的
-单个全局 sequence lock 来强制执行此一致性保证，
+单个全局顺序锁来强制执行此一致性保证，
 但即使对于不查找当前正在进行名字更改的新娘的读者，
 这也可能导致读者饥饿。
 此保证也可以通过要求读者获取每哈希链锁来强制执行，
@@ -181,17 +180,17 @@ sequence lock 是保护并发的修改操作，
 这也会导致较差的性能和可扩展性。
 
 另一种对读者更友好的实现方式是使用 RCU，
-并在每个元素上放置一个 sequence lock。
+并在每个元素上放置一个顺序锁。
 查找给定元素的读者在其对该元素的
-整个访问过程中充当 sequence lock 读者。
-请注意，这些 sequence lock 操作将对每个读者的查找进行排序。
+整个访问过程中充当顺序锁读者。
+请注意，这些顺序锁操作将对每个读者的查找进行排序。
 
 重命名元素可以大致按以下步骤进行：
 
 \begin{enumerate}
 \item	获取保护重命名操作的全局锁。
 \item	分配并初始化一个具有新名字的元素副本。
-\item	写获取旧名字元素上的 sequence lock，
+\item	写获取旧名字元素上的顺序锁，
 	这有一个副作用：将此获取与后续的插入操作排序。
 	对旧名字的并发查找现在将反复重试。
 \item	插入具有新名字的元素副本。
@@ -200,7 +199,7 @@ sequence lock 是保护并发的修改操作，
 \item	删除旧名字的元素。
 	对旧名字的并发查找现在将失败。
 \item	如有必要（例如锁依赖检查器要求），
-	写释放 sequence lock。
+	写释放顺序锁。
 \item	释放全局锁。
 \end{enumerate}
 
@@ -212,15 +211,15 @@ sequence lock 是保护并发的修改操作，
 
 \QuickQuizSeries{%
 \QuickQuizB{
-	是否可以在新元素插入之前写获取其 sequence lock，
-	而不是在旧元素被删除之前获取旧元素的 sequence lock？
+	是否可以在新元素插入之前写获取其顺序锁，
+	而不是在旧元素被删除之前获取旧元素的顺序锁？
 }\QuickQuizAnswerB{
 	可以，细节留给读者作为练习。
 
 	术语 \emph{tombstone}（墓碑）有时用于指代
-	sequence lock 被获取后具有旧名字的元素。
+	顺序锁被获取后具有旧名字的元素。
 	类似地，术语 \emph{birthstone}（诞生石）有时用于指代
-	sequence lock 仍被持有的具有新名字的元素。
+	顺序锁仍被持有的具有新名字的元素。
 }\QuickQuizEndB
 
 \QuickQuizE{
@@ -239,8 +238,8 @@ sequence lock 是保护并发的修改操作，
 
 当然，也可以使用简单的标志
 更高效地实现此过程。
-然而，这可以被视为 sequence lock 的简化变体，
-它依赖于给定元素的 sequence lock
+然而，这可以被视为顺序锁的简化变体，
+它依赖于给定元素的顺序锁
 永远不会被写获取超过一次这一事实。
 
 % @@@ Reference TBD flag-for-deletion section.
@@ -253,12 +252,12 @@ RCU 允许读者升级为写者。
 当读者在扫描 RCU 保护的数据结构时
 注意到当前元素需要更新时，
 此功能非常有用。
-当你尝试用 sequence lock 实现这个技巧时会发生什么？
+当你尝试用顺序锁实现这个技巧时会发生什么？
 
-事实证明，这种 sequence lock 技巧实际上在
+事实证明，这种顺序锁技巧实际上在
 Linux 内核中被使用，
 例如 \path{drivers/infiniband/hw/hfi1/sdma.c}
 中的 \co{sdma_flush()} 函数。
-效果是注定包含的读者需要重试。
+其效果是使包含该操作的读者注定要重试。
 因此，当读者检测到某种需要重试的条件时，
 会使用这个技巧。

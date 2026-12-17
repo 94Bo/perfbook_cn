@@ -102,7 +102,7 @@
 \usepackage{epigraph}[2020/01/02] % latest version prevents orphaned epigraph
 \setlength{\epigraphwidth}{2.6in}
 \usepackage[xspace]{ellipsis}
-\usepackage{braket} % for \ket{} macro in QC section
+%\usepackage{braket} % for \ket{} macro in QC section
 \usepackage{siunitx} % for \num{} macro and \unit{} (such as \percent)
 \sisetup{group-minimum-digits=4,group-separator={,},group-digits=integer}
 \providecommand{\unit}{\si} % for siunitx < 3.0
@@ -177,6 +177,7 @@
 \newboolean{usecleveref}
 \makeatletter%
  \providecommand\IfFormatAtLeastTF{\@ifl@t@r\fmtversion}%
+ \providecommand\IfPackageAtLeastTF{\@ifpackagelater}%
 \makeatother
 \IfFormatAtLeastTF{2024-11-01}{ %
   \setboolean{usecleveref}{false}
@@ -390,6 +391,16 @@
 {numbers=left,numbersep=3pt,xleftmargin=5pt,xrightmargin=5pt,frame=single}
 \DefineVerbatimEnvironment{VerbatimU}{Verbatim}%
 {numbers=none,xleftmargin=5pt,xrightmargin=5pt,samepage=true,frame=single}
+% for multi-part listings with explanation
+\DefineVerbatimEnvironment{VerbatimT}{Verbatim}%
+{numbers=left,numbersep=5pt,frame=single,xrightmargin=5pt}
+\BeforeBeginEnvironment{VerbatimT}{\vspace*{2pt}}
+\AfterEndEnvironment{VerbatimT}{\vspace*{-1pt}}
+\AfterEndEnvironment{adjustwidth}{\vspace*{-2pt}}
+% for custom line count format such as A1, B2, etc.
+\newcommand{\myfvline}{\arabic{FancyVerbLine}} % redefine on-the-fly
+\AtBeginEnvironment{VerbatimT}{%
+  \renewcommand{\theFancyVerbLine}{\rmfamily\tiny \myfvline}}
 
 \IfLmttForCode{
 \AtBeginEnvironment{verbatim}{\renewcommand{\ttdefault}{lmtt}}
@@ -498,6 +509,14 @@
   \zcRefTypeSetup{page}{
     Name-sg=页, name-sg=页,
     Name-pl=页, name-pl=页,
+  }
+  \zcRefTypeSetup{equation}{
+    abbrev=true,
+  }
+  \zcLanguageSetup{english}{
+    type=equation,
+      namesep={\,} ,
+      refbounds-first-sg = {,,,} ,
   }
   \newcommand\cref[1]{\zcref[nocomp]{#1}}
   \newcommand\Cref[1]{\zcref[S,nocomp]{#1}}
@@ -664,6 +683,13 @@
   \input{fixfvextra.ltx}
 }{}
 
+\newboolean{adjlabelpos}
+\IfPackageAtLeastTF{hyperref}{2026-04-24}{
+  \setboolean{adjlabelpos}{false}
+}{
+  \setboolean{adjlabelpos}{true}
+}
+
 \begin{document}
 
 %%HTMLSKIP
@@ -727,12 +753,19 @@
 \newcommand{\lnlbl}[1]{\phantomsection\label{\lnlblbase:#1}}
 \newlength{\lnlblraise}
 \setlength{\lnlblraise}{6pt}
-\AtBeginEnvironment{VerbatimN}{%
-\renewcommand{\lnlbl}[1]{%
-\raisebox{\lnlblraise}{\phantomsection\label{\lnlblbase:#1}}}%
-}
+\ifthenelse{\boolean{adjlabelpos}}{%
+  \AtBeginEnvironment{VerbatimN}{%
+    \renewcommand{\lnlbl}[1]{%
+      \raisebox{\lnlblraise}{\phantomsection\label{\lnlblbase:#1}}}}%
+  \AtBeginEnvironment{VerbatimT}{%
+    \renewcommand{\lnlbl}[1]{%
+      \raisebox{\lnlblraise}{\phantomsection\label{\lnlblbase:#1}}}}%
+}{}
+
 \newcommand{\lnrefbase}{}
-\newcommand{\lnref}[1]{\ref{\lnrefbase:#1}}
+\newcommand{\lnpref}{}
+\newcommand{\setlnpref}[1]{\ignorespaces\renewcommand{\lnpref}{#1}\ignorespaces}
+\newcommand{\lnref}[1]{\lnpref\ref{\lnrefbase:#1}}
 \newcommand{\lnrefraw}[1]{\ref{#1}}
 
 \newenvironment{fcvlabel}[1][]{\renewcommand{\lnlblbase}{#1}%

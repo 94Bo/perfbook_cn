@@ -92,12 +92,18 @@ void route_unregister_thread(void)
 #define quiescent_state() do { } while (0)
 
 /* Route-table entry to be included in the routing list. */
+//\begin{snippet}[labelbase=ln:defer:route_cacm:data,commandchars=\\\[\]]
 struct route_entry {
 	struct route_entry *next;
 	unsigned long addr;
 	unsigned long iface;
+#ifdef FRESH
+	int removed;				//\lnlbl{re_removed}
+	spinlock_t route_entry_lock;		//\lnlbl{re_lock}
+#endif // #ifdef FRESH
 	int freed;
 };
+//\end{snippet}
 
 struct route_entry *route_list;
 DEFINE_SPINLOCK(routelock);
@@ -107,6 +113,29 @@ static void re_free(struct route_entry *rep)
 	WRITE_ONCE(rep->freed, 1);
 	free(rep);
 }
+
+#ifdef FRESH
+static void do_something_with(struct route_entry *rep)
+{
+}
+#endif // #ifdef FRESH
+
+//\begin{snippet}[labelbase=ln:defer:route_cacm:lookup,commandchars=\\\[\]]
+#ifdef FRESH
+static inline int					//\lnlbl{rlc:b}
+route_lookup_check(struct route_entry *rep, unsigned long ret)
+{
+	unsigned long ret1 = ret;
+
+	spin_lock(&rep->route_entry_lock);		//\lnlbl{rlc:acq}
+	if (rep->removed)				//\lnlbl{rlc:ckrem}
+		ret1 = ULONG_MAX;			//\lnlbl{rlc:retfail}
+	else
+		do_something_with(rep);			//\lnlbl{rlc:dsw}
+	spin_unlock(&rep->route_entry_lock);		//\lnlbl{rlc:rel}
+	return ret1;					//\lnlbl{rlc:ret}
+}							//\lnlbl{rlc:e}
+#endif // #ifdef FRESH
 
 /*
  * Look up a route entry, return the corresponding interface.
@@ -123,6 +152,9 @@ unsigned long route_lookup(unsigned long addr)
 			ret = rep->iface;
 			if (READ_ONCE(rep->freed))
 				abort();
+#ifdef FRESH
+			ret = route_lookup_check(rep, ret); //\lnlbl{call_check}
+#endif // #ifdef FRESH
 			rcu_read_unlock();
 			return ret;
 		}
@@ -130,10 +162,12 @@ unsigned long route_lookup(unsigned long addr)
 	rcu_read_unlock();
 	return ULONG_MAX;
 }
+//\end{snippet}
 
 /*
  * Add an element to the route table.
  */
+//\begin{snippet}[labelbase=ln:defer:route_cacm:add_del,commandchars=\\\[\]]
 int route_add(unsigned long addr, unsigned long interface)
 {
 	struct route_entry *rep;
@@ -143,6 +177,10 @@ int route_add(unsigned long addr, unsigned long interface)
 		return -ENOMEM;
 	rep->addr = addr;
 	rep->iface = interface;
+#ifdef FRESH
+	rep->removed = 0;				//\lnlbl{ra:irem}
+	spin_lock_init(&rep->route_entry_lock);		//\lnlbl{ra:isl}
+#endif // #ifdef FRESH
 	rep->freed = 0;
 	spin_lock(&routelock);
 	rep->next = route_list;
@@ -164,6 +202,11 @@ int route_del(unsigned long addr)
 	     rep = rcu_dereference(*repp), repp = &rep->next) {
 		rep = rcu_dereference(*repp);
 		if (rep->addr == addr) {
+#ifdef FRESH
+			spin_lock(&rep->route_entry_lock);	//\lnlbl{rd:acq}
+			rep->removed = 1;			//\lnlbl{rd:rem}
+			spin_unlock(&rep->route_entry_lock);	//\lnlbl{rd:rel}
+#endif // #ifdef FRESH
 			rcu_assign_pointer(*repp, rep->next);
 			spin_unlock(&routelock);
 			synchronize_rcu();
@@ -174,6 +217,7 @@ int route_del(unsigned long addr)
 	spin_unlock(&routelock);
 	return -ENOENT;
 }
+//\end{snippet}
 
 /*
  * Clear all elements from the route table.

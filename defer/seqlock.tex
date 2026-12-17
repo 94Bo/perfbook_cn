@@ -106,7 +106,7 @@ write_sequnlock(&test_seqlock);
 \begin{fcvref}[ln:defer:seqlock:impl:read_seqbegin]
 \Clnrefrange{b}{e}展示了 \co{read_seqbegin()}，
 它开始一个顺序锁
-\IXh{read-side}{critical section}。
+\IXalth{读侧临界区}{read-side}{critical section}。
 \Clnref{fetch}获取序列计数器的快照，
 \clnref{mb}将此快照操作排序在调用者的临界区之前。
 最后，\clnref{ret}返回快照的值（最低有效位被清除），
@@ -136,7 +136,7 @@ write_sequnlock(&test_seqlock);
 
 	\begin{fcvref}[ln:defer:seqlock:impl]
 	当然，\cref{lst:defer:Sequence-Locking Implementation}的
-	\clnref{read_seqbegin:mb,read_seqretry:mb}上的完整 memory barriers
+	\clnref{read_seqbegin:mb,read_seqretry:mb}上的完整内存屏障
 	作为指令来说是相当重量级的，这表明添加检查的开销可能
 	微不足道。
 	只是在用户空间代码中，\co{membarrier()} 系统
@@ -178,7 +178,7 @@ write_sequnlock(&test_seqlock);
 %
 \QuickQuizM{
 	\cref{lst:defer:Sequence-Locking Implementation}中的代码
-	能否使用更弱的 memory barriers？
+	能否使用更弱的内存屏障？
 }\QuickQuizAnswerM{
 	在较旧版本的 Linux 内核中，不能。
 
@@ -212,11 +212,11 @@ smp_store_release(&slp->seq, READ_ONCE(slp->seq) + 1);
 \begin{fcvref}[ln:defer:seqlock:impl:write_seqlock]
 \Clnrefrange{b}{e}展示了 \co{write_seqlock()}，
 它简单地获取锁，递增序列号，
-并执行 memory barrier 以确保此递增排序在调用者的临界区之前。
+并执行内存屏障以确保此递增排序在调用者的临界区之前。
 \end{fcvref}
 \begin{fcvref}[ln:defer:seqlock:impl:write_sequnlock]
 \Clnrefrange{b}{e}展示了 \co{write_sequnlock()}，
-它执行 memory barrier 以确保调用者的临界区排序在
+它执行内存屏障以确保调用者的临界区排序在
 \clnref{inc}上序列号的递增之前，然后释放锁。
 \end{fcvref}
 
@@ -293,7 +293,7 @@ smp_store_release(&slp->seq, READ_ONCE(slp->seq) + 1);
 在\cref{lst:defer:Sequence-Locked Pre-BSD Routing Table Lookup}中，
 \clnref{struct:re_freed}添加了 \co{->re_freed}，
 在\clnref{lookup:chk_freed,lookup:abort}中被检查。
-\Clnref{struct:sl}添加了 顺序锁，由 \co{route_lookup()} 使用
+\Clnref{struct:sl}添加了顺序锁，由 \co{route_lookup()} 使用
 \end{fcvref}
 \begin{fcvref}[ln:defer:route_seqlock:lookup:lookup]
 在\clnref{r_sqbegin,r_sqretry1,r_sqretry2}上，
@@ -372,7 +372,7 @@ del:w_squnlock1,del:w_squnlock2}
 但也可以通过将其他同步原语与顺序锁结合来克服。
 
 顺序锁允许写者延迟读者，但反之则不然。
-这可能导致\IX{unfairness}甚至在写密集型工作负载中的\IX{starvation}。\footnote{
+这可能导致\IXalt{不公平}{unfairness}甚至在写密集型工作负载中的\IXalt{饥饿}{starvation}。\footnote{
 	Dmitry Vyukov 描述了一种减少（但遗憾的是不能消除）
 	读者饥饿的方法：
 	\url{http://www.1024cores.net/home/lock-free-algorithms/reader-writer-problem/improved-lock-free-seqlock}。}

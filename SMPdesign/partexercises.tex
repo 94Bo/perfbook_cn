@@ -27,7 +27,7 @@
 \end{figure}
 
 \Cref{fig:SMPdesign:Dining Philosophers Problem}展示了
-经典\IX{Dining Philosophers problem}的示意图~\cite{Dijkstra1971HOoSP}。
+经典\IXalt{哲学家就餐问题}{Dining Philosophers problem}的示意图~\cite{Dijkstra1971HOoSP}。
 五位哲学家整天无所事事，要么思考，要么吃一种
 需要两把叉子才能吃的"非常难缠的意大利面"。\footnote{
 	你也可以用筷子来类比思考这个问题。}
@@ -177,7 +177,7 @@
 }
 
 这是"水平并行"~\cite{Inman85}
-或"data parallelism"的一个例子，
+或"data 并行性"的一个例子，
 之所以这样命名，是因为各对哲学家之间没有依赖关系。
 在水平并行的数据处理系统中，给定的数据项
 只会被一组复制的软件组件中的一个所处理。
@@ -280,7 +280,7 @@
 两个独立的双端队列串联运行，每个都由自己的锁保护。
 这意味着元素有时必须从一个双端队列转移到另一个，
 这种情况下必须同时持有两个锁。
-可以使用简单的锁层次来避免\IX{deadlock}，例如，
+可以使用简单的锁层次来避免\IXalt{死锁}{deadlock}，例如，
 始终在获取右手锁之前先获取左手锁。
 这将比对同一个双端队列使用两个锁简单得多，
 因为我们可以无条件地将左端入列元素进入左手队列，
@@ -362,7 +362,7 @@
 左手索引引用哈希链~2，该链随后
 将只包含一个元素（"R$_2$"）。
 在这种状态下，左入队与右入队并发运行
-将导致\IX{lock contention}，但可以通过使用更大的哈希表
+将导致\IXalt{锁竞争}{lock contention}，但可以通过使用更大的哈希表
 将这种竞争的概率降低到任意低的水平。
 
 \begin{figure}
@@ -390,11 +390,11 @@
 \begin{fcvref}[ln:SMPdesign:lockhdeq:struct_pdeq]
 该数据结构包含\clnref{llock}上的左手锁，
 \clnref{lidx}上的左手索引，\clnref{rlock}上的右手锁
-（在实际实现中是cache对齐的），
+（在实际实现中是缓存对齐的），
 \clnref{ridx}上的右手索引，以及最后是\clnref{bkt}上的
 简单基于锁的双端队列哈希数组。
 高性能实现当然会使用填充或特殊的
-对齐指令来避免\IX{false sharing}。
+对齐指令来避免\IXalt{伪共享}{false sharing}。
 \end{fcvref}
 
 \begin{listing}
@@ -666,13 +666,13 @@
 \label{sec:SMPdesign:Partitioning Example Discussion}
 
 在\cref{sec:SMPdesign:Dining Philosophers Problem}中
-Quick Quiz的答案中给出的哲学家就餐问题最优解
-是"水平并行"或"data parallelism"的一个极好的例子。
+快速测验的答案中给出的哲学家就餐问题最优解
+是"水平并行"或"data 并行性"的一个极好的例子。
 在这种情况下，同步开销几乎（甚至完全）为零。
 相比之下，双端队列实现是"垂直并行"或
 "pipelining"的例子，因为数据从一个线程转移到另一个线程。
 流水线所需的更紧密协调反过来需要
-更大的工作单元来获得某种程度上的\IX{efficiency}。
+更大的工作单元来获得某种程度上的\IXalt{效率}{efficiency}。
 
 \QuickQuizSeries{%
 \QuickQuizB{

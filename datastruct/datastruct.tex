@@ -8,11 +8,11 @@
 	  优秀的程序员操心数据结构及其相互关系。}
 	 {Linus Torvalds}
 
-访问数据的效率是如此重要，以至于对算法的讨论也包括相关数据结构的
-时间复杂度~\cite{ThomasHCorman2001Algorithms}。
-然而，对于并行程序，时间复杂度的度量还必须包括并发效应。
-如\cref{chp:Hardware and its Habits}所示，这些效应可能是压倒性的因素，
-这意味着对并发数据结构的设计，必须要像关注串行数据结构的时间复杂度那样关注并发复杂度。
+对算法的严肃讨论会涉及其数据结构的时间复杂度~\cite{ThomasHCorman2001Algorithms}。
+然而，对于并行程序，时间复杂度的度量还必须包括并发效应，
+因为这些效应可能极其巨大，如\cref{chp:Hardware and its Habits}所示。
+换句话说，优秀程序员所关注的数据结构相互关系，
+包括与并发相关的那些方面。
 
 本章将揭示若干复杂情况：
 
@@ -59,15 +59,15 @@
 性能~\cite{McKenney:2013:SDS:2483852.2483867}。
 Schr\"odinger 拥有一家动物园，里面有大量的动物，他想使用内存数据库
 来记录它们。动物园中的每只动物在数据库中都有一个条目。
-每只动物都有一个唯一的名字作为 key，同时还有与每只动物有关的各种数据。
+每只动物都有一个唯一的名字作为键，同时还有与每只动物有关的各种数据。
 
 出生、捕获和购买将导致数据插入，而死亡、释放和出售导致数据删除。
 因为 Schr\"odinger 的动物园包含大量短命的动物，包括老鼠和昆虫，
 所以数据库必须能够支持高频更新请求。
 对 Schr\"odinger 的动物感兴趣的人可以查询它们，但是，
 Schr\"odinger 已经注意到他的猫拥有非常高的查询率，
-多到以至于他怀疑他的老鼠们可能正在使用数据库来检查它们的天敌。
-这意味着 Schr\"odinger 的应用必须支持对单个数据条目的高频查询请求。
+多到以至于他怀疑他的老鼠们可能正在使用数据库来查看它们的天敌。
+无论这些查询来自哪里，Schr\"odinger 的应用都必须支持对单个数据条目的高频查询请求。
 
 请记住这个应用，因为接下来将涉及各种数据结构。
 
@@ -96,27 +96,28 @@ Schr\"odinger 已经注意到他的猫拥有非常高的查询率，
 强调了通过分区来获得可观性能和可扩展性的必要，因此可分区性
 必须是选择数据结构时的首要标准。
 并行性的主力军——哈希表——很好地满足了这个标准。
-哈希表在概念上非常简单，由一个\emph{hash bucket}数组组成。
-\emph{Hash 函数}将给定元素的\emph{key}映射到该元素将被存储的 hash bucket。
-因此每个 hash bucket 都引导着一个元素的 linked list，
-称为\emph{hash chain}。
-配置得当时，这些 hash chain 会非常短，
-使得哈希表能够高效地访问任意给定 key 的元素。
+哈希表在概念上非常简单，由一个\emph{哈希桶}（hash bucket）数组组成。
+\emph{哈希函数}（hash function）将给定元素的\emph{键}（key）映射到该元素将被存储的哈希桶。
+因此每个哈希桶都引导着一个元素的链表，
+称为\emph{哈希链}（hash chain）。
+配置得当时，这些哈希链会非常短，
+使得哈希表能够高效地访问任意给定键的元素。
 
 \QuickQuiz{
-	但是链式 hash table 只是众多类型中的一种。
-	为什么要聚焦于链式 hash table？
+	但是链式哈希表只是众多类型中的一种。
+	为什么要聚焦于链式哈希表？
 }\QuickQuizAnswer{
 	链式哈希表是完全可分区的，因此非常适合并发使用。
 	还有其他完全可分区的哈希表，
-	例如 split-ordered list~\cite{OriShalev2006SplitOrderListHash}，
+	例如 split-ordered 链表~\cite{OriShalev2006SplitOrderListHash}，
 	但它们要复杂得多。
 	因此我们聚焦于链式哈希表。
 }\QuickQuizEnd
 
-另外，每个 bucket 都有自己的锁，因此哈希表中不同 bucket 的元素可以
+另外，每个桶都有自己的锁，因此哈希表中不同桶的元素可以
 完全独立地进行插入、删除和查找。
-因此，包含大量元素的哈希表提供了极好的可扩展性。
+因此，使用大量桶（因而也有大量锁）、且每个桶只包含少量元素的大型哈希表，
+应该能提供极好的可扩展性。
 
 这种方法解决了\cref{sec:intro:Existing Sequential Designs}中指出的元素计数问题——
 不让 \co{hashtab_add()} 或 \co{hashtab_del()} 返回哈希表中的元素数量。
@@ -132,7 +133,7 @@ Schr\"odinger 已经注意到他的猫拥有非常高的查询率，
 \Cref{lst:datastruct:Hash-Table Data Structures}
 (\path{hash_bkt.c})
 展示了一组用于简单固定大小哈希表的数据结构，
-该哈希表使用链接法和每 hash bucket 加锁的方式，
+该哈希表使用链接法和每桶加锁的方式，
 \cref{fig:datastruct:Hash-Table Data-Structure Diagram}
 用图示说明了它们如何组合在一起。
 注意，\co{cds_} 函数和数据结构可以在用户空间 RCU
@@ -142,31 +143,31 @@ Schr\"odinger 已经注意到他的猫拥有非常高的查询率，
 包含四个 \co{ht_bucket} 结构
 （\cref{lst:datastruct:Hash-Table Data Structures}中的
 \clnrefrange{bucket:b}{bucket:e}），
-其中 \co{->ht_nbuckets} 字段控制 bucket 数量，
-\co{->ht_cmp} 字段保存指向 key 比较函数的指针。
-每个这样的 bucket 包含一个链表头 \co{->htb_head} 和
+其中 \co{->ht_nbuckets} 字段控制桶的数量，
+\co{->ht_cmp} 字段保存指向键比较函数的指针。
+每个这样的桶包含一个链表头 \co{->htb_head} 和
 一个锁 \co{->htb_lock}。
 链表头通过 \co{->hte_next} 字段将 \co{ht_elem} 结构
 （\cref{lst:datastruct:Hash-Table Data Structures}中的
 \clnrefrange{elem:b}{elem:e}）
 串联起来，每个 \co{ht_elem} 结构还在 \co{->hte_hash} 字段中
-缓存了对应元素的 hash 值。
+缓存了对应元素的哈希值。
 \co{ht_elem} 结构被包含在一个更大的结构中，
-该结构可能包含复杂的 key。
+该结构可能包含复杂的键。
 \end{fcvref}
 \Cref{fig:datastruct:Hash-Table Data-Structure Diagram}
-显示 bucket~0 包含两个元素，bucket~2 包含一个元素。
+显示桶~0 包含两个元素，桶~2 包含一个元素。
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_bkt@struct.fcv}
-\caption{Hash-Table 数据结构}
+\caption{哈希表数据结构}
 \label{lst:datastruct:Hash-Table Data Structures}
 \end{listing}
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{datastruct/hashdiagram}}
-\caption{Hash-Table 数据结构图}
+\caption{哈希表数据结构图}
 \label{fig:datastruct:Hash-Table Data-Structure Diagram}
 \end{figure}
 
@@ -176,90 +177,90 @@ Schr\"odinger 已经注意到他的猫拥有非常高的查询率，
 \Clnref{b,e}
 展示了宏 \co{HASH2BKT()}，它将 hash 值映射到对应的 \co{ht_bucket} 结构。
 该宏使用简单的取模运算：
-如果需要更好的 hash 函数，调用者需要自行实现从 key 到 hash 值的映射。
-其余两个函数获取和释放与指定 hash 值对应的 \co{->htb_lock}。
+如果需要更激进的哈希，调用者需要自行实现从键到哈希值的映射。
+其余两个函数获取和释放与指定哈希值对应的 \co{->htb_lock}。
 \end{fcvref}
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_bkt@map_lock.fcv}
-\caption{Hash-Table 映射和加锁}
+\caption{哈希表映射和加锁}
 \label{lst:datastruct:Hash-Table Mapping and Locking}
 \end{listing}
 
 \begin{fcvref}[ln:datastruct:hash_bkt:lookup]
 \Cref{lst:datastruct:Hash-Table Lookup}
 展示了 \co{hashtab_lookup()}，
-该函数返回指向具有指定 hash 和 key 的元素的指针，
+该函数返回指向具有指定哈希值和键的元素的指针，
 如果该元素不存在则返回 \co{NULL}。
-该函数同时接受 hash 值和指向 key 的指针，这使得调用者可以使用任意 key 和
-任意 hash 函数。
-\Clnref{map} 将 hash 值映射到指向对应 hash bucket 的指针。
-\clnrefrange{loop:b}{loop:e} 循环的每次迭代检查 bucket 的 hash chain 中的
+该函数同时接受哈希值和指向键的指针，这使得调用者可以使用任意键和
+任意哈希函数。
+\Clnref{map} 将哈希值映射到指向对应哈希桶的指针。
+\clnrefrange{loop:b}{loop:e} 循环的每次迭代检查桶的哈希链中的
 一个元素。
-\Clnref{hashmatch} 检查 hash 值是否匹配，如果不匹配，
+\Clnref{hashmatch} 检查哈希值是否匹配，如果不匹配，
 \clnref{next}
 继续检查下一个元素。
-\Clnref{keymatch} 检查实际的 key 是否匹配，如果匹配，
+\Clnref{keymatch} 检查实际的键是否匹配，如果匹配，
 \clnref{return} 返回指向匹配元素的指针。
 如果没有元素匹配，\clnref{ret_NULL} 返回 \co{NULL}。
 \end{fcvref}
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_bkt@lookup.fcv}
-\caption{Hash-Table 查找}
+\caption{哈希表查找}
 \label{lst:datastruct:Hash-Table Lookup}
 \end{listing}
 
 \QuickQuiz{
 	\begin{fcvref}[ln:datastruct:hash_bkt:lookup]
-	但在 key 能放入一个 unsigned long 的情况下，
+	但在键能放入一个 unsigned long 的情况下，
 	\cref{lst:datastruct:Hash-Table Lookup}中
 	\clnrefrange{hashmatch}{return} 的双重比较不是效率低下吗？
 	\end{fcvref}
 }\QuickQuizAnswer{
 	确实如此！
-	然而，hash table 经常存储的信息的 key 是字符串之类的东西，
+	然而，哈希表经常存储的信息的键是字符串之类的东西，
 	不一定能放入一个 unsigned long 中。
-	为 key 总能放入 unsigned long 的情况简化 hash table 实现，
+	为键总能放入 unsigned long 的情况简化哈希表实现，
 	留作读者的练习。
 }\QuickQuizEnd
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_bkt@add_del.fcv}
-\caption{Hash-Table 修改}
+\caption{哈希表修改}
 \label{lst:datastruct:Hash-Table Modification}
 \end{listing}
 
 \Cref{lst:datastruct:Hash-Table Modification}
 展示了 \co{hashtab_add()} 和 \co{hashtab_del()} 函数，
-分别用于向 hash table 添加和删除元素。
+分别用于向哈希表添加和删除元素。
 
 \begin{fcvref}[ln:datastruct:hash_bkt:add_del:add]
-\co{hashtab_add()} 函数只是在 \clnref{set} 上设置元素的 hash 值，
-然后在 \clnref{add:b,add:e} 上将其添加到对应的 bucket。
+\co{hashtab_add()} 函数只是在 \clnref{set} 上设置元素的哈希值，
+然后在 \clnref{add:b,add:e} 上将其添加到对应的桶。
 \end{fcvref}
-\co{hashtab_del()} 函数简单地从 hash chain 中移除指定的元素，
+\co{hashtab_del()} 函数简单地从哈希链中移除指定的元素，
 因为是双向链表所以这很容易。
 在调用这两个函数之前，调用者需要确保没有其他线程正在访问
-或修改同一个 bucket，例如，事先调用 \co{hashtab_lock()}。
+或修改同一个桶，例如，事先调用 \co{hashtab_lock()}。
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_bkt@alloc_free.fcv}
-\caption{Hash-Table 分配和释放}
+\caption{哈希表分配和释放}
 \label{lst:datastruct:Hash-Table Allocation and Free}
 \end{listing}
 
 \Cref{lst:datastruct:Hash-Table Allocation and Free}
 展示了 \co{hashtab_alloc()} 和 \co{hashtab_free()}，
-分别执行 hash table 的分配和释放。
+分别执行哈希表的分配和释放。
 \begin{fcvref}[ln:datastruct:hash_bkt:alloc_free:alloc]
 分配从 \clnrefrange{alloc:b}{alloc:e} 开始，分配底层内存。
 如果 \clnref{chk_NULL} 检测到内存已耗尽，
 \clnref{ret_NULL} 向调用者返回 \co{NULL}。
-否则，\clnref{set_nbck,set_cmp} 初始化 bucket 数量和指向 key 比较函数的指针，
-\clnrefrange{loop:b}{loop:e} 的循环初始化 bucket 本身，
-包括 \clnref{init_head} 上的链表头和 \clnref{init_lock} 上的 lock。
-最后，\clnref{return} 返回指向新分配的 hash table 的指针。
+否则，\clnref{set_nbck,set_cmp} 初始化桶的数量和指向键比较函数的指针，
+\clnrefrange{loop:b}{loop:e} 的循环初始化桶本身，
+包括 \clnref{init_head} 上的链表头和 \clnref{init_lock} 上的锁。
+最后，\clnref{return} 返回指向新分配的哈希表的指针。
 \end{fcvref}
 \begin{fcvref}[ln:datastruct:hash_bkt:alloc_free:free]
 \clnrefrange{b}{e} 上的 \co{hashtab_free()} 函数很直观。
@@ -271,22 +272,22 @@ Schr\"odinger 已经注意到他的猫拥有非常高的查询率，
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf.2020.11.26a/zoocpubktlin8}}
-\caption{Schr\"odinger 动物园的只读 Hash-Table 性能}
+\caption{Schr\"odinger 动物园的只读哈希表性能}
 \label{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo}
 \end{figure}
 
 在一个 2.1\,GHz Intel Xeon 系统的单个 28 核 socket 上，
-使用具有 262,144 个 bucket 的 bucket 加锁哈希表的性能结果如
+使用具有 262,144 个桶的按桶加锁哈希表的性能结果如
 \cref{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo}所示。
 性能确实近似线性扩展，但远未达到理想水平，
 即使只有 28 个 CPU。
 部分原因在于锁的获取和释放仅在两个或更多 CPU 上才会产生
-通信 cache miss。
+通信缓存未命中（cache miss）。
 
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf.2020.11.26a/zoocpubktlin}}
-\caption{Schr\"odinger 动物园的只读 Hash-Table 性能，448 个 CPU}
+\caption{Schr\"odinger 动物园的只读哈希表性能，448 个 CPU}
 \label{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo; 448 CPUs}
 \end{figure}
 
@@ -296,18 +297,18 @@ Schr\"odinger 已经注意到他的猫拥有非常高的查询率，
 29 个 CPU 及以上的性能非常糟糕。
 这清楚地警示了从中等数量的 CPU 外推性能的危险。
 
-当然，性能大幅下降的一个可能原因是 hash bucket 数量不足。
-这一点很容易通过增加 hash bucket 数量来验证。
+当然，性能大幅下降的一个可能原因是桶的数量不足。
+这一点很容易通过增加桶的数量来验证。
 
 \QuickQuiz{
-	与其简单地增加 hash bucket 数量，
-	对现有 hash bucket 进行 cache 对齐不是更好吗？
+	与其简单地增加桶的数量，
+	对现有哈希桶进行缓存对齐不是更好吗？
 }\QuickQuizAnswer{
 	答案取决于很多因素。
-	如果哈希表的每个 bucket 有大量元素，
-	增加 bucket 数量显然更好。
+	如果哈希表的每个桶有大量元素，
+	增加桶的数量显然更好。
 	另一方面，如果哈希表负载很轻，
-	答案取决于硬件、hash 函数的有效性和工作负载。
+	答案取决于硬件、哈希函数的有效性和工作负载。
 	有兴趣的读者不妨亲自实验。
 }\QuickQuizEnd
 
@@ -315,17 +316,17 @@ Schr\"odinger 已经注意到他的猫拥有非常高的查询率，
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf.2020.11.26a/zoocpubktsizelin}}
-\caption{Schr\"odinger 动物园的只读 Hash-Table 性能，不同 Bucket 数量}
+\caption{Schr\"odinger 动物园的只读哈希表性能，不同桶数量}
 \label{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo; Varying Buckets}
 \end{figure}
 
 然而如
 \cref{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo; Varying Buckets}
-所示，虽然增加 bucket 数量后性能确实有所提高，可扩展性仍然很差。
+所示，改变桶的数量几乎没有效果：可扩展性仍然很差。
 特别是，我们仍然看到 29 个 CPU 及以上时性能的急剧下降，
-这清楚地证明了
+这清楚地表明了
 \cpageref{sec:datastruct:NUMA-induced failure to scale}上复杂情况列表中
-\cref{sec:datastruct:NUMA-induced failure to scale}提出的问题。
+\cref{sec:datastruct:NUMA-induced failure to scale}所提出的复杂情况。
 显然还有别的东西在捣鬼。
 
 其实这是多 socket 系统惹的祸，CPU~0--27
@@ -339,7 +340,7 @@ socket~1 的 CPU~28 时，会产生跨 socket 边界传输数据的开销。
 总之，对于大型多 socket 系统来说，除了数据结构完全分区之外，还需要良好的引用局部性。
 本章剩余部分将讨论在哈希表本身内部提供良好引用局部性的方法，
 但请注意，另一种提供良好引用局部性的方式是在哈希表元素中放置大型数据。
-例如，Schr\"odinger 可以通过在每个哈希表元素中放入动物的照片甚至视频来获得出色的 cache 局部性。
+例如，Schr\"odinger 可以通过在每个哈希表元素中放入动物的照片甚至视频来获得出色的缓存局部性。
 但如果你的哈希表需要包含小数据元素，请继续阅读！
 
 \QuickQuiz{
@@ -350,21 +351,21 @@ socket~1 的 CPU~28 时，会产生跨 socket 边界传输数据的开销。
 	你完全可以这样做！
 	事实上，你可以将这个想法扩展到大型集群系统，
 	在集群的每个节点上运行应用程序的一个副本。
-	这种做法称为 ``sharding''，在实践中被大型
+	这种做法称为``分片''（sharding），在实践中被大型
 	网络零售商大量使用~\cite{DeCandia:2007:DAH:1323293.1294281}。
 
-	然而，如果你打算在多 socket 系统中按 socket 进行 sharding，
+	然而，如果你打算在多 socket 系统中按 socket 进行分片，
 	为什么不购买单独的更小更便宜的单 socket 系统，
 	然后在每个系统上运行数据库的一个分片呢？
 }\QuickQuizEnd
 
 这些 Schr\"odinger 动物园实验的一个关键特性是它们都是只读的。
-这使得由 lock 获取引起的 cache miss 导致的性能下降更加令人痛苦。
-即使我们没有更新底层的 hash table 本身，我们仍在为写入内存付出代价。
-当然，如果 hash table 永远不会被更新，我们可以完全不用互斥。
+这使得由锁获取引起的缓存未命中导致的性能下降更加令人痛苦。
+即使我们没有更新底层的哈希表本身，我们仍在为写入内存付出代价。
+当然，如果哈希表永远不会被更新，我们可以完全不用互斥。
 这种方法非常直接，留给读者作为练习。
-但即使偶尔有更新，避免写入也能避免 cache miss，
-并允许读多数据在所有 cache 中复制，从而促进引用局部性。
+但即使偶尔有更新，避免写入也能避免缓存未命中，
+并允许读多数据在所有缓存中复制，从而促进引用局部性。
 
 因此，下一节将研究在更新罕见但可能随时发生的读多场景中可以进行的优化。
 
@@ -372,9 +373,9 @@ socket~1 的 CPU~28 时，会产生跨 socket 边界传输数据的开销。
 \renewcommand*{\arraystretch}{1.2}
 \centering
 \begin{tabular}{r||c|c}
-	& \multicolumn{2}{c}{Hyperthread} \\
+	& \multicolumn{2}{c}{超线程} \\
 	\cline{2-3}
-	Socket & 0 &  1 \\
+	插槽 & 0 &  1 \\
 	\hline
 	\hline
 	0 &    0--27 & 224--251 \\
@@ -407,14 +408,14 @@ socket~1 的 CPU~28 时，会产生跨 socket 边界传输数据的开销。
 此外，读侧同步的需要可能在以读为主的场景下降低性能。
 然而，我们可以使用 RCU 来同时实现性能和可扩展性，
 RCU 已在\cref{sec:defer:Read-Copy Update (RCU)}中介绍。
-使用 \IXpl{hazard pointer}（\path{hazptr.c}）~\cite{MagedMichael04a}
+使用风险指针（\IXalt{风险指针}{hazard pointer}，\path{hazptr.c}）~\cite{MagedMichael04a}
 也可以实现类似的结果，本节展示的性能结果中将包含
-hazard pointer 的数据~\cite{McKenney:2013:SDS:2483852.2483867}。
+风险指针的数据~\cite{McKenney:2013:SDS:2483852.2483867}。
 
 \subsection{RCU 保护的哈希表实现}
 \label{sec:datastruct:RCU-Protected Hash Table Implementation}
 
-对于使用每 bucket 加锁的 RCU 保护哈希表，
+对于使用每桶加锁的 RCU 保护哈希表，
 更新者使用如\cref{sec:datastruct:Partitionable Data Structures}所示的加锁方式，
 而读取者使用 RCU\@。
 数据结构保持如\cref{lst:datastruct:Hash-Table Data Structures}所示，
@@ -426,19 +427,19 @@ hazard pointer 的数据~\cite{McKenney:2013:SDS:2483852.2483867}。
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_bkt_rcu@lock_unlock.fcv}
-\caption{RCU 保护的 Hash-Table 读侧并发控制}
+\caption{RCU 保护的哈希表读侧并发控制}
 \label{lst:datastruct:RCU-Protected Hash-Table Read-Side Concurrency Control}
 \end{listing}
 
 \Cref{lst:datastruct:RCU-Protected Hash-Table Lookup}
-展示了 RCU 保护的每 bucket 加锁哈希表的 \co{hashtab_lookup()}。
+展示了 RCU 保护的每桶加锁哈希表的 \co{hashtab_lookup()}。
 它与\cref{lst:datastruct:Hash-Table Lookup}中的版本完全相同，
 只是将 \apiur{cds_list_for_each_entry()} 替换为了
 \apiur{cds_list_for_each_entry_rcu()}。
-这两个原语都遍历由 \co{htb->htb_head} 引用的 hash chain，
+这两个原语都遍历由 \co{htb->htb_head} 引用的哈希链，
 但 \co{cds_list_for_each_entry_rcu()} 还能在并发插入的情况下正确地保证内存顺序。
 这是两种哈希表实现之间的一个重要区别：
-与纯粹的每 bucket 加锁实现不同，RCU 保护的实现允许查找与插入和删除并发运行，
+与纯粹的每桶加锁实现不同，RCU 保护的实现允许查找与插入和删除并发运行，
 因此需要像 \co{cds_list_for_each_entry_rcu()} 这样的 RCU 感知原语
 来正确处理这种额外的并发。
 还要注意，\co{hashtab_lookup()} 的调用者必须在 RCU 读侧临界区内，
@@ -447,12 +448,12 @@ hazard pointer 的数据~\cite{McKenney:2013:SDS:2483852.2483867}。
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_bkt_rcu@lookup.fcv}
-\caption{RCU 保护的 Hash-Table 查找}
+\caption{RCU 保护的哈希表查找}
 \label{lst:datastruct:RCU-Protected Hash-Table Lookup}
 \end{listing}
 
 \QuickQuiz{
-	但如果 hash table 中的元素可以与查找并发删除，
+	但如果哈希表中的元素可以与查找并发删除，
 	这不意味着查找可能返回一个刚被删除的数据元素的引用吗？
 }\QuickQuizAnswer{
 	确实如此！
@@ -468,7 +469,7 @@ hazard pointer 的数据~\cite{McKenney:2013:SDS:2483852.2483867}。
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_bkt_rcu@add_del.fcv}
-\caption{RCU 保护的 Hash-Table 修改}
+\caption{RCU 保护的哈希表修改}
 \label{lst:datastruct:RCU-Protected Hash-Table Modification}
 \end{listing}
 
@@ -508,7 +509,7 @@ RCU \IX{grace period}（例如，通过调用 \co{synchronize_rcu()}），
 \end{enumerate}
 
 此外，并发测试运行将查找与更新并发执行，以捕获各种数据结构损坏问题。
-一些测试运行还会在查找和更新的同时持续调整 hash table 大小，
+一些测试运行还会在查找和更新的同时持续调整哈希表大小，
 以验证正确的行为，并验证调整大小不会过度延迟读取者或更新者。
 
 最后，并发测试输出的统计信息可用于追踪性能和可扩展性问题，
@@ -533,7 +534,7 @@ RCU \IX{grace period}（例如，通过调用 \co{synchronize_rcu()}），
 		一旦读取者对该元素的查找失败，后续所有查找也都失败。
 	\end{enumerate}
 
-	还有很多类似的测试，具体性质取决于你特定 hash table 的需求细节。
+	还有很多类似的测试，具体性质取决于你特定哈希表的需求细节。
 }\QuickQuizEnd
 
 所有代码都需要大量的验证工作，而高性能并发代码比大多数代码需要更多的验证。
@@ -544,54 +545,54 @@ RCU \IX{grace period}（例如，通过调用 \co{synchronize_rcu()}），
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf.2020.11.26a/zoocpu}}
-\caption{Schr\"odinger 动物园的只读 RCU 保护 Hash-Table 性能}
+\caption{Schr\"odinger 动物园的只读 RCU 保护哈希表性能}
 \label{fig:datastruct:Read-Only RCU-Protected Hash-Table Performance For Schroedinger's Zoo}
 \end{figure}
 
 \Cref{fig:datastruct:Read-Only RCU-Protected Hash-Table Performance For Schroedinger's Zoo}
-展示了 RCU 保护和 hazard pointer 保护的哈希表与上一节的每 bucket 加锁实现的
+展示了 RCU 保护和风险指针保护的哈希表与上一节的每 bucket 加锁实现的
 只读性能对比。
-如你所见，RCU 和 hazard pointer 的性能和可扩展性都远优于每 bucket 加锁，
+如你所见，RCU 和风险指针的性能和可扩展性都远优于每桶加锁，
 因为只读复制避免了 NUMA 效应。
 差异随线程数量增加而增大。
 还展示了全局加锁实现的结果，不出所料，
-其表现甚至比每 bucket 加锁实现更差。
-RCU 略优于 hazard pointer。
+其表现甚至比每桶加锁实现更差。
+RCU 略优于风险指针。
 
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf.2020.11.26a/zoocpulin}}
-\caption{Schr\"odinger 动物园的只读 RCU 保护 Hash-Table 性能，线性刻度}
+\caption{Schr\"odinger 动物园的只读 RCU 保护哈希表性能，线性刻度}
 \label{fig:datastruct:Read-Only RCU-Protected Hash-Table Performance For Schroedinger's Zoo; Linear Scale}
 \end{figure}
 
 \Cref{fig:datastruct:Read-Only RCU-Protected Hash-Table Performance For Schroedinger's Zoo; Linear Scale}
 以线性刻度展示了相同的数据。
 这使全局加锁的曲线落入 x 轴，但能更容易地辨别
-RCU 和 hazard pointer 的非理想性能。
+RCU 和风险指针的非理想性能。
 两者在 224 个 CPU 处都显示了斜率变化，这是由硬件多线程引起的。
 在 224 个及更少的 CPU 时，每个线程独占一个核心。
-在这种情况下，RCU 比 hazard pointer 表现更好，因为后者的读侧
-\IXpl{memory barrier}导致核心内的空闲时间。
-简而言之，从单个硬件线程来看，RCU 比 hazard pointer 能更好地利用一个核心。
+在这种情况下，RCU 比风险指针表现更好，因为后者的读侧
+内存屏障（\IXpl{memory barrier}）导致核心内的空闲时间。
+简而言之，从单个硬件线程来看，RCU 比风险指针能更好地利用一个核心。
 
 这种情况在 224 个 CPU 以上发生了变化。
 因为 RCU 从单个硬件线程就使用了每个核心一半以上的资源，
 RCU 从每个核心的第二个硬件线程获得的收益相对较少。
-Hazard pointer 的曲线斜率在 224 个 CPU 处也下降了，但不那么明显，
-因为第二个硬件线程能够填补第一个硬件线程因 \IXh{memory-barrier}{latency}
+风险指针的曲线斜率在 224 个 CPU 处也下降了，但不那么明显，
+因为第二个硬件线程能够填补第一个硬件线程因内存屏障延迟（\IXh{memory-barrier}{latency}）
 而停滞的时间。
 我们将在后面的章节中看到，第二个硬件线程的这一优势取决于工作负载。
 
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf.2020.11.26a/zoocpulinqsbr}}
-\caption{Schr\"odinger 动物园的只读 RCU 保护 Hash-Table 性能（含 QSBR），线性刻度}
+\caption{Schr\"odinger 动物园的只读 RCU 保护哈希表性能（含 QSBR），线性刻度}
 \label{fig:datastruct:Read-Only RCU-Protected Hash-Table Performance For Schroedinger's Zoo including QSBR; Linear Scale}
 \end{figure}
 
 但为什么 RCU 的性能比理想值低五倍？
-一个可能的原因是 \co{rcu_read_lock()} 和 \co{rcu_read_unlock()} 的每线程计数器
+一个可能的原因是 \co{rcu_read_lock()} 和 \co{rcu_read_unlock()} 的每线程（per-thread）计数器
 拖慢了速度。
 因此\cref{fig:datastruct:Read-Only RCU-Protected Hash-Table Performance For Schroedinger's Zoo including QSBR; Linear Scale}
 添加了 RCU 的 \IXacr{qsbr} 变体的结果，其读侧原语什么都不做。
@@ -600,7 +601,7 @@ Hazard pointer 的曲线斜率在 224 个 CPU 处也下降了，但不那么明�
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf.2020.11.26a/zoocpulinqsbrunsync}}
-\caption{Schr\"odinger 动物园的只读 RCU 保护 Hash-Table 性能（含 QSBR 和无同步），线性刻度}
+\caption{Schr\"odinger 动物园的只读 RCU 保护哈希表性能（含 QSBR 和无同步），线性刻度}
 \label{fig:datastruct:Read-Only RCU-Protected Hash-Table Performance For Schroedinger's Zoo including QSBR and Unsynchronized; Linear Scale}
 \end{figure}
 
@@ -610,18 +611,18 @@ Hazard pointer 的曲线斜率在 224 个 CPU 处也下降了，但不那么明�
 \cpageref{sec:datastruct:Cache-size-induced failure to scale redux}上
 复杂情况列表中\cref{sec:datastruct:Cache-size-induced failure to scale,sec:datastruct:Cache-size-induced failure to scale redux}的问题。
 
-问题在于这个系统的 socket 有 28 个核心，其 cache 大小相对较小，如
+问题在于这个系统的 socket 有 28 个核心，其缓存大小相对较小，如
 \cpageref{tab:cpu:Cache Geometry for 8-Socket System With Intel Xeon Platinum 8176 CPUs @ 2.10GHz}上的
 \cref{tab:cpu:Cache Geometry for 8-Socket System With Intel Xeon Platinum 8176 CPUs @ 2.10GHz}所示。
-每个 hash bucket（\co{struct ht_bucket}）占用 56 字节，
+每个哈希桶（\co{struct ht_bucket}）占用 56 字节，
 在 RCU 和 QSBR 运行中每个哈希表元素（\co{struct zoo_he}）占用 72 字节。
 生成\cref{fig:datastruct:Read-Only RCU-Protected Hash-Table Performance For Schroedinger's Zoo including QSBR and Unsynchronized; Linear Scale}
-的基准测试使用了 262,144 个 bucket 和最多 262,144 个元素，
-总计 33,554,448 字节，这不仅超出 1,048,576 字节的 L2 cache 三十多倍，
-而且也令人不安地接近 40,370,176 字节的 L3 cache 大小，
-尤其考虑到该 cache 只有 11 路关联。
-这意味着 L2 cache 冲突将成为常态，L3 cache 冲突也不少见，
-由此产生的 cache miss 将降低性能。
+的基准测试使用了 262,144 个桶和最多 262,144 个元素，
+总计 33,554,448 字节，这不仅超出 1,048,576 字节的 L2 缓存三十多倍，
+而且也令人不安地接近 40,370,176 字节的 L3 缓存大小，
+尤其考虑到该缓存只有 11 路关联。
+这意味着 L2 缓存冲突将成为常态，L3 缓存冲突也不少见，
+由此产生的缓存未命中将降低性能。
 在这种情况下，瓶颈不在 CPU，而在内存系统。
 % This data was generated wtih 262,144 buckets and elements.
 % RCU hash ht_elem structure is 40 bytes plus 32 more from zoo_he for 72.
@@ -635,29 +636,29 @@ Hazard pointer 的曲线斜率在 224 个 CPU 处也下降了，但不那么明�
 %    fit into 896 11-way set-associated cache sets.
 
 通过检查无同步代码可以找到更多内存系统瓶颈的证据。
-该代码不需要锁，因此每个 hash bucket 只占 16 字节，
+该代码不需要锁，因此每个哈希桶只占 16 字节，
 而 RCU 和 QSBR 需要 56 字节。
 类似地，每个哈希表元素只占 56 字节，
 而 RCU 和 QSBR 需要 72 字节。
 因此，单 CPU 无同步运行的性能比 QSBR 或 RCU 快约一半并不令人意外。
 
 \QuickQuiz{
-	我们怎么能如此确定问题出在 hash table 大小上，
+	我们怎么能如此确定问题出在哈希表大小上，
 	尤其是考虑到
 	\cpageref{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo; Varying Buckets}上的
 	\cref{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo; Varying Buckets}
-	显示改变 hash table 大小几乎没有效果？
-	问题会不会是 \IX{false sharing} 之类的？
+	显示改变哈希表大小几乎没有效果？
+	问题会不会是伪共享（\IX{false sharing}）之类的？
 }\QuickQuizAnswer{
 	好问题！
 
-	False sharing 需要写操作，而在这个只查找基准测试的无同步和 RCU 运行中
-	没有写操作，因此问题不是 false sharing。
+	伪共享需要写操作，而在这个仅查找基准测试的无同步和 RCU 运行中
+	没有写操作，因此问题不是伪共享。
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf-hashsize.2020.12.29a/zoohashsize}}
-\caption{Schr\"odinger 动物园在 448 个 CPU 下的只读 RCU 保护 Hash-Table 性能，不同表大小}
+\caption{Schr\"odinger 动物园在 448 个 CPU 下的只读 RCU 保护哈希表性能，不同表大小}
 \label{fig:datastruct:Read-Only RCU-Protected Hash-Table Performance For Schr\"odinger's Zoo at 448 CPUs; Varying Table Size}
 \end{figure}
 
@@ -665,8 +666,8 @@ Hazard pointer 的曲线斜率在 224 个 CPU 处也下降了，但不那么明�
 	那就看看
 	\cref{fig:datastruct:Read-Only RCU-Protected Hash-Table Performance For Schr\"odinger's Zoo at 448 CPUs; Varying Table Size}
 	中的双对数图，它展示了 448 个 CPU 下性能随哈希表大小
-	（即 bucket 数量和最大元素数量）的变化。
-	大小为 1,024 的哈希表有 1,024 个 bucket，
+	（即桶的数量和最大元素数量）的变化。
+	大小为 1,024 的哈希表有 1,024 个桶，
 	最多包含 1,024 个元素，平均占用为 512 个元素。
 	因为这是只读基准测试，实际占用始终等于平均占用。
 
@@ -677,20 +678,20 @@ Hazard pointer 的曲线斜率在 224 个 CPU 处也下降了，但不那么明�
 	\cref{fig:defer:Pre-BSD Routing Table Protected by RCU}
 	所示的 pre-BSD 路由表一致，即使在 448 个 CPU 下也是如此。
 	然而，在约 8,000 个元素处性能显著下降（这是双对数图），
-	这正是 1,048,576 字节 L2 cache 溢出的地方。
+	这正是 1,048,576 字节 L2 缓存溢出的地方。
 	在约 300,000 个元素处性能急剧下降（即使在双对数图上也是如此），
-	这是 40,370,176 字节 L3 cache 溢出的地方。
+	这是 40,370,176 字节 L3 缓存溢出的地方。
 	这表明内存系统瓶颈是深刻的，
 	对于大型哈希表，性能下降远超一个数量级。
 	这并不令人惊讶，因为大小为 8,388,608 的哈希表
-	占用约 1\,GB 内存，超出 L3 cache 25 倍。
+	占用约 1\,GB 内存，超出 L3 缓存 25 倍。
 
 	\cref{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo; Varying Buckets}
 	（\cpageref{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo; Varying Buckets}）
-	显示影响很小的原因是其数据来自 bucket 加锁的哈希表，
-	其中加锁开销和竞争掩盖了 cache 容量效应。
-	相比之下，RCU 和 hazard pointer 的读取者避免了对共享数据的存储，
-	这意味着 cache 容量效应变得突出。
+	显示影响很小的原因是其数据来自按桶加锁的哈希表，
+	其中加锁开销和竞争掩盖了缓存容量效应。
+	相比之下，RCU 和风险指针的读取者避免了向共享数据执行 store，
+	这意味着缓存容量效应变得突出。
 
 	还不满意？
 	找一个多 socket 系统来运行这段代码，利用可用的性能计数器硬件。
@@ -712,7 +713,7 @@ Hazard pointer 的曲线斜率在 224 个 CPU 处也下降了，但不那么明�
 	为什么要在一个没有给它们足够内存带宽来做有用工作的系统上
 	安装 448 个 CPU？
 }\QuickQuizAnswer{
-	将这个大型昂贵的系统用于仅由小数据元素的简单 hash table 查找组成的
+	将这个大型昂贵的系统用于仅由小数据元素的简单哈希表查找组成的
 	工作负载确实不是个好主意。
 	然而，这个系统对于许多具有更多处理和更少内存访问的工作负载极其有用。
 	例如，一些内存数据库在这类系统上运行得非常好，
@@ -731,7 +732,7 @@ Hazard pointer 的曲线斜率在 224 个 CPU 处也下降了，但不那么明�
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf.2020.11.26a/zoocatonly}}
-\caption{Schr\"odinger 动物园在 64 个 CPU 下的仅查找猫的读侧 RCU 保护 Hash-Table 性能}
+\caption{Schr\"odinger 动物园在 64 个 CPU 下的仅查找猫的读侧 RCU 保护哈希表性能}
 \label{fig:datastruct:Read-Side Cat-Only RCU-Protected Hash-Table Performance For Schroedinger's Zoo at 64 CPUs}
 \end{figure}
 
@@ -740,22 +741,22 @@ Hazard pointer 的曲线斜率在 224 个 CPU 处也下降了，但不那么明�
 但他认识到需要在设计中反映这种受欢迎程度。
 \Cref{fig:datastruct:Read-Side Cat-Only RCU-Protected Hash-Table Performance For Schroedinger's Zoo at 64 CPUs}
 展示了 64 CPU 运行的结果，变化了只做查找猫操作的 CPU 数量。
-RCU 和 hazard pointer 都能很好地应对这一挑战，
-但 bucket 加锁的可扩展性为负，最终表现得和全局加锁一样差。
+RCU 和风险指针都能很好地应对这一挑战，
+但按桶加锁的可扩展性为负，最终表现得和全局加锁一样差。
 这并不令人惊讶，因为如果所有 CPU 只做查找猫的操作，
-猫所在 bucket 对应的锁实际上就是一把全局锁。
+猫所在的桶对应的锁实际上就是一把全局锁。
 
-这个仅查找猫的基准测试说明了完全分区 sharding 方法的一个潜在问题。
+这个仅查找猫的基准测试说明了完全分区的分片方法的一个潜在问题。
 只有与猫的分区关联的 CPU 才能访问猫，限制了仅查找猫的吞吐量。
 当然，很多应用具有良好的负载分散特性，
-对于这些应用 sharding 工作得很好。
-然而，sharding 不能很好地处理 ``\IXpl{hot spot}''，
+对于这些应用，分片工作得很好。
+然而，分片无法很好地处理热点（\IXpl{hot spot}），
 Schr\"odinger 的猫所代表的热点就是一个典型例子。
 
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf.2020.11.26a/zooupdatelu}}
-\caption{有更新时 Schr\"odinger 动物园的读侧 RCU 保护 Hash-Table 性能}
+\caption{有更新时 Schr\"odinger 动物园的读侧 RCU 保护哈希表性能}
 \label{fig:datastruct:Read-Side RCU-Protected Hash-Table Performance For Schroedinger's Zoo in the Presence of Updates}
 \end{figure}
 
@@ -766,12 +767,12 @@ Schr\"odinger 的猫所代表的热点就是一个典型例子。
 而在右端所有 448 个 CPU 都在执行更新。
 对于所有四种实现，每毫秒查找次数随更新 CPU 数量增加而减少，
 在所有 448 个 CPU 都在更新时降至零。
-Hazard pointer 和 RCU 优于每 bucket 加锁，
+风险指针和 RCU 优于每桶加锁，
 因为它们的读取者不会增加更新侧的锁竞争。
-随着更新者数量增加，RCU 相对于 hazard pointer 表现更好，
-这是因为后者的读侧 memory barrier 产生了更大的开销，
+随着更新者数量增加，RCU 相对于风险指针表现更好，
+这是因为后者的读侧内存屏障产生了更大的开销，
 尤其是在有更新且涉及多个 socket 时。
-因此，现代硬件很可能对 memory barrier 的执行进行了大量优化，
+因此，现代硬件很可能对内存屏障的执行进行了大量优化，
 在只读情况下大幅降低了其开销。
 % @@@ When there is a section covering trees, reference sharding with
 % @@@ CPUs being permitted to directly look up popular entries.
@@ -779,7 +780,7 @@ Hazard pointer 和 RCU 优于每 bucket 加锁，
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.perf.2020.11.26a/zooupdate}}
-\caption{Schr\"odinger 动物园的更新侧 RCU 保护 Hash-Table 性能}
+\caption{Schr\"odinger 动物园的更新侧 RCU 保护哈希表性能}
 \label{fig:datastruct:Update-Side RCU-Protected Hash-Table Performance For Schroedinger's Zoo}
 \end{figure}
 
@@ -789,22 +790,22 @@ Hazard pointer 和 RCU 优于每 bucket 加锁，
 展示了增加更新速率对更新本身的影响。
 同样，在图的左端除一个 CPU 外所有 CPU 都在执行查找，
 在图的右端所有 448 个 CPU 都在执行更新。
-Hazard pointer 和 RCU 一开始具有显著优势——与 bucket 加锁不同，
+风险指针和 RCU 一开始具有显著优势——与按桶加锁不同，
 读取者不会排斥更新者。
 然而，随着更新 CPU 数量增加，更新侧的延迟执行开销开始显现，
-先是 RCU，然后是 hazard pointer。
+先是 RCU，然后是风险指针。
 当然，这三种实现都远优于全局加锁，差距超过一个数量级。
 
 在\cref{fig:datastruct:Read-Side RCU-Protected Hash-Table Performance For Schroedinger's Zoo in the Presence of Updates}
 中观察到的查找性能差异很可能受到更新速率差异的影响。
-检验这一点的一种方法是人为限制每 bucket 加锁和 hazard pointer 的更新速率
+检验这一点的一种方法是人为限制每桶加锁和风险指针的更新速率
 以匹配 RCU 的更新速率。
 这样做并不能显著改善每 bucket 加锁的查找性能，
-也不能缩小 hazard pointer 和 RCU 之间的差距。
-然而，从 hazard pointer 中移除读侧 memory barrier
+也不能缩小风险指针和 RCU 之间的差距。
+然而，从风险指针中移除读侧内存屏障
 （从而产生一个不安全的实现）确实几乎消除了
-hazard pointer 和 RCU 之间的差距。
-虽然这种不安全的 hazard pointer 实现对基准测试通常够用，
+风险指针和 RCU 之间的差距。
+虽然这种不安全的风险指针实现对基准测试通常够用，
 但绝对不建议在生产环境中使用。
 
 \QuickQuiz{
@@ -838,7 +839,7 @@ hazard pointer 和 RCU 之间的差距。
 \subsection{RCU 保护的哈希表讨论}
 \label{sec:datastruct:RCU-Protected Hash Table Discussion}
 
-RCU 和 hazard pointer 实现的一个后果是，
+RCU 和风险指针实现的一个后果是，
 一对并发读取者可能对猫的状态产生分歧。
 例如，一个读取者可能在猫的数据结构被移除之前获取了指向它的指针，
 而另一个读取者可能在之后才获取这个指针。
@@ -884,7 +885,7 @@ RCU 和 hazard pointer 实现的一个后果是，
 \cpageref{fig:defer:Response Time of RCU vs. Reader-Writer Locking}上的
 \cref{fig:defer:Response Time of RCU vs. Reader-Writer Locking}中看到的，
 增强内部一致性可能以降低外部一致性为代价。
-RCU 和 hazard pointer 等技术放弃了一定程度的内部一致性
+RCU 和风险指针等技术放弃了一定程度的内部一致性
 以获得更好的外部一致性。
 
 简而言之，内部一致性并非所有问题领域的必要组成部分，
@@ -929,14 +930,14 @@ RCU 和 hazard pointer 等技术放弃了一定程度的内部一致性
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{datastruct/hashxu-a}}
-\caption{增长双链表 Hash Table，状态~(a)}
+\caption{增长双链表哈希表，状态~(a)}
 \label{fig:datastruct:Growing a Two-List Hash Table; State (a)}
 \end{figure}
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{datastruct/hashxu-b}}
-\caption{增长双链表 Hash Table，状态~(b)}
+\caption{增长双链表哈希表，状态~(b)}
 \label{fig:datastruct:Growing a Two-List Hash Table; State (b)}
 \end{figure}
 
@@ -954,14 +955,14 @@ RCU 和 hazard pointer 等技术放弃了一定程度的内部一致性
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{datastruct/hashxu-c}}
-\caption{增长双链表 Hash Table，状态~(c)}
+\caption{增长双链表哈希表，状态~(c)}
 \label{fig:datastruct:Growing a Two-List Hash Table; State (c)}
 \end{figure}
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{datastruct/hashxu-d}}
-\caption{增长双链表 Hash Table，状态~(d)}
+\caption{增长双链表哈希表，状态~(d)}
 \label{fig:datastruct:Growing a Two-List Hash Table; State (d)}
 \end{figure}
 
@@ -983,7 +984,7 @@ RCU 和 hazard pointer 等技术放弃了一定程度的内部一致性
 （\path{hash_resize.c}）的
 \clnrefrange{ht:b}{ht:e} 所示。
 \clnrefrange{hashtab:b}{hashtab:e} 所示的 \co{hashtab} 结构仅包含
-一个指向当前 \co{ht} 结构的指针以及一个用于序列化并发调整大小尝试的 spinlock。
+一个指向当前 \co{ht} 结构的指针以及一个用于序列化并发调整大小尝试的自旋锁。
 如果我们使用传统的基于锁或原子操作（atomic operation）的实现，
 这个 \co{hashtab} 结构可能会从性能和可扩展性两方面成为严重的瓶颈。
 然而，由于调整大小操作应该相对不频繁，
@@ -991,7 +992,7 @@ RCU 和 hazard pointer 等技术放弃了一定程度的内部一致性
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_resize@data.fcv}
-\caption{可调整大小的 Hash-Table 数据结构}
+\caption{可调整大小的哈希表数据结构}
 \label{lst:datastruct:Resizable Hash-Table Data Structures}
 \end{listing}
 
@@ -1022,7 +1023,7 @@ RCU 和 hazard pointer 等技术放弃了一定程度的内部一致性
 \co{->ht_getkey()} 从包含的数据元素中提取 key。
 
 \clnrefrange{hls:b}{hls:e} 所示的 \co{ht_lock_state}
-用于将 lock 状态从新的 \co{hashtab_lock_mod()}
+用于将锁状态从新的 \co{hashtab_lock_mod()}
 传递到 \co{hashtab_add()}、\co{hashtab_del()} 和 \co{hashtab_unlock_mod()}。
 该状态防止算法在并发调整大小操作期间被重定向到错误的 bucket。
 
@@ -1040,15 +1041,15 @@ RCU 和 hazard pointer 等技术放弃了一定程度的内部一致性
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_resize@get_bucket.fcv}
-\caption{可调整大小的 Hash-Table Bucket 选择}
+\caption{可调整大小的哈希表桶选择}
 \label{lst:datastruct:Resizable Hash-Table Bucket Selection}
 \end{listing}
 
 \begin{fcvref}[ln:datastruct:hash_resize:get_bucket]
-Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所示，
+桶选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所示，
 其中 \co{ht_get_bucket()} 在 \clnrefrange{single:b}{single:e}，
 \co{ht_search_bucket()} 在 \clnrefrange{hsb:b}{hsb:e}。
-\co{ht_get_bucket()} 函数返回指定 hash table 中与指定 key 对应的 bucket 的引用，
+\co{ht_get_bucket()} 函数返回指定哈希表中与指定 key 对应的 bucket 的引用，
 不考虑调整大小的情况。
 它还在 \clnref{single:gethash} 上将与 key 对应的 bucket 索引存储到
 参数 \co{b} 引用的位置，
@@ -1056,7 +1057,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 参数 \co{h}（如果非 \co{NULL}）引用的位置。
 \Clnref{single:return} 然后返回对应 bucket 的引用。
 
-\co{ht_search_bucket()} 函数在指定的 hash table 版本中搜索指定的 key。
+\co{ht_search_bucket()} 函数在指定的哈希表版本中搜索指定的 key。
 \Clnref{hsb:get_curbkt} 获取与指定 key 对应的 bucket 的引用。
 \clnrefrange{hsb:loop:b}{hsb:loop:e} 的循环搜索该 bucket，
 因此如果 \clnref{hsb:match} 检测到匹配，
@@ -1078,7 +1079,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_resize@lock_unlock_mod.fcv}
-\caption{可调整大小的 Hash-Table 更新侧并发控制}
+\caption{可调整大小的哈希表更新侧并发控制}
 \label{lst:datastruct:Resizable Hash-Table Update-Side Concurrency Control}
 \end{listing}
 
@@ -1093,27 +1094,27 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 \co{hashtab_lock_mod()} 在列表的 \clnrefrange{b}{e} 上。
 \Clnref{rcu_lock} 进入 RCU 读侧临界区以防止
 数据结构在遍历过程中被释放，
-\clnref{refhashtbl} 获取当前 hash table 的引用，然后
-\clnref{refbucket} 获取该 hash table 中与 key 对应的 bucket 的引用。
-\Clnref{acq_bucket} 获取该 bucket 的 lock，这将阻止任何并发调整大小操作
+\clnref{refhashtbl} 获取当前哈希表的引用，然后
+\clnref{refbucket} 获取该哈希表中与 key 对应的 bucket 的引用。
+\Clnref{acq_bucket} 获取该 bucket 的锁，这将阻止任何并发调整大小操作
 分发该 bucket，尽管如果该 bucket 已经被分发则当然没有效果。
 \Clnrefrange{lsp0b}{lsp0e} 将 bucket 指针和指针集索引存储到
 \co{ht_lock_state} 结构中各自的字段中，
 该结构将信息传递给 \co{hashtab_add()}、\co{hashtab_del()} 和
 \co{hashtab_unlock_mod()}。
 \Clnref{ifresized} 然后检查并发调整大小操作是否已经将此 bucket 分发到了
-新 hash table 中，如果没有，\clnref{lsp1_1} 表示没有已调整大小的 hash bucket，
-\clnref{fastret1} 在持有所选 hash bucket 的 lock
+新哈希表中，如果没有，\clnref{lsp1_1} 表示没有已调整大小的 hash bucket，
+\clnref{fastret1} 在持有所选 hash bucket 的锁
 （从而阻止并发调整大小操作分发此 bucket）
 并且在 RCU 读侧临界区内返回。
 通过始终在新表的锁之前获取旧表的锁，
-以及利用 RCU 防止在给定时间存在超过两个版本来避免 \IX{Deadlock}，
+以及利用 RCU 防止在给定时间存在超过两个版本来避免 \IXalt{死锁}{Deadlock}，
 从而防止死锁环。
 
 否则，并发调整大小操作已经分发了此 bucket，
-因此 \clnref{new_hashtbl} 前进到新 hash table，
+因此 \clnref{new_hashtbl} 前进到新哈希表，
 \clnref{get_newbkt} 选择与 key 对应的 bucket，
-\clnref{acq_newbkt} 获取该 bucket 的 lock。
+\clnref{acq_newbkt} 获取该 bucket 的锁。
 \Clnrefrange{lsp1b}{lsp1e} 将新表的 bucket 指针和
 指针集索引存储到
 \co{ht_lock_state} 结构的相应字段中，这同样将信息传递给
@@ -1151,7 +1152,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_resize@access.fcv}
-\caption{可调整大小的 Hash-Table 访问函数}
+\caption{可调整大小的哈希表访问函数}
 \label{lst:datastruct:Resizable Hash-Table Access Functions}
 \end{listing}
 
@@ -1162,7 +1163,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 
 \begin{fcvref}[ln:datastruct:hash_resize:access:lkp]
 列表中 \clnrefrange{b}{e} 上的 \co{hashtab_lookup()} 函数执行 hash 查找。
-\Clnref{get_curtbl} 获取当前 hash table，
+\Clnref{get_curtbl} 获取当前哈希表，
 \clnref{get_curbkt} 搜索与指定 key 对应的 bucket。
 \Clnref{ret} 返回指向搜索元素的指针，
 搜索失败时返回 \co{NULL}。
@@ -1218,13 +1219,13 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_resize_s@access.fcv}
-\caption{可调整大小的 Hash-Table 访问函数（更少更新）}
+\caption{可调整大小的哈希表访问函数（更少更新）}
 \label{lst:datastruct:Resizable Hash-Table Access Functions (Fewer Updates)}
 \end{listing}
 
 \begin{listing}
 \input{CodeSamples/datastruct/hash/hash_resize_s@lock_mod.fcv}
-\caption{可调整大小的 Hash-Table 更新侧加锁函数（更少更新）}
+\caption{可调整大小的哈希表更新侧加锁函数（更少更新）}
 \label{lst:datastruct:Resizable Hash-Table Update-Side Locking Function (Fewer Updates)}
 \end{listing}
 
@@ -1243,7 +1244,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 
 \begin{listing*}
 \input{CodeSamples/datastruct/hash/hash_resize@resize.fcv}
-\caption{可调整大小的 Hash-Table 调整大小}
+\caption{可调整大小的哈希表调整大小}
 \label{lst:datastruct:Resizable Hash-Table Resizing}
 \end{listing*}
 
@@ -1262,8 +1263,8 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 \clnref{ret_nomem} 返回失败指示。
 
 \Clnref{get_curidx} 获取当前表的索引，
-\clnref{put_curidx} 将其反转值存储到新 hash table，
-从而确保两个 hash table 避免覆盖彼此的 linked list。
+\clnref{put_curidx} 将其反转值存储到新哈希表，
+从而确保两个哈希表避免覆盖彼此的链表。
 \Clnref{set_newtbl} 然后通过将新表的引用安装到旧表的 \co{->ht_new} 字段
 来开始 bucket 分发过程。
 \Clnref{sync_rcu} 确保所有不知道新表的读取者在调整大小操作继续之前完成。
@@ -1271,7 +1272,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 \clnrefrange{loop:b}{loop:e} 循环的每次迭代
 将旧哈希表的一个 bucket 的内容分发到新哈希表。
 \Clnref{get_oldcur} 获取旧表当前 bucket 的引用，
-\clnref{acq_oldcur} 获取该 bucket 的 spinlock。
+\clnref{acq_oldcur} 获取该 bucket 的自旋锁。
 \end{fcvref}
 
 \QuickQuiz{
@@ -1308,7 +1309,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 将一个数据元素从当前旧表 bucket 添加到对应的新表 bucket，
 在添加操作期间持有新表 bucket 的锁。
 \Clnref{update_resize} 更新 \co{->ht_resize_cur} 以表示此 bucket 已被分发。
-最后，\clnref{rel_oldcur} 释放旧表的 bucket lock。
+最后，\clnref{rel_oldcur} 释放旧表的 bucket 锁。
 
 一旦所有旧表 bucket 都已分发到新表，执行到达 \clnref{rcu_assign}。
 \Clnref{rcu_assign} 将新创建的表安装为当前表，
@@ -1339,7 +1340,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 \begin{figure}
 \centering
 \resizebox{2.7in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.resize.2020.09.05a/perftestresize}}
-\caption{在 262,144 和 524,288 Bucket 之间调整 Hash Table 大小的开销与总元素数量的关系}
+\caption{在 262,144 和 524,288 个桶之间调整哈希表大小的开销与总元素数量的关系}
 \label{fig:datastruct:Overhead of Resizing Hash Tables Between 262;144 and 524;288 Buckets vs. Total Number of Elements}
 \end{figure}
 
@@ -1359,7 +1360,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 实线曲线对应可调整大小哈希表。
 在这种情况下，短的 hash chain 使得正常查找开销非常低，
 以至于调整大小的开销在大部分范围内占主导地位。
-特别是，整个哈希表可以放入 L3 cache。
+特别是，整个哈希表可以放入 L3 缓存。
 % Nevertheless, the larger fixed-size hash table has a significant
 % performance advantage, so that resizing can be quite beneficial,
 % at least given sufficient time between resizing operations: One
@@ -1373,9 +1374,9 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 现在每个 bucket 平均有八个元素的事实只能预期会导致性能急剧下降，
 实际上图中也显示了这一点。
 更糟糕的是，哈希表元素占用 128\,MB，
-超出了每个 socket 的 39\,MB L3 cache，
+超出了每个 socket 的 39\,MB L3 缓存，
 其性能后果类似于\cref{sec:cpu:Costs of Operations}中描述的那些。
-由此产生的 cache 溢出意味着即使对于只读基准测试也涉及到内存系统，
+由此产生的缓存溢出意味着即使对于只读基准测试也涉及到内存系统，
 从下面三条曲线的亚线性部分可以看出，内存系统可能是一个严重的瓶颈。
 
 \QuickQuiz{
@@ -1390,7 +1391,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 \begin{figure}
 \centering
 \resizebox{2.7in}{!}{\includegraphics{CodeSamples/datastruct/hash/data/hps.resize.2020.09.27a/perftestresizebig}}
-\caption{内存系统瓶颈对 Hash Table 的影响}
+\caption{内存系统瓶颈对哈希表的影响}
 \label{fig:datastruct:Effect of Memory-System Bottlenecks on Hash Tables}
 \end{figure}
 
@@ -1405,13 +1406,13 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 	新曲线与上面三条曲线之间的差距粗略衡量了
 	有多少归因于内存系统瓶颈。
 	新曲线在单个 CPU 时略低于其 262,144 元素的对应曲线，
-	表明即使在单个 CPU 上 cache 容量也在略微降低性能。\footnote{
-		是的，在硬件架构师看来，cache 是内存系统的一部分。}
+	表明即使在单个 CPU 上缓存容量也在略微降低性能。\footnote{
+		是的，在硬件架构师看来，缓存是内存系统的一部分。}
 	这是可以预期的，因为与其较小的对应物不同，
-	2,097,152 bucket 的哈希表无法放入 L3 cache。
+	2,097,152 bucket 的哈希表无法放入 L3 缓存。
 	这条新曲线刚过 28 个 CPU 时上升，这也是可以预期的。
 	这一上升是因为第 29 个 CPU 在另一个 socket 上，
-	带来了额外的 39\,MB cache 以及额外的内存带宽。
+	带来了额外的 39\,MB 缓存以及额外的内存带宽。
 
 	但大型哈希表相对于 524,288 bucket（但仍有 2,097,152 个元素）
 	的哈希表的优势随着 CPU 增加而减少，
@@ -1441,7 +1442,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 
 从这些数据得出的关键点是，RCU 保护的可调整大小哈希表
 的性能和可扩展性几乎与其固定大小的对应物一样好。
-实际调整大小操作期间的性能当然会因更新每个元素指针导致的 cache miss
+实际调整大小操作期间的性能当然会因更新每个元素指针导致的缓存未命中
 而有所下降，当内存系统成为瓶颈时这种效应最为显著。
 这表明哈希表应该大幅度调整大小，
 并且应该应用滞后机制以防止过于频繁的调整大小操作导致性能下降。
@@ -1465,7 +1466,7 @@ Bucket 选择如\cref{lst:datastruct:Resizable Hash-Table Bucket Selection}所�
 \label{sec:datastruct:Other Resizable Hash Tables}
 
 本节前面描述的可调整大小哈希表的一个缺点是内存消耗。
-每个数据元素有两对 linked list 指针而不是一对。
+每个数据元素有两对链表指针而不是一对。
 是否有可能创建一个只需一对指针的 RCU 保护可调整大小哈希表？
 
 事实证明答案是肯定的。
@@ -1479,7 +1480,7 @@ Josh Triplett 等人~\cite{Triplett:2011:RPHash}
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{datastruct/zipperhashshrink}}
-\caption{缩小相对论 Hash Table}
+\caption{缩小相对论哈希表}
 \label{fig:datastruct:Shrinking a Relativistic Hash Table}
 \end{figure}
 
@@ -1500,7 +1501,7 @@ Josh Triplett 等人~\cite{Triplett:2011:RPHash}
 
 初始状态显示在图的顶部，时间从上到下前进，从初始状态~(a) 开始。
 缩小过程从分配新的较小 bucket 数组开始，
-让这个新的较小数组的每个 bucket 引用旧大 hash table 中
+让这个新的较小数组的每个 bucket 引用旧大哈希表中
 对应对中一个 bucket 的第一个元素，产生状态~(b)。
 
 然后两个 hash chain 被链接在一起，产生状态~(c)。
@@ -1508,21 +1509,21 @@ Josh Triplett 等人~\cite{Triplett:2011:RPHash}
 查找元素~1 和~3 的读取者同样看不到变化。
 然而，查找其他奇数的读取者也会遍历元素~0 和~2。
 这是无害的，因为任何奇数都会与这两个元素比较不等。
-虽然有一些性能损失，但另一方面，这正是新的小 hash table
+虽然有一些性能损失，但另一方面，这正是新的小哈希表
 完全就位后将会经历的同样性能损失。
 
-接下来，新的小 hash table 被开放给读取者访问，产生状态~(d)。
-注意，较早的读取者可能仍在遍历旧的大 hash table，
-因此在这个状态下两个 hash table 都在使用中。
+接下来，新的小哈希表被开放给读取者访问，产生状态~(d)。
+注意，较早的读取者可能仍在遍历旧的大哈希表，
+因此在这个状态下两个哈希表都在使用中。
 
 下一步是等待所有预先存在的读取者完成，产生状态~(e)。
-在这个状态下，所有读取者都在使用新的小 hash table，
-因此旧的大 hash table 的 bucket 可以被释放，产生最终状态~(f)。
+在这个状态下，所有读取者都在使用新的小哈希表，
+因此旧的大哈希表的 bucket 可以被释放，产生最终状态~(f)。
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{datastruct/zipperhashgrow}}
-\caption{增长相对论 Hash Table}
+\caption{增长相对论哈希表}
 \label{fig:datastruct:Growing a Relativistic Hash Table}
 \end{figure}
 
@@ -1534,7 +1535,7 @@ Josh Triplett 等人~\cite{Triplett:2011:RPHash}
 我们从分配新的大型双 bucket 哈希表开始，产生状态~(b)。
 注意每个新 bucket 引用该 bucket 的第一个目标元素。
 这些新 bucket 发布给读取者，产生状态~(c)。
-经过 grace period 操作，所有读取者都在使用新的大型 hash table，
+经过 grace period 操作，所有读取者都在使用新的大型哈希表，
 产生状态~(d)。
 在这个状态下，只有遍历偶数值 hash bucket 的读取者才会遍历元素~0，
 因此它现在被涂成白色。
@@ -1561,7 +1562,7 @@ Josh Triplett 等人~\cite{Triplett:2011:RPHash}
 延迟下一次调整大小操作的开始。
 减少 grace period 数量的一种方法是同时解压所有 bucket，
 这样 grace period 的数量将受限于单个 bucket 中最大元素数量，
-而不是 hash table 中的总元素数量。
+而不是哈希表中的总元素数量。
 另一种方法，同样由 Josh Triplett 提出，是维护一个单独的指针
 指向当前正在从旧 bucket 移动到新 bucket 的元素。
 读取者然后按顺序检查旧 bucket、单独的指针和新 bucket。
@@ -1574,13 +1575,13 @@ Linux 内核中使用了这种方法。
 这是通过用 RCU 保护增强 split-order
 list~\cite{OriShalev2006SplitOrderListHash}
 来实现的~\cite{MathieuDesnoyers2009URCU,PaulMcKenney2013LWNURCUhash}。
-哈希表中的数据元素被排列成一个单一的有序 linked list，
+哈希表中的数据元素被排列成一个单一的有序链表，
 每个 hash bucket 引用该 bucket 中的第一个元素。
 元素通过在其指向下一个的指针字段中设置低位 bit 来删除，
 这些元素由后续遇到它们的遍历从链表中移除。
 
 这种 RCU 保护的 split-order list 很复杂，
-但为所有插入、删除和查找操作提供了 lock-free 进展保证。
+但为所有插入、删除和查找操作提供了无锁进展保证。
 这种保证对于实时应用可能很重要。
 然而，一个缺点是 key 在查找时必须进行位反转，这会减慢读取者。
 但对于不在意这种减速的人，
@@ -1620,7 +1621,7 @@ Radix tree 在实践中被大量使用，包括在 Linux
 AVL 树和红黑树可能是最知名的例子~\cite{ThomasHCorman2001Algorithms}。
 早期并行化 AVL 树的尝试复杂且不一定高效~\cite{Ellis80}，
 然而，红黑树的更近期工作通过对读取者使用 RCU 和
-对更新使用 hash lock 数组\footnote{
+对更新使用 hash 锁数组\footnote{
 	以 swissTM~\cite{AleksandarDragovejic2011STMnotToy} 的形式，
 	这是软件事务内存（transactional memory）的一种变体，
 	其中开发者标记非共享访问。}
@@ -1663,11 +1664,11 @@ AVL 树和红黑树可能是最知名的例子~\cite{ThomasHCorman2001Algorithms
 \begin{enumerate}
 \item	完全分区的数据结构在小型系统（例如单 socket 系统）上工作良好。
 \item	更大的系统除了完全分区外还需要访问局部性。
-\item	以读为主的技术（如 hazard pointer 和 RCU）为以读为主的工作负载
+\item	以读为主的技术（如风险指针和 RCU）为以读为主的工作负载
 	提供良好的访问局部性，因此即使在更大的系统上也能提供优秀的性能和可扩展性。
 \item	以读为主的技术也适用于某些类型的不可分区数据结构，
 	如可调整大小的哈希表。
-\item	大型数据结构可能溢出 CPU cache，降低性能和可扩展性。
+\item	大型数据结构可能溢出 CPU 缓存，降低性能和可扩展性。
 \item	通过将数据结构专门化为特定工作负载，可以获得额外的性能和可扩展性，
 	例如用 32 位整数替代通用 key。
 \item	虽然可移植性和极致性能的需求经常冲突，

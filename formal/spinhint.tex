@@ -60,7 +60,7 @@ Promela 和 Spin 可以从
 
 \begin{fcvref}[ln:formal:promela:increment:whole]
 \Cref{lst:formal:Promela Code for Non-Atomic Increment}
-演示了教科书中所讲的非原子递增导致的\IX{竞态条件}。
+演示了教科书中所讲的非原子递增导致的竞态条件（\IX{race condition}）。
 \Clnref{nprocs} 定义了要运行的进程数量（我们将改变此值
 以观察对状态空间的影响），\clnref{count} 定义了计数器，
 \clnref{prog} 用于实现
@@ -125,7 +125,7 @@ cc -DSAFETY -o pan pan.c    # Compile the model
 \cref{lst:formal:Non-Atomic Increment Spin Output}
 所示的输出。
 第一行告诉我们断言被违反了（考虑到非原子递增，这在预期之中！）。
-第二行中的跟踪（trail）文件描述了断言是如何被违反的。
+第二行说明写入了 \co{trail} 文件（跟踪文件），描述了断言是如何被违反的。
 ``Warning''行重申在我们的模型中，并非所有事情都正确完成。
 第二段描述了执行的状态搜索类型，
 本例中是检查断言违反和无效终止状态。
@@ -133,7 +133,7 @@ cc -DSAFETY -o pan pan.c    # Compile the model
 这个小模型只有 45 个状态。
 最后一行显示了内存使用情况。
 
-跟踪（trail）文件可以被整理为如下所示的人类可读格式：
+\co{trail} 文件可以被整理为如下所示的人类可读格式：
 
 \begin{VerbatimU}
 spin -t -p increment.spin
@@ -233,7 +233,7 @@ spin -t -p increment.spin
 	\co{-DSAFETY} 产生的优化大大加快了速度，
 	所以应尽可能使用它。
 	不能使用 \co{-DSAFETY} 的一个示例场景是
-	通过 \co{-DNP} 检查\IXpl{livelock}（又称``非进展循环''）时。
+	通过 \co{-DNP} 检查\IXalt{活锁}{livelock}（又称``非进展循环''）时。
 
 	可选的 \co{-DCOLLAPSE} 标志生成状态向量压缩模式的代码。
 
@@ -350,7 +350,7 @@ Promela 被设计用于分析协议，因此将其用于并行程序算是有点
 \item	内存乱序。
 	假设你有一对语句将全局变量 \co{x} 和 \co{y}
 	复制到局部变量 \co{r1} 和 \co{r2}，其中顺序很重要（例如，没有锁保护），
-	但你没有\IXpl{memory barrier}。
+	但你没有\IXalt{内存屏障}{memory barrier}。
 	这可以在 Promela 中用如下方法建模：
 
 \begin{VerbatimN}[samepage=true]
@@ -460,8 +460,8 @@ atomic {
 在任何给定的 Promela 状态中，所有处理器对当前状态以及
 导致我们到达当前状态的状态变化顺序都达成一致。
 这类似于少数计算机系统（如 1990 年代的 MIPS 和 PA-RISC）
-所使用的``\IXalth{sequentially consistent}{sequential}{memory consistency}''
-\IX{memory model}。
+所使用的``\IXalth{顺序一致}{sequential}{memory consistency}''
+\IXalt{内存模型}{memory model}。
 如前面的提示所述，并且将在后面的示例中看到，
 弱内存排序必须被显式编码。
 
@@ -564,9 +564,9 @@ QRCU~\cite{OlegNesterov2006QRCU,OlegNesterov2006aQRCU}
 
 QRCU 是 SRCU~\cite{PaulEMcKenney2006c} 的一个变体，
 它以较高的读开销（对全局变量的原子递增和递减）换取
-极低的宽限期延迟。
-如果没有读者，宽限期将在不到一微秒内被检测到，
-而大多数其他 RCU 实现的宽限期延迟则为数毫秒。
+极低的grace period延迟。
+如果没有读者，grace period将在不到一微秒内被检测到，
+而大多数其他 RCU 实现的grace period延迟则为数毫秒。
 
 \begin{enumerate}
 \item	有一个 \co{qrcu_struct} 定义了一个 QRCU 域。

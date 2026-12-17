@@ -9,8 +9,8 @@
 	  以及他所引用的那个人致歉}
 
 在近来对并行编程的研究中，加锁总是扮演着反派角色。
-\IX{加锁}背负着诸多指控，包括引发死锁、护送效应（convoy）、\IX{starvation}饥饿、
-\IX{unfairness}不公平、\IXpl{data race}数据竞争以及其他各种并发"罪过"。
+加锁（\IX{Locking}）背负着诸多指控，包括引发死锁、护送效应（convoy）、饥饿（\IX{starvation}）、
+不公平（\IX{unfairness}）、数据竞争（\IXpl{data race}）以及其他各种并发"罪过"。
 有趣的是，在生产级共享内存并行软件中
 真正承担重任的角色同样是加锁。
 本章将着眼于加锁的这种二元身份——是英雄还是反派，
@@ -41,13 +41,13 @@ fig:locking:Locking: Workhorse or Hero?}
 	（参见\cref{chp:Counting}），
 	引用计数（reference counting）
 	（参见\cref{sec:defer:Reference Counting}），
-	hazard pointers
+	风险指针（hazard pointers）
 	（参见\cref{sec:defer:Hazard Pointers}），
 	顺序锁读者
 	（参见\cref{sec:defer:Sequence Locks}），
 	RCU
 	（参见\cref{sec:defer:Read-Copy Update (RCU)}），
-	以及简单的无锁数据结构
+	以及简单的非阻塞数据结构
 	（参见\cref{sec:advsync:Non-Blocking Synchronization}）。
 \item	直到不久之前，几乎所有的大型共享内存并行程序
 	都是在保密状态下开发的，因此外界很难
@@ -97,14 +97,14 @@ fig:locking:Locking: Workhorse or Hero?}
 
 既然加锁背负着死锁和饥饿的指控，
 共享内存并行程序开发者最关心的事情之一就是保持程序的存活。
-因此，以下各节将介绍死锁、\IX{livelock}活锁、饥饿、
+因此，以下各节将介绍死锁、活锁（\IX{livelock}）、饥饿、
 不公平和低效率。
 
 \subsection{死锁（deadlock）}
 \label{sec:locking:Deadlock}
 
 当一组线程中的每个线程都持有至少一个锁，同时又在等待
-该组中另一个成员持有的另一个锁时，就会发生\IXB{Deadlock}。
+该组中另一个成员持有的另一个锁时，就会发生死锁（\IXB{Deadlock}）。
 即使在只包含单个线程的组中，当该线程试图获取它已经持有的
 非递归锁时，这种情况也会发生。
 因此，即使只有一个线程和一个锁，也可能发生死锁！
@@ -124,13 +124,13 @@ fig:locking:Locking: Workhorse or Hero?}
 我们可以用有向图来表示死锁场景，节点代表线程和锁，
 如\cref{fig:locking:Deadlock Cycle}所示。
 从锁指向线程的箭头表示该线程持有该锁，
-例如，线程~B持有Lock~2和Lock~4。
+例如，线程~B持有锁~2和锁~4。
 从线程指向锁的箭头表示该线程在等待该锁，
-例如，线程~B在等待Lock~3。
+例如，线程~B在等待锁~3。
 
 死锁场景必然包含至少一个死锁循环。
 在\cref{fig:locking:Deadlock Cycle}中，这个循环是
-线程~B、Lock~3、线程~C、Lock~4，然后回到线程~B。
+线程~B、锁~3、线程~C、锁~4，然后回到线程~B。
 
 \QuickQuiz{
 	但基于锁的死锁的定义只是说每个线程都持有
@@ -195,8 +195,8 @@ fig:locking:Locking: Workhorse or Hero?}
 在\cref{fig:locking:Deadlock Cycle}中，
 我们可以用数字为锁编号，这样如果线程已经持有编号相同或者更高的锁，
 就不允许再获取编号相同或者更低的锁。
-线程~B违反了这个层次结构，因为它在持有Lock~4时
-又试图获取Lock~3，因此导致了死锁的发生。
+线程~B违反了这个层次结构，因为它在持有锁~4时
+又试图获取锁~3，因此导致了死锁的发生。
 
 再次强调，应用锁层次结构时要为锁编号，严禁不按顺序获取锁。
 对于不同类型的锁，仔细考虑从一种类型到下一种类型的层次结构
@@ -206,6 +206,28 @@ fig:locking:Locking: Workhorse or Hero?}
 无论哪种方式，在大型程序中，使用Linux内核
 \co{lockdep}~\cite{JonathanCorbet2006lockdep}
 等工具来强制执行你的锁层次结构是明智的。
+
+\QuickQuiz{
+	按地址顺序获取锁很有道理！！！
+	但我看了一个 C++ \co{lock()} 自由函数的实现，
+	它一次性获取所有指定的锁，从而避免死锁。
+	该实现为什么没有使用这个按地址顺序的技巧？
+}\QuickQuizAnswer{
+	首先，它必须与 C++ \co{unique_lock} 类的 \co{.lock()} 成员函数互操作，
+	后者一次只获取一个锁。
+	因此，如果用户在同一线程内连续两次调用 \co{unique_lock} 类的
+	\co{.lock()} 成员函数以获取两个不同的锁，且其间没有释放第一个锁，
+	那么 \co{lock()} 自由函数就必须尊重这一获取顺序。
+	而用户获取这两个锁时，很可能并没有按地址顺序获取。
+
+	更糟糕的是，在 C++ 中可以创建包装器类，
+	使同一个锁拥有多个位于各自任意地址的包装器。
+	这同样会使按地址顺序获取锁失效。
+
+	因此，\co{lock()} 自由函数必须采用其他技巧，
+	以无死锁的方式获取其锁列表。\footnote{
+		感谢 \ppl{Anthony}{Williams} 向我解释这种情况。}
+}\QuickQuizEnd
 
 \subsubsection{局部锁层次结构}
 \label{sec:locking:Local Locking Hierarchies}
@@ -263,6 +285,8 @@ fig:locking:Locking: Workhorse or Hero?}
 这种情况下的黄金规则是"在调用未知代码之前释放所有锁"。
 为了遵守这条规则，\co{qsort()}函数必须在调用比较函数之前
 释放它持有的全部锁。
+这样，在比较函数获取调用者的任何锁时，\co{qsort()}就不会持有
+自己的任何锁，从而避免死锁。
 
 \QuickQuiz{
 	但如果\co{qsort()}在调用比较函数之前释放了其所有锁，
@@ -289,14 +313,14 @@ fig:locking:Locking: Workhorse or Hero?}
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{locking/NonLocalLockHierarchy}}
-\caption{无\tco{qsort()}局部Locking Hierarchy}
+\caption{无\tco{qsort()}的局部锁层次结构}
 \label{fig:locking:Without qsort() Local Locking Hierarchy}
 \end{figure}
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{locking/LocalLockHierarchy}}
-\caption{\tco{qsort()}的局部Locking Hierarchy}
+\caption{\tco{qsort()}的局部锁层次结构}
 \label{fig:locking:Local Locking Hierarchy for qsort()}
 \end{figure}
 
@@ -304,27 +328,27 @@ fig:locking:Locking: Workhorse or Hero?}
 \cref{fig:locking:Without qsort() Local Locking Hierarchy,%
 fig:locking:Local Locking Hierarchy for qsort()}。
 在两个图中，应用程序函数\co{foo()}和\co{bar()}
-分别在持有Lock~A和Lock~B时调用\co{qsort()}。
-因为这是\co{qsort()}的并行实现，所以它获取了Lock~C\@。
+分别在持有锁~A和锁~B时调用\co{qsort()}。
+因为这是\co{qsort()}的并行实现，所以它获取了锁~C\@。
 函数\co{foo()}将函数\co{cmp()}传递给\co{qsort()}，
-而\co{cmp()}要获取Lock~B\@。
+而\co{cmp()}要获取锁~B\@。
 函数\co{bar()}将一个简单的整数比较函数（未显示）
 传递给\co{qsort()}，而这个简单函数不获取任何锁。
 
-现在，假如\co{qsort()}在持有Lock~C时调用\co{cmp()}，
+现在，假如\co{qsort()}在持有锁~C时调用\co{cmp()}，
 这违背了之前提到的黄金规则"释放全部的锁"，如
 \cref{fig:locking:Without qsort() Local Locking Hierarchy}所示，
 那么死锁将会发生。
 具体来说，假设一个线程调用\co{foo()}，
 另一个线程同时调用了\co{bar()}。
-第一个线程将获取Lock~A，第二个线程将获取Lock~B\@。
-如果第一个线程调用\co{qsort()}时获取了Lock~C，那么它在调用
-\co{cmp()}时将无法获取Lock~B。
-但第一个线程持有Lock~C，所以第二个线程调用\co{qsort()}时
-将无法获取Lock~C，因此也无法释放Lock~B，导致死锁。
+第一个线程将获取锁~A，第二个线程将获取锁~B\@。
+如果第一个线程调用\co{qsort()}时获取了锁~C，那么它在调用
+\co{cmp()}时将无法获取锁~B。
+但第一个线程持有锁~C，所以第二个线程调用\co{qsort()}时
+将无法获取锁~C，因此也无法释放锁~B，导致死锁。
 
 相反，如果\co{qsort()}在调用比较函数之前——
-对于\co{qsort()}来说属于未知代码——释放Lock~C，
+对于\co{qsort()}来说属于未知代码——释放锁~C，
 就可以避免死锁，
 如\cref{fig:locking:Local Locking Hierarchy for qsort()}所示。
 
@@ -383,7 +407,7 @@ fig:locking:Local Locking Hierarchy for qsort()}。
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{locking/LayeredLockHierarchy}}
-\caption{\tco{qsort()}的分层Locking Hierarchy}
+\caption{\tco{qsort()}的分层锁层次结构}
 \label{fig:locking:Layered Locking Hierarchy for qsort()}
 \end{figure}
 
@@ -392,11 +416,11 @@ fig:locking:Local Locking Hierarchy for qsort()}。
 这就排除了在调用未知代码之前释放所有锁来构建局部锁层次结构的方案。
 不过我们可以代之以构建一个分层锁层次结构，如
 \cref{fig:locking:Layered Locking Hierarchy for qsort()}所示。
-这里，\co{cmp()}函数在获取了Lock~A、B、C之后再获取一个新的Lock~D，
+这里，\co{cmp()}函数在获取了锁~A、B、C之后再获取一个新的锁~D，
 从而避免了死锁。
 这样我们把全局死锁层次结构分成了三层：
-第一层包含Lock~A和Lock~B，第二层包含Lock~C，
-第三层包含Lock~D\@。
+第一层包含锁~A和锁~B，第二层包含锁~C，
+第三层包含锁~D\@。
 
 \begin{listing}
 \input{CodeSamples/locking/locked_list@start_next.fcv}
@@ -404,7 +428,7 @@ fig:locking:Local Locking Hierarchy for qsort()}。
 \label{lst:locking:Concurrent List Iterator}
 \end{listing}
 
-请注意，让\co{cmp()}使用新的Lock~D并不是简单的机械修改。
+请注意，让\co{cmp()}使用新的锁~D并不是简单的机械修改。
 恰恰相反，这种改动通常需要在设计层面进行深入的修改。
 然而，为了避免死锁而付出这些修改的努力
 通常只是一个很小的代价。
@@ -462,7 +486,7 @@ Linux内核的RCU就使用了这种方法，其\apik{call_rcu()}
 函数由Linux内核调度器在持有其锁时调用。
 这意味着\co{call_rcu()}并不总是能安全地调用调度器
 来执行唤醒操作，例如，为了唤醒一个RCU内核线程以启动
-由\co{call_rcu()}排队的回调所需的新宽限期。
+由\co{call_rcu()}排队的回调所需的新 grace period（宽限期）。
 
 \QuickQuiz{
 	你说"并不总是能安全地调用调度器"是什么意思？
@@ -480,10 +504,10 @@ Linux内核的RCU就使用了这种方法，其\apik{call_rcu()}
 	不去调用调度器。
 }\QuickQuizEnd
 
-然而，宽限期持续许多毫秒，所以在启动新的宽限期之前再等一毫秒
+然而，grace period 持续许多毫秒，所以在启动新的 grace period 之前再等一毫秒
 通常不是问题。
 因此，如果\co{call_rcu()}检测到与调度器可能存在的死锁，
-它会安排稍后启动新的宽限期，要么在定时器处理程序中，
+它会安排稍后启动新的 grace period，要么在定时器处理程序中，
 要么在调度器时钟中断处理程序中，具体取决于配置。
 因为在任何一个处理程序中都不会持有调度器锁，
 死锁就被成功避免了。
@@ -535,8 +559,8 @@ POSIX的\apipx{pthread_cond_wait()}函数就是一个例子，
 \label{sec:locking:Conditional Locking}
 
 但假设某个场景设计不出合理的锁层次结构。
-这在现实生活中是可能发生的，比如，在分层网络协议栈中，
-数据包流是双向的。
+这在现实生活中是可能发生的，比如在分层网络协议栈中
+数据包流是双向的，又比如在分布式锁管理器的实现中。
 当数据包从一层传往另一层时，有可能需要在两层中同时持有锁。
 因为数据包可以从协议栈上层传往下层，也可能相反，
 这简直是死锁的天然温床，
@@ -634,9 +658,9 @@ retry:
 
 	如果\co{layer_1()}中的路由决策变化得足够频繁，
 	代码将总是重试，永远无法向前推进。
-	如果没有线程能向前推进，这被称为"\IX{livelock}"，
+	如果没有线程能向前推进，这被称为"活锁"（\IX{livelock}），
 	如果某些线程能向前推进但其他线程不能，
-	则称为"\IX{starvation}"
+	则称为"饥饿"（\IX{starvation}）
 	（参见\cref{sec:locking:Livelock and Starvation}）。
 }\QuickQuizEndE
 }
@@ -690,9 +714,8 @@ retry:
 所需的数据结构仍然存在。
 一种这样的机制在
 \cref{sec:locking:Lock-Based Existence Guarantees}中讨论，
-不过一个重要的限制条件是被处理的问题必须能够被分割。
-\Cref{chp:Data Ownership}对数据所有权进行了更详细的讨论，
-\cref{chp:Deferred Processing}中还介绍了其他几种方法。
+而其他几种方法在
+\cref{chp:Deferred Processing}中介绍。
 
 \subsubsection{信号/中断处理程序}
 \label{sec:locking:Signal/Interrupt Handlers}
@@ -712,19 +735,19 @@ retry:
 都是非法的。
 
 \QuickQuiz{
-	假设Lock~A从不在信号处理程序中获取，
-	但Lock~B在线程上下文和信号处理程序中都被获取。
-	进一步假设Lock~A有时在信号未阻塞的情况下获取。
-	为什么在持有Lock~B时获取Lock~A是非法的？
+	假设锁~A从不在信号处理程序中获取，
+	但锁~B在线程上下文和信号处理程序中都被获取。
+	进一步假设锁~A有时在信号未阻塞的情况下获取。
+	为什么在持有锁~B时获取锁~A是非法的？
 }\QuickQuizAnswer{
 	因为这会导致死锁。
-	鉴于Lock~A有时在信号处理程序之外、不阻塞信号的情况下被持有，
+	鉴于锁~A有时在信号处理程序之外、不阻塞信号的情况下被持有，
 	在持有该锁时就可能处理一个信号。
-	相应的信号处理程序可能随后获取Lock~B，
-	这样Lock~B就是在持有Lock~A的情况下被获取的。
-	因此，如果我们在持有Lock~B时也获取Lock~A，
+	相应的信号处理程序可能随后获取锁~B，
+	这样锁~B就是在持有锁~A的情况下被获取的。
+	因此，如果我们在持有锁~B时也获取锁~A，
 	就会形成一个死锁循环。
-	注意，即使在持有Lock~B时信号被阻塞，
+	注意，即使在持有锁~B时信号被阻塞，
 	这个问题仍然存在。
 
 	这是在中断或信号处理程序中获取锁时要非常小心的
@@ -753,7 +776,7 @@ Linux就是如此。所以出于性能考虑，
 又或者，除非处理致命错误，否则完全避免使用信号处理程序。
 
 \QuickQuiz{
-	如果在信号处理程序中获取lock是这么糟糕的主意，
+	如果在信号处理程序中获取锁是这么糟糕的主意，
 	为什么还要讨论使其安全的方法？
 }\QuickQuizAnswer{
 	因为同样的规则适用于操作系统内核和某些嵌入式应用程序中
@@ -976,7 +999,7 @@ retry:
 不过，为了获得更好的效果，退避应该有个上限，
 而且通过排队加锁~\cite{Anderson90}甚至可以在高竞争时取得更好的效果，
 \cref{sec:locking:Other Exclusive-Locking Implementations}讨论了这个方法。
-当然，最好的方法还是通过良好的并行设计来维持较低的锁竞争。
+当然，最好的方法还是通过良好的并行设计来维持较低的锁竞争（\IX{lock contention}）。
 
 \subsection{不公平性}
 \label{sec:locking:Unfairness}
@@ -988,7 +1011,7 @@ retry:
 \label{fig:locking:System Architecture and Lock Unfairness}
 \end{figure}
 
-\IXB{Unfairness}可以被看成是饥饿的一种不太严重的表现形式，
+不公平（\IXB{Unfairness}）可以被看成是饥饿的一种不太严重的表现形式，
 当一组线程争抢同一把锁时，其中一部分线程获得了绝大多数的获取机会。
 这在带有共享缓存或\IXacr{numa}特性的机器上可能出现，
 如\cref{fig:locking:System Architecture and Lock Unfairness}所示。
@@ -1017,7 +1040,7 @@ retry:
 \subsection{低效率}
 \label{sec:locking:Inefficiency}
 
-锁是通过原子指令和\IXpl{memory barrier}实现的，
+锁是通过原子指令和内存屏障（\IXpl{memory barrier}）实现的，
 并且常常涉及缓存未命中。
 正如我们在\cref{chp:Hardware and its Habits}中所见，
 这些指令代价相当昂贵，开销大约比简单指令高两个数量级。
@@ -1052,7 +1075,7 @@ retry:
 特别是\cref{fig:SMPdesign:Synchronization Efficiency}：
 粒度太粗会限制可扩展性，粒度太细会导致巨大的同步开销。
 
-不过一旦持有了锁，特别是对于较大的\IXpl{critical section}来说，
+不过一旦持有了锁，特别是对于较大的临界区（\IXpl{critical section}）来说，
 CPU的缓存反而是高效的性能加速器。
 获取锁可能代价高昂，但一旦持有，持有者可以不受干扰地
 访问被该锁保护的数据。
@@ -1060,16 +1083,16 @@ CPU的缓存反而是高效的性能加速器。
 \QuickQuiz{
 	锁持有者如何被干扰？
 }\QuickQuizAnswer{
-	如果被锁保护的数据与锁本身在同一缓存行中，
+	如果被锁保护的数据与锁本身在同一 cache line（缓存行）中，
 	那么其他CPU获取锁的尝试会导致持有锁的CPU
 	产生昂贵的缓存未命中。
-	这是\IX{false sharing}的一个特殊情况，当被不同锁保护的
-	一对变量碰巧共享一个缓存行时也会发生。
-	相比之下，如果锁与它保护的数据在不同的缓存行中，
+	这是伪共享（\IX{false sharing}）的一个特殊情况，当被不同锁保护的
+	一对变量碰巧共享一个 cache line 时也会发生。
+	相比之下，如果锁与它保护的数据在不同的 cache line 中，
 	持有锁的CPU通常只在第一次访问给定变量时
 	才会产生缓存未命中。
 
-	当然，将锁和数据放在不同缓存行的缺点是
+	当然，将锁和数据放在不同 cache line 的缺点是
 	在无竞争情况下代码会产生两次缓存未命中而不是一次。
 	一如既往，明智地选择！
 }\QuickQuizEnd
@@ -1105,7 +1128,7 @@ Rust编程语言将锁/数据关联更进一步，
 \subsection{互斥锁（exclusive lock）}
 \label{sec:locking:Exclusive Locks}
 
-\IXhpl{Exclusive}{lock}正如其名：
+互斥锁（\IXhpl{Exclusive}{lock}）正如其名：
 一次只能有一个线程持有该锁。
 持有者对受该锁保护的所有数据享有排他性的访问权。
 
@@ -1137,8 +1160,8 @@ Rust编程语言将锁/数据关联更进一步，
 	2.4版Linux内核的网络栈中，通过使用一个
 	名为\co{brlock}的读端可扩展的读写锁，
 	即``大读者锁''。
-	这个用例是一种近似read-copy
-	update（RCU）语义的方式，RCU在
+	这个用例是一种近似读-复制-更新
+	（RCU）语义的方式，RCU在
 	\cref{sec:defer:Read-Copy Update (RCU)}中讨论。
 	实际上这个Linux内核用例已被
 	RCU\@取代。
@@ -1208,9 +1231,9 @@ Rust编程语言将锁/数据关联更进一步，
 	访问彼此的工作项列表？
 
 	一种直接的方法是让该线程获取\co{G}
-	然后获取保护全局工作项处置列表的lock，然后
+	然后获取保护全局工作项处置列表的锁，然后
 	将工作项移到自己的列表。
-	然后该线程释放两个lock，
+	然后该线程释放两个锁，
 	在自己列表的末尾放置一个工作项，
 	然后等待它放置在每个线程列表上的
 	所有工作项（包括自己的）完成。
@@ -1239,10 +1262,10 @@ Rust编程语言将锁/数据关联更进一步，
 		剩余的线程将已经收到了前一步
 		发送的消息。
 	\item	释放\co{G}。
-	\item	获取保护全局工作项处置列表的lock。
+	\item	获取保护全局工作项处置列表的锁。
 	\item	将所有工作项从全局工作项处置列表
 		移到该线程的列表，沿途根据需要处理它们。
-	\item	释放保护全局工作项处置列表的lock。
+	\item	释放保护全局工作项处置列表的锁。
 	\item	在该线程的列表上入队一个额外的工作项。
 		（和之前一样，这个工作项将原子地递减
 		全局计数器，如果结果为零，它将
@@ -1293,33 +1316,33 @@ Rust编程语言将锁/数据关联更进一步，
 \subsection{读写锁（reader-writer lock）}
 \label{sec:locking:Reader-Writer Locks}
 
-\IXhpl{Reader-writer}{lock}~\cite{Courtois71}
-一方面允许任意数量的读者同时持有lock，
-另一方面允许最多一个写者持有lock。
-理论上，reader-writer lock对读侧重的数据来说拥有极佳的可扩展性。
+\IXalth{读写锁}{Reader-writer}{lock}~\cite{Courtois71}
+一方面允许任意数量的读者同时持有锁，
+另一方面最多允许一个写者持有锁。
+理论上，读写锁对读侧重的数据来说拥有极佳的可扩展性。
 在实践中的可扩展性则取决于具体的实现。
 
-经典的reader-writer lock实现使用一组只能以原子操作方式修改的计数器和标志。
+经典的读写锁实现使用一组只能以原子操作方式修改的计数器和标志。
 这种实现和互斥锁一样，对于很短的临界区来说开销太大：
 获取和释放锁的开销比一条简单指令的开销高两个数量级。
 当然，如果临界区足够长，获取和释放锁的开销与之相比就可以忽略不计了。
 可是因为一次只有一个线程能操纵锁，
 随着CPU数目的增加，临界区的大小也需要增加才能平衡掉开销。
 
-另一个设计reader-writer lock的方法是使用每线程的exclusive lock
-~\cite{WilsonCHsieh92a}，这种reader-writer lock对读者非常有利。
-线程在读的时候只要获取本线程的lock即可，
-而在写的时候需要获取所有线程的lock。
-在没有写者的情况下，每个读者的开销只相当于一条原子指令和一个memory barrier开销之和，
+另一种设计读写锁的方法是使用每线程的互斥锁
+~\cite{WilsonCHsieh92a}，这种读写锁对读者非常有利。
+读操作时，线程只需获取本线程的锁；
+写操作时，则需要获取所有线程的锁。
+在没有写者的情况下，每个读者的开销只相当于一条原子指令和一个内存屏障的开销之和，
 并且不会有缓存未命中，这点对于加锁原语来说非常不错。
 不过，写者的开销包括缓存未命中，再加上原子指令和
-memory barrier开销之和——乘以线程数量。
+内存屏障的开销之和——再乘以线程数量。
 
 简单地说，读写锁在有些场景非常有用，
 但各种实现方式都有各自的缺点。
-读写锁的正统用法是用于非常长的
-\IXhpl{read-side}{critical section}，
-临界区耗时几百微秒甚至毫秒以上最好。
+读写锁的典型用例是用于非常长的
+读侧临界区（\IXhpl{read-side}{critical section}），
+最好以数百微秒甚至毫秒计。
 
 与互斥锁一样，读写锁的获取在
 该锁的所有先前冲突持有者释放它之前无法完成。
@@ -1347,7 +1370,7 @@ memory barrier开销之和——乘以线程数量。
 \item
 	读者优先实现无条件地优先读者而非写者，
 	可能允许写获取被无限期阻塞。
-\item	批量公平实现确保当读者和写者都在获取lock时，
+\item	批量公平实现确保当读者和写者都在获取锁时，
 	两者都通过批处理获得合理的访问。
 	例如，锁可能允许每个CPU五个读者，然后两个写者，
 	然后每个CPU再五个读者，依此类推。
@@ -1357,7 +1380,7 @@ memory barrier开销之和——乘以线程数量。
 
 当然，这些区别只在高锁竞争条件下才有意义。
 
-请牢记lock的等待/阻塞双重本质。
+请牢记锁的等待/阻塞双重本质。
 这将在\cref{chp:Deferred Processing}的讨论中重新审视，
 其中讨论了加锁的可扩展高性能专用替代方案。
 
@@ -1372,81 +1395,81 @@ memory barrier开销之和——乘以线程数量。
 \centering
 \begin{tabular}{lcccccc}
 	\toprule
-	& \rothead{Null (Not Held)}
-	& \rothead{Concurrent Read}
-	& \rothead{Concurrent Write}
-	& \rothead{Protected Read}
-	& \rothead{Protected Write}
-	& \rothead{Exclusive}
+	& \rothead{空（未持有）}
+	& \rothead{并发读}
+	& \rothead{并发写}
+	& \rothead{受保护读}
+	& \rothead{受保护写}
+	& \rothead{互斥}
 	\\
 %				  NL   CR   CW     PR   PW   EX
 	\cmidrule(r){1-1} \cmidrule{2-7}
-	Null (Not Held)		& \x & \x & \x   & \x & \x & \x \\
-	Concurrent Read		& \x & \x & \x   & \x & \x &  X \\
-	Concurrent Write	& \x & \x & \x   &  X &  X &  X \\
-	Protected Read		& \x & \x &  X   & \x &  X &  X \\
-	Protected Write		& \x & \x &  X   &  X &  X &  X \\
-	Exclusive		& \x &  X &  X   &  X &  X &  X \\
+	空（未持有）		& \x & \x & \x   & \x & \x & \x \\
+	并发读		& \x & \x & \x   & \x & \x &  X \\
+	并发写	& \x & \x & \x   &  X &  X &  X \\
+	受保护读		& \x & \x &  X   & \x &  X &  X \\
+	受保护写		& \x & \x &  X   &  X &  X &  X \\
+	互斥		& \x &  X &  X   &  X &  X &  X \\
 	\bottomrule
 \end{tabular}
-\caption{VAX/VMS分布式Lock管理器策略}
+\caption{VAX/VMS分布式锁管理器策略}
 \label{tab:locking:VAX/VMS Distributed Lock Manager Policy}
 \end{table}
 
-Reader-writer lock和exclusive lock允许的规则不大相同：
-exclusive lock只允许一个持有者，而reader-writer lock
+读写锁和互斥锁的准入策略有所不同：
+互斥锁只允许一个持有者，而读写锁
 允许任意多个读持有者（但只能有一个写持有者）。
-Lock可能的准入策略有很多种，VAX/VMS分布式lock管理器
+锁可能的准入策略有很多种，VAX/VMS分布式锁管理器
 （DLM）~\cite{Snaman87}就是其中一个例子，如
 \cref{tab:locking:VAX/VMS Distributed Lock Manager Policy}所示。
 空白格表示兼容，包含"X"的格表示不兼容。
 
 VAX/VMS DLM使用六种模式。
-为了更好地比较，exclusive lock使用两种模式（持锁和未持锁），
-而reader-writer lock使用三种模式（未持锁、持读锁和持写锁）。
+为了更好地比较，互斥锁使用两种模式（持锁和未持锁），
+而读写锁使用三种模式（未持锁、持读锁和持写锁）。
 
-第一种模式是null，也就是未持锁。
+第一种模式是空（null），也就是未持锁。
 这种模式与所有其他模式兼容，这也是我们所期待的：
-如果线程没有持有任何lock，那么也不应该阻止其他获取了lock的线程执行。
+如果线程没有持有任何锁，那么也不应该阻止其他获取了锁的线程执行。
 
-第二种模式是concurrent read，与除exclusive之外的所有模式兼容。
-concurrent-read模式可用于对数据结构进行粗略的累加统计，
+第二种模式是并发读（concurrent read），与除互斥之外的所有模式兼容。
+并发读模式可用于对数据结构进行粗略的累加统计，
 同时允许并发的写操作。
 
-第三种模式是concurrent write，与null、
-concurrent read和concurrent write兼容。
-concurrent-write模式可用于近似统计计数的更新，
-同时允许并发的读操作和写操作。
+第三种模式是并发写（concurrent write），与空、
+并发读和并发写兼容。
+并发写模式可用于更新近似统计值，
+同时仍允许读操作和并发更新继续进行。
 
-第四种模式是protected read，与null、
-concurrent read和protected read兼容。
-protected-read模式可用于读取数据结构的准确结果，
-同时允许并发的读操作，但不允许并发的写操作。
+第四种模式是受保护读（protected read），与空、
+并发读和受保护读兼容。
+受保护读模式可用于获取数据结构的一致快照，
+同时允许读操作但不允许更新操作并发进行。
 
-第五种模式是protected write，与null和concurrent read兼容。
-protected-write模式可用于在可能会受到protected read干扰的情况下
-对数据结构进行写操作，允许并发的读操作。
+第五种模式是受保护写（protected write），与空和并发读兼容。
+受保护写模式可用于对数据结构执行更新，这些更新可能会
+干扰受保护读者，但并发读者可以容忍。
 
-第六种也是最后一种模式是exclusive，只与null兼容。
-exclusive模式可用于需要排他访问的场合。
+第六种也是最后一种模式是互斥（exclusive），只与空兼容。
+互斥模式可用于需要排除所有其他访问的场合。
 
-有趣的是，exclusive lock和reader-writer lock
+有趣的是，互斥锁和读写锁
 可以用VAX/VMS DLM来模拟。
-Exclusive lock只使用null和exclusive模式，而
-reader-writer lock只使用null、protected-read和
-protected-write模式。
+互斥锁只使用空和互斥模式，而
+读写锁只使用空、受保护读和
+受保护写模式。
 
 \QuickQuiz{
 	VAX/VMS DLM还有其他方式来模拟
 	读写锁吗？
 }\QuickQuizAnswer{
 	实际上有好几种。
-	一种方式是使用null、protected-read和exclusive
+	一种方式是使用空、受保护读和互斥
 	模式。
-	另一种方式是使用null、protected-read和
-	concurrent-write模式。
-	第三种方式是使用null、concurrent-read和
-	exclusive模式。
+	另一种方式是使用空、受保护读和
+	并发写模式。
+	第三种方式是使用空、并发读和
+	互斥模式。
 }\QuickQuizEnd
 
 虽然VAX/VMS DLM策略已在分布式数据库中得到广泛应用，
@@ -1456,7 +1479,7 @@ protected-write模式。
 
 然而，VAX/VMS DLM只是一个例子，用来说明加锁背后的概念可以有多灵活。
 同时这个例子也是对现代DBMS所使用的加锁机制的简单介绍，
-相对于VAX/VMS DLM的六种模式，有些数据库中使用的lock甚至可以有三十种以上的模式。
+与VAX/VMS DLM的六种模式相比，有些数据库中使用的锁甚至可以有三十种以上的模式。
 
 \subsection{作用域加锁}
 \label{sec:locking:Scoped Locking}
@@ -1470,29 +1493,29 @@ protected-write模式。
 该设计模式常见于C++等支持auto变量的语言中，
 当进入对象的作用域时调用\emph{构造函数}，
 当退出对象的作用域时调用\emph{析构函数}。
-同理，加锁可以让构造函数去获取lock，析构函数释放lock。
+同理，加锁可以让构造函数去获取锁，析构函数释放锁。
 
 这个方法十分有用，事实上在1990年本书作者曾认为这是唯一有用的
 加锁方法。\footnote{
 	我后来在Sequent Computer Systems做并行工作
 	很快就让我摒弃了这个错误的观念。}
 RAII式加锁法有一个非常好的特性：你不需要精心思考如何在每个会退出对象作用域的
-代码路径上释放lock，这个特性避免了一系列bug的出现。
+代码路径上释放锁，这个特性避免了一系列bug的出现。
 
 但是，RAII式加锁也有其黑暗面。
-RAII使得对获取和释放lock的封装极其困难，
+RAII使得对获取和释放锁的封装极其困难，
 比如在迭代器中。
 在很多迭代器的实现中，你需要在
-迭代器的``start''函数中获取lock，在``stop''函数中释放它。
-相反RAII式加锁要求获取和释放lock都发生在相同的对象作用域中，
+迭代器的``start''函数中获取锁，在``stop''函数中释放它。
+相反RAII式加锁要求获取和释放锁都发生在相同的对象作用域中，
 这使得对它们的封装变得困难甚至不可能。
 
 因为作用域只能嵌套，所以严格的RAII式加锁不允许重叠的临界区。
-这让lock的很多有用的用法变得不再可能，
+这让锁的很多有用的用法变得不再可能，
 比如用于协调对并发访问某事件的加锁树。
 对于任意规模的并发访问，只需要其中一个成功，
 其余请求最好是让他们尽可能快速且无痛地失败。
-否则在大型系统上（几百个CPU）对lock的竞争
+否则在大型系统上（几百个CPU）对锁的竞争
 会成为大问题。
 因此，C++17~\cite{RichardSmith2019N4800}在其\co{unique_lock}类中
 提供了从严格RAII中的逃逸，允许临界区的范围
@@ -1514,7 +1537,7 @@ RAII使得对获取和释放lock的封装极其困难，
 其\co{->parent}指针为\co{NULL}。
 每个父节点的子\co{rcu_node}结构数量可以变化，
 但通常为32或64。
-每个\co{rcu_node}结构还包含一个名为\co{->fqslock}的lock。
+每个\co{rcu_node}结构还包含一个名为\co{->fqslock}的锁。
 
 这里使用的是一种通用策略——\emph{锦标赛}，
 任意给定CPU有条件地获取其
@@ -1579,7 +1602,7 @@ void force_quiescent_state(struct rcu_node *rnp_leaf)
 不成功（\clnref{trylock}），则局部变量\co{ret}被设为1。
 如果\clnref{non_NULL}看到局部变量\co{rnp_old}非\co{NULL}，
 意味着我们持有\co{rnp_old}的\co{->fqs_lock}，
-\clnref{rel1}释放此lock（但仅在尝试获取
+\clnref{rel1}释放此锁（但仅在尝试获取
 父\co{rcu_node}结构的\co{->fqslock}之后）。
 如果\clnref{giveup}看到\clnref{flag_set}或~\lnref{trylock}
 有放弃的理由，
@@ -1604,7 +1627,7 @@ void force_quiescent_state(struct rcu_node *rnp_leaf)
 	中的代码简直荒谬地复杂！
 	为什么不有条件地获取单个全局锁？
 }\QuickQuizAnswerB{
-	有条件地获取单个全局lock确实效果很好，
+	有条件地获取单个全局锁确实效果很好，
 	但仅适用于相对较少的CPU数量。
 	要了解为什么在拥有数百个CPU的系统中
 	这是有问题的，请看
@@ -1630,7 +1653,7 @@ void force_quiescent_state(struct rcu_node *rnp_leaf)
 这个函数展示了并不罕见的分层加锁模式。
 这种模式使用严格的RAII加锁难以实现，\footnote{
 	这就是为什么许多RAII加锁实现提供了一种方式
-	将lock从获取它的作用域泄漏到
+	将锁从获取它的作用域泄漏到
 	将要释放它的作用域中。
 	然而，必须有某个对象来调解作用域泄漏，这与
 	非RAII的显式加锁原语相比可能增加复杂性。}
@@ -1645,8 +1668,8 @@ void force_quiescent_state(struct rcu_node *rnp_leaf)
 	  做梦比做事容易。}
 	 {Shai Agassi}
 
-系统总是给开发者提供最好的加解锁原语，例如POSIX
-pthread mutex locks~\cite{OpenGroup1997pthreads,Butenhof1997pthreads}。
+开发者几乎总是最好使用系统提供的加锁原语，例如
+POSIX pthread 互斥锁~\cite{OpenGroup1997pthreads,Butenhof1997pthreads}。
 然而，学习范例实现总是有点用的，
 因为这样读者可以考虑极端工作负载和环境所带来的挑战。
 
@@ -1664,7 +1687,7 @@ pthread mutex locks~\cite{OpenGroup1997pthreads,Butenhof1997pthreads}。
 
 \begin{listing}
 \input{CodeSamples/locking/xchglock@lock_unlock.fcv}
-\caption{基于原子交换的Lock示例}
+\caption{基于原子交换的锁示例}
 \label{lst:locking:Sample Lock Based on Atomic Exchange}
 \end{listing}
 
@@ -1682,11 +1705,11 @@ pthread mutex locks~\cite{OpenGroup1997pthreads,Butenhof1997pthreads}。
 \begin{fcvref}[ln:locking:xchglock:lock_unlock:lock]
 锁获取由\co{xchg_lock()}函数执行，
 如\clnrefrange{b}{e}所示。
-此函数使用嵌套循环，外层循环重复地将lock的值
+此函数使用嵌套循环，外层循环重复地将锁的值
 与1（意为``已锁定''）作原子交换。
-如果旧值已经为1（换句话说，别人已经持有该lock），
+如果旧值已经为1（换句话说，别人已经持有该锁），
 那么内层循环（\clnrefrange{inner:b}{inner:e}）
-持续自旋直到lock可用，到那时外层循环再次尝试获取lock。
+持续自旋直到锁可用，到那时外层循环再次尝试获取锁。
 \end{fcvref}
 
 \QuickQuiz{
@@ -1702,7 +1725,7 @@ pthread mutex locks~\cite{OpenGroup1997pthreads,Butenhof1997pthreads}。
 	正在尝试获取该锁。
 	在这种情况下，如果这些线程都在原子交换操作上
 	循环，它们将在它们之间来回弹跳包含锁的
-	缓存行，给互联施加负载。
+	cache line，给互联施加负载。
 	相比之下，如果这些线程在
 	\clnrefrange{inner:b}{inner:e}的内层循环中自旋，
 	它们将各自在自己的缓存中自旋，
@@ -1724,93 +1747,93 @@ pthread mutex locks~\cite{OpenGroup1997pthreads,Butenhof1997pthreads}。
 	\end{fcvref}
 }\QuickQuizAnswer{
 	这可以是一个合法的实现，但前提是
-	这个存储之前有一个memory barrier并使用
+	这个存储之前有一个内存屏障并使用
 	了\co{WRITE_ONCE()}。
-	当使用\co{xchg()}操作时不需要memory barrier，
+	当使用\co{xchg()}操作时不需要内存屏障，
 	因为该操作由于返回一个值而隐含了
-	一个完整的memory barrier。
+	一个完整的内存屏障。
 }\QuickQuizEnd
 
-虽然这只是一个简单的test-and-set lock~\cite{Segall84}的例子，
-但在生产环境中广泛采用一种非常类似的机制来实现纯spinlock。
+虽然这只是一个简单的测试并设置锁（test-and-set lock）~\cite{Segall84}的例子，
+但在生产环境中，一种非常类似的机制已被广泛用作纯自旋锁。
 
 \subsection{其他互斥锁实现}
 \label{sec:locking:Other Exclusive-Locking Implementations}
 
-基于原子指令的lock有很多种可能的实现，
+基于原子指令的锁有很多种可能的实现，
 Mellor-Crummey和Scott~\cite{MellorCrummey91a}综述了其中很多种。
 这些实现代表着多维设计权衡中的不同
 顶点~\cite{Guerraoui:2019:LPA:3319851.3301501,HugoGuirouxPhD,McKenney96a}。
-例如，前一节介绍的基于原子交换的test-and-set lock
+例如，前一节介绍的基于原子交换的测试并设置锁
 在低度竞争时性能良好，并且具有内存占用小的优点。
-它避免了给不能使用它的线程提供lock，但作为结果可能会导致
-在高度竞争时出现\IX{unfairness}甚至\IX{starvation}。
+它避免了给不能使用它的线程提供锁，但作为结果可能会导致
+在高度竞争时出现不公平（\IX{unfairness}）甚至饥饿（\IX{starvation}）。
 
-相比之下，ticket lock~\cite{MellorCrummey91a}曾在Linux内核中使用，
+相比之下，票据锁（ticket lock）~\cite{MellorCrummey91a}曾在Linux内核中使用，
 避免了高度竞争时的不公平性。
-然而，由于其先进先出的准则，它可以将lock授予
-给当前无法使用它的线程，例如线程由于被抢占、中断或其他方式而失去CPU。
+然而，由于其先进先出的准则，它可以将锁授予
+给当前无法使用它的线程，例如线程由于被抢占或中断而失去CPU。
 另一方面，重要的是不要对抢占和中断的可能性过于担心。
 毕竟，在许多情况下，这种抢占和中断同样可能发生在
 锁被获取之后。\footnote{
 	此外，处理高锁竞争的最好方法是首先避免它！
-	然而，有些情况下高锁竞争是可用的弊端中
+	然而，有些情况下高锁竞争是现有弊端中
 	最小的一个，而且无论如何，研究处理高竞争级别的方案
 	是一个很好的思维练习。}
 
-只要是等待者在单个内存位置上自旋等待lock的各种实现，
-包括test-and-set lock和ticket lock，
+只要是等待者在单个内存位置上自旋等待锁的各种实现，
+包括测试并设置锁和票据锁，
 都在高度竞争时存在性能问题。
-原因是释放lock的线程必须更新对应内存位置的值。
+原因是释放锁的线程必须更新对应内存位置的值。
 在低度竞争时，这不是问题：
-相应的\IX{cache line}很可能仍然属于本地CPU并且仍然可以由持有lock的线程来更改。
-相反，在高度竞争时，每个尝试获取lock的线程
-将拥有cache line的只读副本，因此lock持有者
-将需要使所有此类副本无效，然后才能更新内存位置来释放lock。
+相应的\IX{cache line}很可能仍然属于本地CPU并且仍然可以由持有锁的线程来更改。
+相反，在高度竞争时，每个尝试获取锁的线程
+将拥有cache line的只读副本，因此锁持有者
+将需要使所有此类副本无效，然后才能更新内存位置来释放锁。
 通常，CPU和线程越多，在高度竞争条件下
-释放lock时所产生的开销就越大。
+释放锁时所产生的开销就越大。
 
-这种负可扩展性已经引发了许多种不同的排队lock
+这种负可扩展性已经引发了许多种不同的排队锁
 实现~\cite{Anderson90,Graunke90,MellorCrummey91a,Wisniewski94,Craig93,Magnusson94,Takada93}，
 其中一些在最近版本的Linux内核中使用~\cite{JonathanCorbet2014qspinlocks}。
-排队lock通过为每个线程分配一个队列元素，避免了高昂的缓存无效化开销。
-这些队列元素链接在一起成为一个队列，控制着等待线程获取lock的顺序。
+排队锁通过为每个线程分配一个队列元素，避免了高昂的缓存无效化开销。
+这些队列元素链接在一起成为一个队列，控制着等待线程获取锁的顺序。
 这里的关键点在于每个线程只在自己的队列元素上自旋，
-使得lock持有者只需要使下一个线程CPU缓存中的第一个元素无效即可。
-这种安排大大减少了在高度竞争时交换lock的开销。
+使得锁持有者只需要使下一个线程CPU缓存中的第一个元素无效即可。
+这种安排大大减少了在高度竞争时交换锁的开销。
 
-最近的排队lock实现也将系统的架构纳入考虑之中，
-优先在本地授予lock，同时也采取措施避免
-饥饿（starvation）~\cite{McKenney02e,radovic03hierarchical,radovic02efficient,BenJackson02,McKenney02d}。
+最近的排队锁实现也将系统的架构纳入考虑之中，
+优先在本地授予锁，同时也采取措施避免
+饥饿~\cite{McKenney02e,radovic03hierarchical,radovic02efficient,BenJackson02,McKenney02d}。
 这些实现可以看成是传统上用于调度磁盘I/O时使用的电梯算法的模拟。
-Dice等人讨论了使用本地lock和全局lock来将
-任何架构无关的lock转换为本地/全局加锁方案，
-该方案通过提供（例如）每socket lock以及全局
-lock来针对系统结构进行优化~\cite{DavidDice2012NUMAlock1,DavidDice2012NUMAlock2}。
+Dice等人讨论了使用本地锁和全局锁来将
+任何架构无关的锁转换为本地/全局加锁方案，
+该方案通过提供（例如）每 socket 锁以及全局
+锁来针对系统结构进行优化~\cite{DavidDice2012NUMAlock1,DavidDice2012NUMAlock2}。
 
-不幸的是，虽然相同的调度逻辑提高了排队lock在高度竞争时的\IX{效率}，
+不幸的是，虽然相同的调度逻辑提高了排队锁在高度竞争时的效率（\IX{efficiency}），
 也增加了其在低度竞争时的开销。
-因此，Beng-Hong Lim和Anant Agarwal将简单的test-and-set lock
-与排队lock相结合，在低度竞争时使用test-and-set lock，
-在高度竞争时切换到排队lock~\cite{BengHongLim94}，
+因此，Beng-Hong Lim和Anant Agarwal将简单的测试并设置锁
+与排队锁相结合，在低度竞争时使用测试并设置锁，
+在高度竞争时切换到排队锁~\cite{BengHongLim94}，
 因此得以在低度竞争时获得低开销，并在高度竞争时获得公平性和高吞吐量。
 Browning等人采取了类似的方法，但避免了使用单独的标志位，
-使得test-and-set快速路径使用与简单test-and-set lock
+使得测试并设置快速路径使用与简单测试并设置锁
 相同的指令序列~\cite{LukeBrowning2005SimpleLockNUMAAware}。
 该方法已在生产环境中使用。
 
-在高度竞争中出现的另一个问题是当lock的持有者受到延迟，
+在高度竞争中出现的另一个问题是当锁的持有者受到延迟，
 特别是当延迟的原因是抢占时，这可能导致\emph{优先级反转}——
-低优先级的线程持有lock，但是被中等优先级且绑定在某CPU上的线程抢占，
-这导致高优先级线程在尝试获取lock时阻塞。
+低优先级的线程持有锁，但是被中等优先级且绑定在某CPU上的线程抢占，
+这导致高优先级线程在尝试获取锁时阻塞。
 结果是绑定在某CPU的中优先级进程阻止高优先级进程运行。
 一种解决方案是\emph{优先级继承}~\cite{Lampson1980Mesa}，
 它已被广泛用于实时
 计算~\cite{LuiSha1990PriorityInheritance,JonathanCorbet2006PriorityInheritance}，
 尽管对这种做法仍有一些争议~\cite{Yodaiken2004FSM,DougLocke2002a}。
 
-避免优先级反转的另一种方法是在持有lock时防止抢占。
-由于在持有lock的同时防止抢占也提高了吞吐量，
+避免优先级反转的另一种方法是在持有锁时防止抢占。
+由于在持有锁的同时防止抢占也提高了吞吐量，
 因此大多数专有UNIX内核提供了某种形式的调度器感知
 同步机制~\cite{Kontothanassis97a}，
 这在很大程度上归功于某个相当大的数据库供应商的努力。
@@ -1884,25 +1907,25 @@ Gamsa等人~\cite[Section 5.3]{Gamsa99}描述了一种基于令牌的
 \QuickQuizE{
 	计数器方法和标志位方法哪个更好？
 }\QuickQuizAnswerE{
-	标志位方法通常会产生更少的cache miss，
+标志位方法通常会产生更少的缓存未命中，
 	但更好的答案是两种都尝试，
 	看看哪种最适合你的特定工作负载。
 }\QuickQuizEndE
 }
 
-这种lock不太常见，因为即使没有其他CPU正在持有令牌，
+这种锁不太常见，因为即使没有其他CPU正在持有令牌，
 给定的CPU也不一定能立即获取到它。
 相反，CPU必须等待直到令牌到来。
-这在CPU需要定期访问\IX{critical
-section}但能容忍令牌循环速率变化的情况下很有用。
-Gamsa等人~\cite{Gamsa99}用它来实现read-copy update的一个变体
+这在CPU需要定期访问临界区（\IX{critical
+section}）但能容忍令牌循环速率变化的情况下很有用。
+Gamsa等人~\cite{Gamsa99}用它来实现读-复制-更新（RCU）的一个变体
 （参见\cref{sec:defer:Read-Copy Update (RCU)}），
-但它也可以用于保护周期性的每CPU操作，例如
-刷新内存分配器使用的每CPU缓存~\cite{McKenney93}、
-垃圾回收每CPU数据结构，或将每CPU数据
+但它也可以用于保护周期性的per-CPU操作，例如
+刷新内存分配器使用的per-CPU缓存~\cite{McKenney93}、
+垃圾回收per-CPU数据结构，或将per-CPU数据
 刷新到共享存储（或大容量存储）。
 
-Linux内核现在使用排队spinlock~\cite{JonathanCorbet2014qspinlocks}，
+Linux内核现在使用排队自旋锁~\cite{JonathanCorbet2014qspinlocks}，
 但由于在竞争级别范围内提供良好性能的实现的复杂性，
 这条道路并不总是一帆风顺~\cite{CatalinMarinas2018qspinlockTLA,WillDeacon2018qspinlock}。
 随着越来越多的人熟悉并行硬件并且并行化越来越多的代码，
@@ -1953,8 +1976,8 @@ Linux内核现在使用排队spinlock~\cite{JonathanCorbet2014qspinlocks}，
 特殊计数算法（\cref{chp:Counting}）、
 数据所有权（\cref{chp:Data Ownership}）、
 引用计数（\cref{sec:defer:Reference Counting}）、
-hazard pointers（\cref{sec:defer:Hazard Pointers}）、
-sequence locking（\cref{sec:defer:Sequence Locks}）和
+风险指针（\cref{sec:defer:Hazard Pointers}）、
+顺序锁（\cref{sec:defer:Sequence Locks}）和
 read-copy update（\cref{sec:defer:Read-Copy Update (RCU)}）。
 此外，从业者使用死锁
 检测~\cite{JonathanCorbet2006lockdep}、
@@ -1990,16 +2013,16 @@ read-copy update（\cref{sec:defer:Read-Copy Update (RCU)}）。
 几乎可以肯定这会导致死锁，就像库函数直接调用了信号处理程序一样。
 最后一种复杂情况发生在那些可以在\co{fork()}/\co{exec()}对之间
 使用的库函数中，例如由于使用\co{system()}函数。
-在这种情况下，如果你的库函数在\co{fork()}的时候持有lock，
-那么子进程就在持有该lock的情况下出生。
-因为会释放lock的线程在父进程运行而不是子进程，
+在这种情况下，如果你的库函数在\co{fork()}的时候持有锁，
+那么子进程就在持有该锁的情况下出生。
+因为会释放锁的线程在父进程运行而不是子进程，
 如果子进程调用你的库函数，死锁就会随之而来。
 
 以下策略可用于避免这些情况下的死锁问题：
 
 \begin{enumerate}
 \item	既不使用回调也不使用信号。
-\item	不在回调或信号处理程序中获取lock。
+\item	不在回调或信号处理程序中获取锁。
 \item	让调用者控制同步。
 \item	参数化库API以将加锁委托给调用者。
 \item	显式避免回调死锁。
@@ -2013,7 +2036,7 @@ read-copy update（\cref{sec:defer:Read-Copy Update (RCU)}）。
 \label{sec:locking:Use Neither Callbacks Nor Signals}
 
 如果库函数避免使用回调，且应用程序整体避免使用信号，
-那么该库函数获取的任何lock都将是锁层次结构树的叶子节点。
+那么该库函数获取的任何锁都将是锁层次结构树的叶子节点。
 这种安排可以避免死锁，如
 \cref{sec:locking:Locking Hierarchies}中所讨论的。
 虽然该策略在适用时效果极佳，
@@ -2027,20 +2050,20 @@ read-copy update（\cref{sec:defer:Read-Copy Update (RCU)}）。
 \subsubsection{避免在回调和信号处理程序中加锁}
 \label{sec:locking:Avoid Locking in Callbacks and Signal Handlers}
 
-如果回调和信号处理程序都不获取lock，那么它们
+如果回调和信号处理程序都不获取锁，那么它们
 就不会参与死锁循环，这使得简单的
 锁层次结构可以再次将库函数视为锁层次结构树的叶子节点。
 该策略对\co{qsort}的大多数用法效果很好，
 其回调通常只是简单地比较传入的两个值。
 该策略对许多信号处理程序也效果极佳，
-特别是考虑到从信号处理程序内部获取lock
+特别是考虑到从信号处理程序内部获取锁
 通常是不被推荐的~\cite{TheOpenGroup1997SUS}，\footnote{
 	但标准的措辞并不能阻止聪明的程序员
 	用原子操作创建自己的自制加锁原语。}
 但如果应用程序需要从信号处理程序中操作复杂数据结构，
 该策略可能会失败。
 
-以下是即使必须操作复杂数据结构也能避免在信号处理程序中获取lock的一些方法：
+以下是即使必须操作复杂数据结构也能避免在信号处理程序中获取锁的一些方法：
 
 \begin{enumerate}
 \item	使用基于\IXacrl{nbs}的简单数据结构，
@@ -2057,7 +2080,7 @@ read-copy update（\cref{sec:defer:Read-Copy Update (RCU)}）。
 
 该策略应通过偶尔的手动或（最好是）自动检查回调和信号处理程序来强制执行。
 在进行这些检查时，要警惕那些可能（不明智地）
-用原子操作创建了自制lock的聪明程序员。
+用原子操作创建了自制锁的聪明程序员。
 
 \subsubsection{调用者控制同步}
 \label{sec:locking:Caller Controls Synchronization}
@@ -2066,8 +2089,8 @@ read-copy update（\cref{sec:defer:Read-Copy Update (RCU)}）。
 且每个实例可以单独同步时，让调用者控制同步的效果极佳。
 例如，如果库函数操作搜索树，
 且应用程序需要大量独立的搜索树，
-那么应用程序可以为每棵树关联一个lock。
-应用程序根据需要获取和释放lock，
+那么应用程序可以为每棵树关联一个锁。
+应用程序根据需要获取和释放锁，
 这样库就完全不需要感知并行性。
 相反，由应用程序控制并行性，
 加锁可以工作得很好，如
@@ -2081,19 +2104,19 @@ read-copy update（\cref{sec:defer:Read-Copy Update (RCU)}）。
 \label{sec:locking:Parameterize Library Synchronization}
 
 这里的思路是向库的API添加参数来指定
-要获取哪些lock、如何获取和释放它们，或两者兼顾。
+要获取哪些锁、如何获取和释放它们，或两者兼顾。
 该策略允许应用程序承担避免死锁的全局任务，
-通过指定要获取哪些lock（传入指向相关lock的指针）
+通过指定要获取哪些锁（传入指向相关锁的指针）
 以及如何获取它们（传入指向锁获取和释放函数的指针），
-同时也允许给定的库函数通过决定在哪里获取和释放lock
+同时也允许给定的库函数通过决定在哪里获取和释放锁
 来控制自己的并发性。
 
 特别是，该策略允许锁获取和释放函数根据需要阻塞信号，
-而无需库代码关心哪些信号需要被哪些lock阻塞。
+而无需库代码关心哪些信号需要被哪些锁阻塞。
 该策略所使用的关注点分离可以非常有效，
 但在某些情况下以下各节中提出的策略可能更好。
 
-也就是说，向外部API传递指向lock的显式指针必须非常仔细地考虑，
+也就是说，向外部API传递指向锁的显式指针必须非常仔细地考虑，
 如\cref{sec:locking:Locking Hierarchies and Pointers to Locks}中所讨论的。
 虽然这种做法有时是正确的选择，但你应该
 先研究替代设计方案，这对你自己有好处。
@@ -2103,28 +2126,28 @@ read-copy update（\cref{sec:defer:Read-Copy Update (RCU)}）。
 
 该策略背后的基本规则在
 \cref{sec:locking:Local Locking Hierarchies}中讨论过：
-``在调用未知代码之前释放所有lock。''
+``在调用未知代码之前释放所有锁。''
 这通常是最好的方法，因为它允许应用程序
 忽略库的锁层次结构：
 库仍然是应用程序整体锁层次结构的叶子或隔离子树。
 
-在无法在调用未知代码之前释放所有lock的情况下，
+在无法在调用未知代码之前释放所有锁的情况下，
 \cref{sec:locking:Layered Locking Hierarchies}中描述的
 分层锁层次结构可以很好地工作。
 例如，如果未知代码是信号处理程序，这意味着
 库函数在所有锁获取过程中都要阻塞信号，
 这可能既复杂又缓慢。
-因此，在信号处理程序（可能不明智地）获取lock的情况下，
+因此，在信号处理程序（可能不明智地）获取锁的情况下，
 下一节的策略可能会有所帮助。
 
 \subsubsection{显式避免信号处理程序死锁}
 \label{sec:locking:Explicitly Avoid Signal-Handler Deadlocks}
 
-假设某个库函数已知会获取lock，
+假设某个库函数已知会获取锁，
 但不会阻塞信号。
 进一步假设有必要从信号处理程序内部和外部都调用该函数，
 且不允许修改这个库函数。
-当然，如果不采取特殊措施，那么如果在该库函数持有lock时
+当然，如果不采取特殊措施，那么如果在该库函数持有锁时
 信号到达，当信号处理程序调用同一个库函数并尝试重新获取
 同一个锁时，就会发生死锁。
 
@@ -2134,7 +2157,7 @@ read-copy update（\cref{sec:defer:Read-Copy Update (RCU)}）。
 \item	如果应用程序从信号处理程序内部调用该库函数，
 	那么每次从信号处理程序外部调用该库函数时
 	都必须阻塞该信号。
-\item	如果应用程序在持有某个信号处理程序中获取的lock时
+\item	如果应用程序在持有某个信号处理程序中获取的锁时
 	调用该库函数，那么每次从信号处理程序外部调用
 	该库函数时都必须阻塞该信号。
 \end{enumerate}
@@ -2148,10 +2171,10 @@ lockdep的一大优势是它不会被
 \label{sec:locking:Library Functions Used Between fork() and exec()}
 
 如前所述，如果执行库函数的线程在某个其他线程调用\apipx{fork()}时
-正持有lock，那么父进程的内存被复制以创建子进程这一事实意味着
-这个lock将在子进程的上下文中以被持有的状态诞生。
-将要释放这个lock的线程在父进程中运行，但不在子进程中，
-这意味着虽然父进程的lock副本会被释放，
+正持有锁，那么父进程的内存被复制以创建子进程这一事实意味着
+这个锁将在子进程的上下文中以被持有的状态诞生。
+将要释放这个锁的线程在父进程中运行，但不在子进程中，
+这意味着虽然父进程的锁副本会被释放，
 但子进程的副本永远不会。
 因此，子进程任何试图调用同一个库函数
 （从而获取同一个锁）的尝试都将导致死锁。
@@ -2164,15 +2187,15 @@ lockdep的一大优势是它不会被
 所需的\co{fork()}和\apipx{exec()}系统调用。
 
 另一种不太务实和直接的解决方案是
-让库函数检查lock的所有者是否仍在运行，
-如果没有，则通过重新初始化并获取lock来``打破''它。
+让库函数检查锁的所有者是否仍在运行，
+如果没有，则通过重新初始化并获取锁来``打破''它。
 然而，这种方法有几个弱点：
 
 \begin{enumerate}
-\item	被该lock保护的数据结构可能处于某种中间状态，
-	因此天真地打破lock可能导致任意的内存损坏。
+\item	被该锁保护的数据结构可能处于某种中间状态，
+	因此天真地打破锁可能导致任意的内存损坏。
 \item	如果子进程创建了额外的线程，两个线程可能
-	同时打破lock，导致两个线程都认为自己拥有该lock。
+	同时打破锁，导致两个线程都认为自己拥有该锁。
 	这同样可能导致任意的内存损坏。
 \end{enumerate}
 
@@ -2188,7 +2211,7 @@ lockdep的一大优势是它不会被
 相关数据结构可以被子进程简单地重新初始化的情况。
 这可能是POSIX标准禁止在\co{fork()}和\co{exec()}之间
 使用任何非异步信号安全函数的原因之一，
-这排除了在此期间获取lock的可能。
+这排除了在此期间获取锁的可能。
 
 \co{fork()}/\co{exec()}的其他替代方案包括\co{posix_spawn()}
 和\co{io_uring_spawn()}~\cite{JoshTriplett2022io_uring_spawn,JakeEdge2022io_uring_spawn}。
@@ -2296,7 +2319,7 @@ sec:locking:Locking For Parallel Libraries: Just Another Tool}
 需要注意的是，硬件事务内存
 （在\cref{sec:future:Hardware Transactional Memory}中讨论）
 在这里无法提供帮助，除非硬件事务内存实现
-提供\IXpl{forward-progress guarantee}，而很少有实现能做到这一点。
+提供\IXalt{前进保证}{forward-progress guarantee}，而很少有实现能做到这一点。
 其他看起来相当实用（如果没有那么大肆宣传的话）的替代方案
 包括\cref{sec:locking:Conditional Locking,sec:locking:Acquire Needed Locks First}
 中讨论的方法，
@@ -2339,10 +2362,27 @@ sec:locking:Locking For Parallel Libraries: Just Another Tool}
 %
 \epigraph{成就已解锁。}{佚名}
 
-加锁也许是最广泛使用和最通用的同步工具。
-然而，它在从一开始就设计到应用程序或库中时效果最好。
-鉴于大量可能需要某天并行运行的已有单线程代码，
-加锁因此不应该是你并行编程工具箱中唯一的工具。
+本章要点包括：
+
+\begin{itemize}
+\item	加锁是最广泛使用且最通用的同步机制。
+\item	加锁的缺点有在实践中效果良好的缓解方法，
+	如\cref{sec:locking:Staying Alive}所述。
+\item	有多种类型的锁，专门适用于非常广泛的使用场景
+	（见\cref{sec:locking:Types of Locks,%
+	sec:locking:Locking Implementation Issues}）。
+\item	加锁的一个难点是提供基于锁的存在保证，
+	参见\cref{sec:locking:Lock-Based Existence Guarantees}。\footnote{
+		而\cref{chp:Deferred Processing}介绍了这一难点的若干实用解决方案。}
+\item	当锁被设计进应用程序或库中时效果最好，
+	而当它被事后改造进现有应用程序或库中时效果较差
+	（见\cref{sec:locking:Locking: Hero or Villain?}）。
+\end{itemize}
+
+最后一点至关重要，尤其是考虑到并非每个人都能选择
+从头重新设计现有的顺序代码。
+事实上，鉴于大量已有单线程代码可能某天需要并行运行，
+加锁不应该是你并行编程工具箱中唯一的工具。
 接下来几章将讨论其他工具，以及它们如何最好地与加锁
 和彼此配合使用。
 

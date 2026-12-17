@@ -30,7 +30,7 @@
 
 如果读者无锁（lock-free）地访问计数，
 那么更新者应使用 \co{WRITE_ONCE()} 来更新计数器，
-而无锁读者应使用 \co{READ_ONCE()} 来加载它。
+而无锁读者应使用 \co{READ_ONCE()} 来 load 它。
 
 \subsection{计算查找次数}
 \label{sec:together:Counting Lookups}
@@ -44,7 +44,7 @@
 不幸的是，这将要求所有查找都获取此锁，
 这在大型系统上会成为严重的瓶颈。
 
-另一种方法是对计数说"不"，
+另一种方法是对计数说``不''，
 效仿 \co{noatime} 挂载选项的做法。
 如果这种方法可行，那显然是最好的办法：
 毕竟，什么都没有比什么都不做还快。
@@ -57,10 +57,10 @@
 所需的计数器数量是数据元素数量乘以线程（thread）数量。
 
 如果其内存开销太大，
-另一种方法是保持每插槽的计数器而非每 CPU 计数器，
+另一种方法是保持每核甚至每插槽的计数器而非 per-CPU 计数器，
 请注意
 \cref{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo; 448 CPUs}
-中所示的 hash table 性能结果。
+中所示的哈希表（hash table）性能结果。
 这需要计数器递增作为原子操作（atomic operation），
 尤其是对于用户态来说更是这样，
 因为给定的线程可能随时迁移到另一个 CPU 上运行。

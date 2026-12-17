@@ -8,7 +8,7 @@
 \epigraph{不要在不了解材料的情况下设计桥梁，也不要在不了解底层硬件的情况下设计底层软件。}
 	 {佚名}
 
-本节将概述前面列出的性能障碍的实际\IXpl{overhead}。
+本节将概述前面列出的性能障碍的实际\IXalt{开销}{overhead}。
 不过在此之前，需要读者对硬件体系结构有一个粗略的认识，下一节将对此进行阐述。
 
 \subsection{硬件系统架构}
@@ -23,7 +23,7 @@
 
 \Cref{fig:cpu:System Hardware Architecture}
 是一个粗略的八核计算机系统概要图。
-每个芯片上有两个CPU核心，每个核心都有自己的cache，
+每个芯片上有两个CPU核心，每个核心都有自己的缓存，
 芯片内还有一个互连模块，使芯片内的两个核心可以互相通信。
 系统互连模块则让四个芯片之间以及与主存之间可以进行通信。
 
@@ -31,9 +31,9 @@
 cache line对应于内存中一个2的幂次方大小的字节块，
 通常在32到256字节之间。
 当CPU从内存中读取一个变量到其寄存器时，
-必须首先将包含该变量的cache line读取到CPU的cache中。
+必须首先将包含该变量的cache line读取到CPU的缓存中。
 类似地，当CPU将寄存器中的一个值存储到内存时，
-不仅必须将包含该值的cache line读到CPU的cache中，
+不仅必须将包含该值的cache line读到CPU的缓存中，
 还必须确保没有其他CPU拥有该cache line的副本。
 
 \begin{figure}
@@ -44,19 +44,19 @@ cache line对应于内存中一个2的幂次方大小的字节块，
 \end{figure}
 
 例如，假设CPU~1向一个变量\co{x}写入，而该变量的cache line
-在CPU~6的cache中。
+在CPU~6的缓存中。
 结合\cref{fig:cpu:Lifetime of a Simple Store}，
 以下过程的简化视图由这些步骤组成，
 其中每一行都将\cref{fig:cpu:System Hardware Architecture}
-简化为只显示CPU~1和~6、它们的store buffer和本地cache，
+简化为只显示CPU~1和~6、它们的store buffer和本地缓存，
 以及用灰色矩形表示的连接两个CPU的系统互连。
 
 \begin{enumerate}
-\item	CPU~1检查其本地cache，未找到该cache line。
+\item	CPU~1检查其本地缓存，未找到该cache line。
 	因此它将写操作记录在其store buffer中，
 	如\cref{fig:cpu:Lifetime of a Simple Store}的A行所示。
 \item	对该cache line的请求被转发到CPU~0和~1的互连，
-	互连检查CPU~1的本地cache，未找到该cache line。
+	互连检查CPU~1的本地缓存，未找到该cache line。
 	由于没有任何变化，系统状态仍如
 	\cref{fig:cpu:Lifetime of a Simple Store}的A行所示。
 \item	该请求被转发到系统互连，
@@ -64,17 +64,17 @@ cache line对应于内存中一个2的幂次方大小的字节块，
 	系统互连向其他三个芯片查询，
 	得知该cache line由包含CPU~6和~7的芯片持有。
 \item	该请求被转发到CPU~6和~7的互连，
-	互连检查两个CPU的cache，在CPU~6的cache中找到了该值，
+	互连检查两个CPU的缓存，在CPU~6的缓存中找到了该值，
 	如\cref{fig:cpu:Lifetime of a Simple Store}的C行所示。
 \item	CPU~6将cache line转发给其互连，同时将该cache line
-	从其cache中清除，然后CPU~6和~7的互连将cache line
+	从其缓存中清除，然后CPU~6和~7的互连将cache line
 	转发到系统互连，
 	如\cref{fig:cpu:Lifetime of a Simple Store}的D行所示。
 \item	系统互连将cache line转发到CPU~0和~1的互连，
 	如\cref{fig:cpu:Lifetime of a Simple Store}的E行所示。
 \item	CPU~0和~1的互连将cache line转发给CPU~1，
 	如\cref{fig:cpu:Lifetime of a Simple Store}的F行所示。
-\item	该cache line被存入CPU~1的cache中，
+\item	该cache line被存入CPU~1的缓存中，
 	如\cref{fig:cpu:Lifetime of a Simple Store}的G行所示。
 \item	CPU~1现在可以完成写操作，用之前记录在store buffer中的值
 	更新新到达的cache line的相关部分，
@@ -91,33 +91,33 @@ cache line对应于内存中一个2的幂次方大小的字节块，
 	\begin{enumerate}
 	\item	其他CPU可能正在并发地尝试对同一cache line执行
 		内存引用操作。
-	\item	该cache line可能已被只读复制到多个CPU的cache中，
-		在这种情况下，需要从这些cache中清除。
+	\item	该cache line可能已被只读复制到多个CPU的缓存中，
+		在这种情况下，需要从这些缓存中清除。
 	\item	当请求到达时，CPU~6可能正在操作该cache line，
 		此时CPU~6可能需要暂缓请求，直到自己的操作完成。
-	\item	CPU~6可能已经将该cache line从其cache中驱逐
+	\item	CPU~6可能已经将该cache line从其缓存中驱逐
 		（例如，为了给其他数据腾出空间），
 		因此当请求到达时，该cache line正在返回内存的途中。
 	\item	cache line中可能发生了可纠正的错误，
 		需要在数据被使用之前的某个时间点进行纠正。
 	\end{enumerate}
 
-	由于这些考虑因素，生产级的cache一致性机制极其
+	由于这些考虑因素，生产级的缓存一致性机制极其
 	复杂~\cite{Hennessy2026,DavidECuller1999,MiloMKMartin2012scale,DanielJSorin2011MemModel}。
 %
 }\QuickQuizEndB
 %
 \QuickQuizE{
-	为什么必须从CPU~6的cache中清除该cache line？
+	为什么必须从CPU~6的缓存中清除该cache line？
 }\QuickQuizAnswerE{
-	如果不从CPU~6的cache中清除该cache line，
+	如果不从CPU~6的缓存中清除该cache line，
 	那么CPU~1和~6可能对cache line中同一组变量持有不同的值。
 	这种不一致性会极大地复杂化并行软件，
 	因此明智的硬件架构师会避免这种情况。
 }\QuickQuizEndE
 }
 
-这个简化的序列只是一门称为\emph{cache一致性协议}的
+这个简化的序列只是一门称为\emph{缓存一致性协议}的
 学科的开端~\cite{Hennessy2026,DavidECuller1999,MiloMKMartin2012scale,DanielJSorin2011MemModel}，
 该协议在\cref{chp:app:whymb:Why Memory Barriers?}中有更详细的讨论\@。
 从一个简单的内存写操作所触发的事件序列可以看出，
@@ -125,7 +125,7 @@ cache line对应于内存中一个2的幂次方大小的字节块，
 这会显著降低你的并行程序的性能。
 
 幸运的是，如果某个变量在一段时间内被频繁读取但从未被更新，
-该变量可以被复制到所有CPU的cache中。
+该变量可以被复制到所有CPU的缓存中。
 这种复制使所有CPU都能极快地访问这个\emph{读多写少}的变量。
 \Cref{chp:Deferred Processing}介绍了充分利用这一重要的
 硬件读多写少优化的同步机制。
@@ -146,43 +146,43 @@ cache line对应于内存中一个2的幂次方大小的字节块，
     r
   }
 	\toprule
-	\multicolumn{2}{l}{Operation}
-			& \multicolumn{1}{r}{Cost (ns)}
-				   & {\parbox[b]{.7in}{\raggedleft Ratio\\(cost/clock)}}
-					    & CPUs \\
+	\multicolumn{2}{l}{操作}
+			& \multicolumn{1}{r}{开销（ns）}
+				   & {\parbox[b]{.7in}{\raggedleft 比率\\（开销/时钟周期）}}
+					    & CPU 编号 \\
 	\midrule
-	\multicolumn{2}{l}{Clock period}
+	\multicolumn{2}{l}{时钟周期}
 			   &   0.5 &    1.0 &		\\
 	\midrule
-	\multicolumn{2}{l}{Same-CPU}
+	\multicolumn{2}{l}{同 CPU}
 			   &       &        & 0		\\
 		& CAS      &   7.0 &   14.6 &		\\
-		& lock     &  15.4 &   32.3 &		\\
+		& 锁     &  15.4 &   32.3 &		\\
 	\midrule
-	\multicolumn{2}{l}{On-Core}
+	\multicolumn{2}{l}{核内}
 			   &       &        & 224	\\
 		& Blind CAS&   7.2 &   15.2 &		\\
 		& CAS	   &  18.0 &   37.7 & 		\\
         \midrule
-	\multicolumn{2}{l}{Off-Core}
+	\multicolumn{2}{l}{跨核}
 			   &       &	    & 1--27	\\
 		& Blind CAS&  47.5 &   99.8 & 225--251	\\
 		& CAS	   & 101.9 &  214.0 &		\\
         \midrule
-	\multicolumn{2}{l}{Off-Socket}
+	\multicolumn{2}{l}{跨 socket}
 			   &       &        & 28--111	\\
 		& Blind CAS& 148.8 &  312.5 & 252--335	\\
 		& CAS	   & 442.9 &  930.1 &		\\
         \midrule
-	\multicolumn{2}{l}{Cross-Interconnect}
+	\multicolumn{2}{l}{跨互连}
 			   &       &        & 112--223	\\
 		& Blind CAS& 336.6 &  706.8 & 336--447	\\
 		& CAS	   & 944.8 & 1984.2 &		\\
 	\midrule
-	\multicolumn{2}{l}{Off-System}
+	\multicolumn{2}{l}{跨系统}
 				&		&	      & \\
-		& Comms Fabric  &         5 000 &      10 500 & \\
-		& Global Comms  &   195 000 000 & 409 500 000 & \\
+		& 通信网络  &         5 000 &      10 500 & \\
+		& 全局通信  &   195 000 000 & 409 500 000 & \\
 	\bottomrule
 \end{tabular}
 }
@@ -194,7 +194,7 @@ cache line对应于内存中一个2的幂次方大小的字节块，
 \cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}所示。
 该系统的时钟周期约为0.5\,ns。
 虽然现代微处理器在每时钟周期执行多条指令并非罕见，
-但在表格的第三列中，操作的开销被归一化到了整个时钟周期，称作``Ratio''。
+但在表格的第三列中，操作的开销被归一化到了整个时钟周期，称作``比率''。
 关于这张表，首先需要注意的是各个比率的值都很大。
 
 同CPU的\acrmf{cas}操作消耗约7纳秒，
@@ -207,20 +207,20 @@ CAS是一种原子操作，硬件将指定内存位置的内容与指定的``旧
 在x86上，CAS功能由\co{lock;cmpxchg}指令提供。
 
 这里``同CPU''意味着当前对某个变量执行CAS操作的CPU正好是最后一个
-操作该变量的CPU，因此对应的cache line已经在该CPU的cache中了。
-类似地，同CPU的lock操作（一个包括获取锁和随后释放锁的``往返''对）
+操作该变量的CPU，因此对应的cache line已经在该CPU的缓存中了。
+类似地，同CPU的锁操作（一个包括获取锁和随后释放锁的``往返''对）
 消耗超过15纳秒，即超过30个时钟周期。
-lock操作比CAS更昂贵，是因为锁操作的数据结构中需要两次原子操作，
+锁操作比CAS更昂贵，是因为锁操作的数据结构中需要两次原子操作，
 一次用于获取，另一次用于释放。
 
 核内操作涉及共享同一核心的硬件线程之间的交互，
 其开销与同CPU操作大致相同。
-这并不令人惊讶，因为这两个硬件线程也共享完整的cache层次结构。
+这并不令人惊讶，因为这两个硬件线程也共享完整的缓存层次结构。
 
 在blind CAS的情况下，软件在不查看内存位置的情况下指定旧值。
 这种方法适用于尝试获取锁的场景。
 如果未锁定状态用零表示，锁定状态用值一表示，
-那么对lock执行CAS操作，指定零为旧值、一为新值，
+那么对锁执行CAS操作，指定零为旧值、一为新值，
 如果锁尚未被持有，就会获取锁。
 关键在于只有一次对内存位置的访问，即CAS操作本身。
 
@@ -237,7 +237,7 @@ CAS操作将存储新值，从而递增该共享变量。
 因此，核内blind CAS只消耗约7纳秒，
 而核内CAS消耗约18纳秒，这并不令人意外。
 非blind情况下额外的load并非免费的。
-也就是说，这些操作的开销与同CPU的CAS和lock分别相似。
+也就是说，这些操作的开销与同CPU的CAS和锁分别相似。
 
 \QuickQuiz{
 	\Cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
@@ -256,8 +256,8 @@ CAS操作将存储新值，从而递增该共享变量。
 
 跨核（不同核心但在同一socket上）的blind CAS消耗近50纳秒，
 即近100个时钟周期。
-测量cache miss所使用的代码将cache line在一对CPU中来回传递，
-这样可以确保cache miss不是来自内存，而是来自其他CPU的cache。
+测量缓存未命中所使用的代码将cache line在一对CPU中来回传递，
+这样可以确保缓存未命中不是来自内存，而是来自其他CPU的缓存。
 非blind CAS操作（如前所述，需要查看变量的旧值并存储新值）
 消耗超过100纳秒，即超过200个时钟周期。
 想想这意味着什么：在执行\emph{一次}CAS操作的时间里，
@@ -304,37 +304,37 @@ CPU本可以执行超过\emph{两百}条普通指令。
     S[table-format = 9.1]
   }
 	\toprule
-	\multicolumn{2}{l}{Operation}
-			& \multicolumn{1}{r}{Cost (ns)}
-			& {\parbox[b]{.7in}{\raggedleft Ratio\\(cost/clock)}} \\
+	\multicolumn{2}{l}{操作}
+			& \multicolumn{1}{r}{开销（ns）}
+			& {\parbox[b]{.7in}{\raggedleft 比率\\（开销/时钟周期）}} \\
 	\midrule
-	\multicolumn{2}{l}{Clock period}
+	\multicolumn{2}{l}{时钟周期}
 			&           0.4	&           1.0 \\
         \midrule
-	\multicolumn{2}{l}{Same-CPU}
+	\multicolumn{2}{l}{同 CPU}
 			&		&		\\
 	& CAS		&          12.2	&          33.8 \\
-	& lock		&          25.6	&          71.2 \\
+	& 锁		&          25.6	&          71.2 \\
         \midrule
-        \multicolumn{2}{l}{On-Core}
+        \multicolumn{2}{l}{核内}
 			&		&		\\
 	& Blind CAS	&          12.9	&          35.8 \\
 	& CAS		&           7.0	&          19.4 \\
 	\midrule
-        \multicolumn{2}{l}{Off-Core}
+        \multicolumn{2}{l}{跨核}
 			&		&		\\
 	& Blind CAS	&          31.2	&          86.6 \\
 	& CAS		&          31.2	&          86.5 \\
 	\midrule
-	\multicolumn{2}{l}{Off-Socket}
+	\multicolumn{2}{l}{跨 socket}
 			&		&		\\
 	& Blind CAS	&          92.4	&         256.7 \\
 	& CAS		&          95.9	&         266.4 \\
 	\midrule
-	\multicolumn{2}{l}{Off-System}
+	\multicolumn{2}{l}{跨系统}
 			&		&		\\
-	& Comms Fabric	&       2 600   &       7 220   \\
-	& Global Comms	& 195 000 000	& 542 000 000   \\
+	& 通信网络	&       2 600   &       7 220   \\
+	& 全局通信	& 195 000 000	& 542 000 000   \\
 	\bottomrule
 \end{tabular}
 \caption{16 核 2.8\,GHz Intel X5550 (Nehalem) 系统的同步机制性能}
@@ -354,7 +354,7 @@ CPU本可以执行超过\emph{两百}条普通指令。
 	\cref{tab:cpu:Performance of Synchronization Mechanisms on 16-CPU 2.8GHz Intel X5550 (Nehalem) System}所示，
 	该表代表一个只有16个硬件线程的小得多的系统。
 	\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
-	中到``Off-Core''行（含该行）为止的各行也提供了类似的视角。
+	中到``跨核''行（含该行）为止的各行也提供了类似的视角。
 
 \begin{table}
 %\rowcolors{1}{}{lightgray}
@@ -369,29 +369,29 @@ CPU本可以执行超过\emph{两百}条普通指令。
     r
   }
 	\toprule
-	\multicolumn{2}{l}{Operation}
-		& \multicolumn{1}{r}{Cost (ns)}
-			& {\parbox[b]{.7in}{\raggedleft Ratio\\(cost/clock)}}
-			& CPUs \\
+	\multicolumn{2}{l}{操作}
+		& \multicolumn{1}{r}{开销（ns）}
+			& {\parbox[b]{.7in}{\raggedleft 比率\\（开销/时钟周期）}}
+			& CPU 编号 \\
 	\midrule
-	\multicolumn{2}{l}{Clock period}
+	\multicolumn{2}{l}{时钟周期}
 				     &   0.5 &    1.0 &			  \\
         \midrule
-	\multicolumn{2}{l}{Same-CPU} &       &        &	0		  \\
+	\multicolumn{2}{l}{同 CPU} &       &        &	0		  \\
 	& CAS			     &   6.2 &   13.6 &			  \\
-	& lock			     &  13.5 &   29.6 &			  \\
+	& 锁			     &  13.5 &   29.6 &			  \\
         \midrule
-	\multicolumn{2}{l}{On-Core}  &       &        &	6		  \\
+	\multicolumn{2}{l}{核内}  &       &        &	6		  \\
 	& Blind CAS		     &   6.5 &   14.3 &			  \\
 	& CAS			     &  16.2 &   35.6 &			  \\
         \midrule
-	\multicolumn{2}{l}{Off-Core} &       &        &	1--5		  \\
+	\multicolumn{2}{l}{跨核} &       &        &	1--5		  \\
 	& Blind CAS		     &  22.2 &   48.8 & 7--11		  \\
 	& CAS			     &  53.6 &  117.9 &			  \\
 	\midrule
-	\multicolumn{2}{l}{Off-System}&       &        &		  \\
-	& Comms Fabric		      & 5 000 & 11 000 &		  \\
-	& Global Comms		      & 195 000 000 & 429 000 000 &	  \\
+	\multicolumn{2}{l}{跨系统}&       &        &		  \\
+	& 通信网络		      & 5 000 & 11 000 &		  \\
+	& 全局通信		      & 195 000 000 & 429 000 000 &	  \\
 	\bottomrule
 \end{tabular}
 }
@@ -445,12 +445,12 @@ CPU本可以执行超过\emph{两百}条普通指令。
 \centering\small
 \begin{tabular}{lrrrrr}
 	\toprule
-	Level &  Scope & Line Size &   Sets & Ways &    Size \\
+	级别 &  作用域 & 行大小 &   组数 & 路数 &    大小 \\
 	\midrule
-	L0    &   Core &        64 &     64 &    8 &     32K \\
-	L1    &   Core &        64 &     64 &    8 &     32K \\
-	L2    &   Core &        64 &   1024 &   16 &   1024K \\
-	L3    & Socket &        64 & 57,344 &   11 & 39,424K \\
+	L0    &   核心 &        64 &     64 &    8 &     32K \\
+	L1    &   核心 &        64 &     64 &    8 &     32K \\
+	L2    &   核心 &        64 &   1024 &   16 &   1024K \\
+	L3    & 插槽 &        64 & 57,344 &   11 & 39,424K \\
 	\bottomrule
 \end{tabular}
 \caption{8 路 Intel Xeon Platinum 8176 @ 2.10\,GHz 系统的缓存结构}
@@ -462,30 +462,30 @@ CPU本可以执行超过\emph{两百}条普通指令。
 而整个系统有448个。
 其次，如
 \cref{tab:cpu:Cache Geometry for 8-Socket System With Intel Xeon Platinum 8176 CPUs @ 2.10GHz}所示，
-核内cache与socket内cache相比非常小，
-而socket内cache与该系统配置的1.4\,TB内存相比又非常小。
-第三，再次参考该表，cache被组织为硬件哈希表，
+核内缓存与socket内缓存相比非常小，
+而socket内缓存与该系统配置的1.4\,TB内存相比又非常小。
+第三，再次参考该表，缓存被组织为硬件哈希表，
 每个桶只能容纳有限数量的条目。
-例如，L3 cache的原始大小（``Size''）近40\,MB，
-但每个桶（``Line''）只能容纳11个内存块（``Ways''），
-每块最多64字节（``Line Size''）。
+例如，L3 缓存的原始大小（``大小''）近40\,MB，
+但每个桶（``组数''）只能容纳11个内存块（``路数''），
+每块最多64字节（``行大小''）。
 这意味着只需12字节的内存（当然是精心选择的地址）
-就能使这个40\,MB的cache溢出。
+就能使这个40\,MB的缓存溢出。
 另一方面，同样精心选择的地址可能会充分利用整个40\,MB。
 
 空间局部性显然极其重要，数据在内存中的分散也同样重要。
 
 I/O操作的开销更大。
-如``Comms Fabric''行所示，
+如``通信网络''行所示，
 高性能（且昂贵！）的通信架构，如InfiniBand或众多专有互连，
 端到端往返延迟约为5微秒，
 在此期间CPU可以执行超过\emph{一万}条指令。
 基于标准的通信网络通常需要某种协议处理，
-这更进一步增加了\IX{latency}。
+这更进一步增加了\IXalt{延迟}{latency}。
 当然，地理距离也会增加延迟，
 光在光纤中绕地球一圈的光速延迟约为195\emph{毫秒}，
 即超过4亿个时钟周期，
-如\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 12-CPU Intel Core i7-8750H CPU @ 2.20GHz}的``Global Comms''行所示。
+如\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 12-CPU Intel Core i7-8750H CPU @ 2.20GHz}的``全局通信''行所示。
 
 % Reference for Infiniband latency:
 % http://www.hpcadvisorycouncil.com/events/2014/swiss-workshop/presos/Day_1/1_Mellanox.pdf
@@ -501,7 +501,7 @@ I/O操作的开销更大。
 	撕下一张代表一个时钟周期，放到一边。
 	现在展开剩下的纸卷。
 
-	展开的那堆卫生纸大致代表一次\IXacr{cas} cache miss。
+	展开的那堆卫生纸大致代表一次\IXacr{cas} 缓存未命中。
 
 	对于更昂贵的系统间通信延迟，
 	用几卷（或几箱）卫生纸来代表通信延迟。
@@ -512,10 +512,10 @@ I/O操作的开销更大。
 	那时商店货架上的卫生纸和很多其他东西都被抢购一空。
 
 	此外，对于从事内核代码工作的人来说，
-	CPU在cache miss期间禁用中断，
+	CPU在缓存未命中期间禁用中断，
 	类似于你在展开一卷卫生纸时屏住呼吸。
 	\emph{你}能在屏住呼吸的同时展开多少卷卫生纸？
-	你可能需要避免在那么多次cache miss期间禁用中断。\footnote{
+	你可能需要避免在那么多次缓存未命中期间禁用中断。\footnote{
 		感谢Matthew Wilcox提出这个屏住呼吸的类比。}
 }\QuickQuizEnd
 
@@ -529,15 +529,15 @@ I/O操作的开销更大。
 例如，给定64字节的cache line和软件访问64位变量，
 第一次访问由于光速延迟（如果不是其他原因的话）仍然会很慢，
 但剩余的七次可以非常快。
-然而，这种优化有一个阴暗面，即\IX{false sharing}，
+然而，这种优化有一个阴暗面，即\IXalt{伪共享}{false sharing}，
 当同一cache line中的不同变量被不同的CPU更新时就会发生，
-导致高cache miss率。\footnote{
-	这种情况有时被称为``cache thrashing''
-	或``cacheline bouncing''。}
-软件可以使用许多编译器中提供的对齐指令来避免false sharing，
+导致高缓存未命中率。\footnote{
+	这种情况有时被称为``缓存抖动（cache thrashing）''
+	或``cache line 弹跳（cacheline bouncing）''。}
+软件可以使用许多编译器中提供的对齐指令来避免伪共享，
 添加这样的指令是调优并行软件的常见步骤。
 
-第二种相关的硬件优化是cache预取，
+第二种相关的硬件优化是缓存预取，
 硬件对连续访问做出反应，预取后续的cache line，
 从而避免这些后续cache line的光速延迟。
 当然，硬件必须使用简单的启发式方法来确定何时预取，
@@ -548,7 +548,7 @@ I/O操作的开销更大。
 第三种硬件优化是store buffer，
 它允许一串store指令快速执行，
 即使这些store指向非连续地址且所需的cache line
-都不在CPU的cache中。
+都不在CPU的缓存中。
 这种优化的阴暗面是内存乱序，
 详见\cref{chp:Advanced Synchronization: Memory Ordering}。
 
@@ -570,14 +570,14 @@ I/O操作的开销更大。
 有句老话说``少数人就能搞砸所有人的事''，
 但现实是远程可访问的计算机系统必须被积极地防御攻击。
 
-第五种硬件优化是大容量cache，
-允许单个CPU在更大的数据集上操作而不产生昂贵的cache miss。
-虽然大容量cache可能会降低\IXh{energy}{efficiency}和
-\IXh{cache-miss}{latency}，
-但生产微处理器上不断增长的cache大小证明了这种优化的强大。
+第五种硬件优化是大容量缓存，
+允许单个CPU在更大的数据集上操作而不产生昂贵的缓存未命中。
+虽然大容量缓存可能会降低\IXalth{能效}{energy}{efficiency}和
+\IXalth{缓存未命中延迟}{cache-miss}{latency}，
+但生产微处理器上不断增长的缓存大小证明了这种优化的强大。
 
 最后一种硬件优化是读多写少的复制，
-其中被频繁读取但很少更新的数据存在于所有CPU的cache中。
+其中被频繁读取但很少更新的数据存在于所有CPU的缓存中。
 这种优化允许极其高效地访问读多写少的数据，
 是\cref{chp:Deferred Processing}的主题。
 

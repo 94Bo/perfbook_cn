@@ -44,7 +44,7 @@ sec:memorder:Compile-Time Consternation}
 \QuickQuiz{
 	本章自第一版以来已经重写，
 	自第二版以来也经过了大量编辑。
-	Memory ordering自2014年以来真的变化了\emph{那么}多吗，
+	内存排序自2014年以来真的变化了\emph{那么}多吗，
 	更不用说自2021年以来？
 }\QuickQuizAnswer{
 	早期的内存排序章节根植于一对
@@ -52,25 +52,25 @@ sec:memorder:Compile-Time Consternation}
 	可以追溯到2005年。
 	从那以后，C和C++内存模型（memory model）~\cite{PeteBecker2011N3242}
 	已经被形式化
-	(and critiqued~\cite{MarkBatty2013OOTA-WorkingNote,Boehm:2014:OGA:2618128.2618134,Vafeiadis:2015:CCO:2775051.2676995,conf/esop/BattyMNPS15,Lahav:2017:RSC:3140587.3062352,OlivierGiroux2017-P0668R1}),
+	（并受到批评~\cite{MarkBatty2013OOTA-WorkingNote,Boehm:2014:OGA:2618128.2618134,Vafeiadis:2015:CCO:2775051.2676995,conf/esop/BattyMNPS15,Lahav:2017:RSC:3140587.3062352,OlivierGiroux2017-P0668R1}），
 	计算机系统的可执行形式内存模型已经成为了
-	norm~\cite{Maranget2012TutorialARMPower,PaulEMcKenney2011ppcmem,test6-pdf,JadeAlglave2011ppcmem,Alglave:2013:SVW:2450268.2450306,JadeAlglave2013-cav,Alglave:2014:HCM:2594291.2594347,PaulEMcKenney2014weakaxiom,Flur:2017:MCA:3093333.3009839,ARMv8A:2017},
-	甚至还有一个Linux
-	kernel~\cite{JadeAlglave2017LWN-LKMM-1,JadeAlglave2017LWN-LKMM-2,Alglave:2018:FSC:3173162.3177156},
+	常态~\cite{Maranget2012TutorialARMPower,PaulEMcKenney2011ppcmem,test6-pdf,JadeAlglave2011ppcmem,Alglave:2013:SVW:2450268.2450306,JadeAlglave2013-cav,Alglave:2014:HCM:2594291.2594347,PaulEMcKenney2014weakaxiom,Flur:2017:MCA:3093333.3009839,ARMv8A:2017}，
+	甚至还有一个针对Linux内核的
+	内存模型~\cite{JadeAlglave2017LWN-LKMM-1,JadeAlglave2017LWN-LKMM-2,Alglave:2018:FSC:3173162.3177156}，
 	以及一篇描述C11和Linux内存模型差异的
 	论文~\cite{PaulEMcKenney2016P0124R6-LKMM}。
 
-	The \IXacrf{kcsan}~\cite{MarcoElver2020FearDataRaceDetector1,MarcoElver2020FearDataRaceDetector2},
-	based in part on
-	RacerD~\cite{SamBlackshear2018RacerD}
-	and implementing \IXalthmr{\acr{lkmm}}{Linux kernel}{memory model},
+	\IXacrf{kcsan}~\cite{MarcoElver2020FearDataRaceDetector1,MarcoElver2020FearDataRaceDetector2}
+	部分基于
+	RacerD~\cite{SamBlackshear2018RacerD}，
+	并实现了\IXalthmr{\acr{lkmm}}{Linux kernel}{memory model}，
 	也已被添加到Linux内核中
 	并已被大量使用。
 
 	最后，现在有更好的方式来描述Linux内核
 	内存模型（LKMM）。
 
-	鉴于所有这些进展，实质性的变化是必要的。
+	鉴于所有这些进展，有必要进行实质性的修改。
 }\QuickQuizEnd
 
 \section{内存模型直觉}
@@ -80,7 +80,7 @@ sec:memorder:Compile-Time Consternation}
 	  他们缺乏的是方法。}
 	 {F. W. Nichol}
 
-本节面向希望跳过\IXalthmr{Linux-kernel memory model (\acr{lkmm})}
+本节面向希望跳过\IXalthmr{Linux内核内存模型（\acr{lkmm}）}
 {Linux kernel}{memory model}全部细节的读者，
 让他们可以更快地回到并发编程实践中来。
 好消息是，学习LKMM的很小一部分就能获得
@@ -127,10 +127,10 @@ Linux内核在此基础上添加了特定于架构的汇编语言原语，
 \subsection{传递性直觉}
 \label{sec:memorder:Transitive Intuitions}
 
-本节列出了关于单线程或单变量、锁、release-acquire链、
+本节列出了关于单线程或单变量、锁、释放-获取链、
 RCU和完全有序代码的直觉。
 
-\subsubsection{单一性的直觉福音}
+\subsubsection{单一情形下的直觉福音}
 \label{sec:memorder:Singular Intuitive Bliss}
 
 只有一个变量或只有一个线程的程序将按顺序看到
@@ -146,7 +146,7 @@ RCU和完全有序代码的直觉。
 另一个传递性直觉与那个饱受诟病的主力——锁——有关，
 这将在以下章节中更详细地描述：
 \cref{sec:memorder:Locking},
-to say nothing of
+更不用说
 \cref{chp:Locking}.
 本节包含图形描述和文字描述。
 
@@ -160,19 +160,19 @@ to say nothing of
 图形描述如
 \cref{fig:memorder:Locking Intuitions},
 所示，显示了CPU~0、1和~2按此顺序获取和释放一个锁。
-实心黑色箭头描绘了unlock-lock排序。
+实心黑色箭头描绘了从解锁到加锁的排序。
 从它们延伸到宽绿色箭头的虚线
 显示了对排序的影响。
 具体来说：
 
 \begin{enumerate}
-\item	CPU~0的unlock先于CPU~1的lock这一事实确保了
+\item	CPU~0释放锁先于CPU~1获取锁这一事实确保了
 	CPU~0在其临界区（critical section）内或之前执行的任何访问
 	都将被CPU~1在其临界区内和之后执行的访问所看到。
-\item	CPU~0的unlock先于CPU~2的lock这一事实确保了
+\item	CPU~0释放锁先于CPU~2获取锁这一事实确保了
 	CPU~0在其临界区内或之前执行的任何访问
 	都将被CPU~2在其临界区内和之后执行的访问所看到。
-\item	CPU~1的unlock先于CPU~2的lock这一事实确保了
+\item	CPU~1释放锁先于CPU~2获取锁这一事实确保了
 	CPU~1在其临界区内或之前执行的任何访问
 	都将被CPU~2在其临界区内和之后执行的访问所看到。
 \end{enumerate}
@@ -200,7 +200,7 @@ to say nothing of
 但是``看到访问''到底是什么意思？究竟看到了哪些访问？
 
 首先，一个访问要么是load，要么是store，可能作为
-read-modify-write操作的一部分而发生。
+读-修改-写操作的一部分而发生。
 
 如果一个CPU在释放给定锁之前的代码包含
 对给定变量的访问A，而对同一变量的访问B
@@ -216,15 +216,15 @@ read-modify-write操作的一部分而发生。
 这里，``某个更晚的值''是``某个中间访问所store的值''的简写。
 
 \QuickQuiz{
-	那reader-writer锁呢？
+	那读写锁（reader-writer lock）呢？
 }\QuickQuizAnswer{
-	Reader-writer锁的工作方式与排他锁相同，
+	读写锁的工作方式与互斥锁（exclusive lock）相同，
 	但有一个条件：排序仅在一对冲突的临界区之间得到保证。
 	这意味着读侧临界区将排在后续的写侧临界区之前，反之亦然。
 	但这也意味着，除非存在一个中间的写侧临界区，
 	否则一对读侧临界区之间不保证排序。
 
-	截至2023年中期，LKMM尚未对reader-writer锁建模，
+	截至2023年中期，LKMM尚未对读写锁建模，
 	但这在待办事项列表中。
 }\QuickQuizEnd
 
@@ -232,60 +232,60 @@ read-modify-write操作的一部分而发生。
 试图消除它的努力而幸存下来的原因之一。
 这也是你应该在适用的地方使用它的原因之一。
 
-\subsubsection{Release-Acquire直觉}
+\subsubsection{释放-获取直觉}
 \label{sec:memorder:Release-Acquire Intuitions}
 
-Release-acquire链也以传递性直觉的方式运行，
-与锁并无不同，只是release-acquire链不提供互斥。
+释放-获取链也以传递性直觉的方式运行，
+与锁并无不同，只是释放-获取链不提供互斥。
 本节同样包含一个图形描述，后面跟着一个文字描述。
 
 \begin{figure*}
 \centering
 \resizebox{\onecolumntextwidth}{!}{\includegraphics{memorder/relacqtrans}}
-\caption{Release-Acquire 直觉}
+\caption{释放-获取直觉}
 \label{fig:memorder:Release-Acquire Intuitions}
 \end{figure*}
 
 图形描述如\cref{fig:memorder:Release-Acquire Intuitions}所示，
-它展示了一个贯穿CPU~0、1和~2的release-acquire链。
-实心黑色箭头描绘了release-acquire排序。
+它展示了一条贯穿CPU~0、1和~2的释放-获取链。
+实心黑色箭头描绘了释放-获取排序。
 从它们延伸到宽绿色箭头的虚线显示了对排序的影响。
 
 \begin{enumerate}
-\item	CPU~0对A的release被CPU~1对A的acquire所读取这一事实
-	确保了CPU~0在其release之前执行的任何访问
-	都将被CPU~1在其acquire之后执行的任何访问所看到。
-\item	CPU~1对B的release被CPU~2对B的acquire所读取这一事实
-	确保了CPU~1在其release之前执行的任何访问
-	都将被CPU~2在其acquire之后执行的任何访问所看到。
-\item	还要注意，CPU~0对A的release被CPU~1对A的acquire所读取，
-	而后者先于CPU~1对B的release，而后者又被CPU~2对B的
-	acquire所读取。
-	综合起来，所有这些确保了CPU~0在其release之前执行的
-	任何访问都将被CPU~2在其acquire之后执行的任何访问所看到。
+\item	CPU~0对A的释放被CPU~1对A的获取所读取这一事实
+	确保了CPU~0在其释放之前执行的任何访问
+	都将被CPU~1在其获取之后执行的任何访问所看到。
+\item	CPU~1对B的释放被CPU~2对B的获取所读取这一事实
+	确保了CPU~1在其释放之前执行的任何访问
+	都将被CPU~2在其获取之后执行的任何访问所看到。
+\item	还要注意，CPU~0对A的释放被CPU~1对A的获取所读取，
+	而后者先于CPU~1对B的释放，而后者又被CPU~2对B的
+	获取所读取。
+	综合起来，所有这些确保了CPU~0在其释放之前执行的
+	任何访问都将被CPU~2在其获取之后执行的任何访问所看到。
 \end{enumerate}
 
-这说明正确构建的release-acquire排序在CPU~0、1和~2之间是传递性的，
+这说明正确构建的释放-获取排序在CPU~0、1和~2之间是传递性的，
 实际上可以扩展到任意多个CPU。\footnote{
-	但请注意，对A或B的杂散store可能会破坏release-acquire链，
+	但请注意，对A或B的杂散store可能会破坏释放-获取链，
 	如\cref{lst:memorder:A Release-Acquire Chain With Added Store (Ordering?)}所示。}
 
-对于那些更喜欢文字而非图表的人来说，当一个acquire load了
-release所store的值时（在\cref{sec:memorder:Release-Acquire Chains}中讨论），
-那么release之后的代码将看到acquire之前的所有访问。
-更准确地说，如果CPU~0执行了一个acquire，load了CPU~1的release所store的值，
-那么CPU~0随后执行的所有访问将看到CPU~1在其release之前的所有访问。
+对于那些更喜欢文字而非图表的人来说，当一个获取操作load了
+释放操作所store的值时（在\cref{sec:memorder:Release-Acquire Chains}中讨论），
+那么该释放之后的代码将看到该获取之前的所有访问。
+更准确地说，如果CPU~0执行了一个获取操作，load了CPU~1的释放操作所store的值，
+那么CPU~0随后执行的所有访问将看到CPU~1在其释放之前的所有访问。
 
-类似地，release访问之前的访问将被保护免于看到
-acquire访问之后的访问。
+类似地，释放访问之前的访问将被保护免于看到
+获取访问之后的访问。
 （更精确的表述留给读者作为练习。）
 
-Release和acquire可以被链接起来，例如CPU~0的release
-store了CPU~1的acquire所load的值，CPU~1随后的release
-store了CPU~2的acquire所load的值，依此类推。
-给定acquire之后的访问将看到链中每个先前release之前的访问，
-反过来，给定release之前的访问将被保护免于看到
-链中每个后续acquire之后的访问。
+释放和获取可以被串联起来，例如CPU~0的释放操作
+store了CPU~1的获取操作所load的值，CPU~1随后的释放操作
+store了CPU~2的获取操作所load的值，依此类推。
+给定获取操作之后的访问将看到链中每个先前释放操作之前的访问，
+反过来，给定释放操作之前的访问将被保护免于看到
+链中每个后续获取操作之后的访问。
 一些长链示例将由
 \cref{lst:memorder:Long LB Release-Acquire Chain,%
 lst:memorder:Long ISA2 Release-Acquire Chain,%
@@ -300,12 +300,11 @@ lst:memorder:Long Z6.2 Release-Acquire Chain}
 
 然而，正如\cpageref{lst:memorder:A Release-Acquire Chain With Added Store (Ordering?)}上的
 \cref{lst:memorder:A Release-Acquire Chain With Added Store (Ordering?)}所说明的，
-acquire访问必须恰好load release访问所store的值。
-任何不属于同一release-acquire链的中间store都会破坏该链。
-再说一次，release-acquire链不提供互斥。
+获取访问必须恰好load释放访问所store的值。
+任何不属于同一释放-获取链的中间store都会破坏该链。
+再说一次，释放-获取链不提供互斥。
 
-尽管如此，正确构建的release-acquire链是传递性的、
-直觉的，而且是有用的。
+尽管如此，正确构建的释放-获取链具有传递性、符合直觉而且很有用。
 
 \subsubsection{RCU直觉}
 \label{sec:memorder:RCU Intuitions}
@@ -316,7 +315,7 @@ acquire访问必须恰好load release访问所store的值。
 第一个是\cpageref{sec:defer:Publish-Subscribe Mechanism}上的
 \cref{sec:defer:Publish-Subscribe Mechanism}中描述的
 发布-订阅机制。
-这类似于前一节讨论的acquire-release链，
+这类似于前一节讨论的释放-获取链，
 但用\co{rcu_dereference()}系列原语替代了\co{smp_load_acquire()}。
 与\co{smp_load_acquire()}不同，
 \co{rcu_dereference()}所隐含的排序仅适用于
@@ -369,32 +368,28 @@ RCU的大部分复杂性不在于其保证，而在于其使用场景，
 \label{sec:memorder:Rules of Thumb}
 
 前一节中提出的传递性直觉是非常有吸引力的，
-至少就\IX{memory model}而言是这样。
+至少就\IXalt{内存模型}{memory model}而言是这样。
 不幸的是，当一个线程的store覆盖了另一个线程
 加载或存储的值时，硬件没有义务提供
 时序因果假象。
 从软件的角度来看，一个较早的store很有可能
 会覆盖一个较晚store的值，但只有当这两个store
-由不同的线程执行时才会发生，这将由以下内容说明：
-\cref{fig:memorder:Store-to-Store is Counter-Temporal}
-on
-\cpageref{fig:memorder:Store-to-Store is Counter-Temporal}.
+由不同的线程执行时才会发生，如
+\cpageref{fig:memorder:Store-to-Store is Counter-Temporal}上的
+\cref{fig:memorder:Store-to-Store is Counter-Temporal}所示。
 类似地，一个较晚的load很可能读到被较早store
 覆盖的值，但同样只有当该load和store由
-不同的线程执行时才会发生，这将由以下内容说明：
-\cref{fig:memorder:Load-to-Store is Counter-Temporal}
-on
-\cpageref{fig:memorder:Load-to-Store is Counter-Temporal}.
+不同的线程执行时才会发生，如
+\cpageref{fig:memorder:Load-to-Store is Counter-Temporal}上的
+\cref{fig:memorder:Load-to-Store is Counter-Temporal}所示。
 这种反直觉的行为是由于需要缓冲store以获得
-足够性能而发生的，这将在以下章节中讨论：
-\cref{sec:memorder:Propagation}
-on
-\cpageref{sec:memorder:Propagation}.
+足够性能而发生的，这将在\cpageref{sec:memorder:Propagation}上的
+\cref{sec:memorder:Propagation}中讨论。
 
 \begin{figure}
 \centering
 \resizebox{.5\onecolumntextwidth}{!}{\includegraphics{memorder/ifthen}}
-\caption{内存排序的 If-Then 性质}
+\caption{内存排序的 if-then 性质}
 \label{fig:memorder:If-Then Nature of Memory Ordering}
 \end{figure}
 
@@ -413,7 +408,7 @@ on
 原因在于，给定 CPU 执行的普通内存排序指令
 仅影响该 CPU 和内存子系统，包括在
 \cref{sec:memorder:Why Hardware Misordering?}
-中更详细讨论的 store buffer、cache 和互连。
+中更详细讨论的存储缓冲区、缓存和互连。
 因此，如果两个 CPU 需要彼此同步，它们都需要执行
 内存排序指令，以便它们都能与内存子系统正确交互，
 从而间接地与彼此交互。
@@ -426,50 +421,48 @@ on
 
 第一条经验法则是，内存排序操作仅在
 至少两个线程共享的至少两个变量之间有可能
-交互时才是必需的，这是以下章节中提出的单一性直觉福音的基础：
+交互时才是必需的，这是以下章节中提出的单一情形下的直觉福音的基础：
 \cref{sec:memorder:Singular Intuitive Bliss}.
 鉴于中间的材料，这一句话概括了将在
 \cpageref{sec:memorder:Basic Rules of Thumb}上的
 \cref{sec:memorder:Basic Rules of Thumb}中呈现的
 许多基本经验法则，
-例如，请记住``内存屏障配对''是``cycle''的双线程特殊情况。
+例如，请记住``内存屏障配对''是``环''的双线程特殊情况。
 而且，一如既往，如果单线程程序能提供足够的
 性能，为什么要费心并行化呢？\footnote{
 	当然，爱好者和研究人员可以随意忽略这个和许多其他警告。}
 毕竟，避免并行也避免了内存排序操作的额外成本和复杂性。
 
-第二条经验法则涉及load-buffering情况：
-如果给定cycle中的所有线程间通信使用store-to-load
+第二条经验法则涉及加载缓冲（load-buffering）情况：
+如果给定环中的所有线程间通信使用store-to-load
 链接（即下一个线程的load返回上一个线程存储的值），
 最小的排序就足够了。
-最小排序包括dependencies和acquire以及所有更强的
+最小排序包括依赖关系、获取操作以及所有更强的
 排序操作。
-因为锁获取必须加载该锁任何先前释放所存储的lock-word值，
+因为锁获取必须加载该锁任何先前释放所存储的锁字（lock-word）值，
 这条经验法则是以下章节中提出的锁直觉的基础：
 \cref{sec:memorder:Locking Intuitions}.
 
-第三条经验法则涉及release-acquire链：
-如果给定cycle中除一个之外的所有链接都是store-to-load
-链接，那么对每个store-to-load链接使用release-acquire对
-就足够了，这将由以下内容说明：
+第三条经验法则涉及释放-获取链：
+如果给定环中除一个之外的所有链接都是store-to-load
+链接，那么对每个store-to-load链接使用释放-获取对
+就足够了，如\cpageref{lst:memorder:Long ISA2 Release-Acquire Chain}起的
 \cref{lst:memorder:Long ISA2 Release-Acquire Chain,%
-lst:memorder:Long Z6.2 Release-Acquire Chain}
-starting on
-\cpageref{lst:memorder:Long ISA2 Release-Acquire Chain}.
-这条规则是以下章节中提出的release-acquire直觉的基础：
+lst:memorder:Long Z6.2 Release-Acquire Chain}所示。
+这条规则是以下章节中提出的释放-获取直觉的基础：
 \cref{sec:memorder:Release-Acquire Intuitions}.
 
-在允许的环境中，你可以用dependency替换给定的acquire，
-但要记住\IXalthmr{C11标准的memory model}{C11}{memory model}
-\emph{并不}完全尊重dependency。
-因此，通向load的dependency必须以
+在允许的环境中，你可以用依赖关系替换给定的获取操作，
+但要记住\IXalthmr{C11标准的内存模型}{C11}{memory model}
+\emph{并不}完全尊重依赖关系。
+因此，通向load的依赖关系必须以
 \co{READ_ONCE()}或\co{rcu_dereference()}开头：
 普通的C语言load是不够的。
 此外，请仔细查阅\cpageref{sec:memorder:Address- and Data-Dependency Difficulties,%
 sec:memorder:Control-Dependency Calamities}上的
 \cref{sec:memorder:Address- and Data-Dependency Difficulties,%
 sec:memorder:Control-Dependency Calamities}，
-因为被编译器破坏的dependency不会对任何东西排序。
+因为被编译器破坏的依赖关系不会对任何东西排序。
 共享唯一非store-to-load链接的两个线程有时可以
 用\co{WRITE_ONCE()}加\co{smp_wmb()}替代\co{smp_store_release()}，
 用\co{READ_ONCE()}加\co{smp_rmb()}替代\co{smp_load_acquire()}。
@@ -497,9 +490,9 @@ sec:memorder:Control-Dependency Calamities}，
 
 第四条也是最后一条经验法则确定了需要完整内存屏障
 （或更强）的场合：
-如果给定的cycle包含两个或更多non-store-to-load链接
+如果给定的环包含两个或更多non-store-to-load链接
 （即总共两个或更多load-to-store或store-to-store链接），
-你将需要在该cycle中每对non-store-to-load链接之间
+你将需要在该环中每对non-store-to-load链接之间
 至少有一个完整屏障，
 如\cpageref{lst:memorder:W+WRC Litmus Test With More Barriers}上的
 \cref{lst:memorder:W+WRC Litmus Test With More Barriers}所示，
@@ -513,8 +506,8 @@ sec:memorder:Control-Dependency Calamities}，
 \co{smp_mb__after_atomic()}结合使用的其他原子RMW操作。
 任何RCU的grace-period等待原语（\co{synchronize_rcu()}及其同族）
 也作为完整屏障起作用，但代价远比\co{smp_mb()}高。
-力量伴随着代价，尽管完整屏障通常对性能的损害
-大于对可扩展性的损害。
+获得更强的排序总要付出代价，不过完整屏障对性能的损害
+通常大于对可扩展性的损害。
 这条经验法则的极端逻辑终点是
 \cref{sec:memorder:Fully Ordered Intuitions}中提出的完全有序直觉的基础。
 
@@ -522,17 +515,17 @@ sec:memorder:Control-Dependency Calamities}，
 
 \begin{enumerate}
 \item	内存排序操作仅在至少两个线程共享至少两个变量时才是必需的。
-\item	如果一个cycle中的所有链接都是store-to-load链接，
+\item	如果一个环中的所有链接都是store-to-load链接，
 	那么最小排序就足够了。
-\item	如果一个cycle中除一个之外的所有链接都是store-to-load链接，
-	那么每个store-to-load链接可以使用一个release-acquire对。
-\item	否则，每对non-store-to-load链接之间至少需要一个full barrier。
+\item	如果一个环中除一个之外的所有链接都是store-to-load链接，
+	那么每个store-to-load链接可以使用一个释放-获取对。
+\item	否则，每对non-store-to-load链接之间至少需要一个完整屏障。
 \end{enumerate}
 
 注意，架构可以提供更强的保证，这将在以下章节中讨论：
 \cref{sec:memorder:Hardware Specifics},
 但这些保证只能在仅为该架构运行的代码中依赖。
-此外，更精确的\IX{memory model}~\cite{Alglave:2018:FSC:3173162.3177156}
+此外，更精确的\IXalt{内存模型}{memory model}~\cite{Alglave:2018:FSC:3173162.3177156}
 可能以比这些经验法则更低开销的操作提供更强的保证，
 尽管代价是更大的复杂性。
 在这些更正式的内存排序论文中，store-to-load链接是
@@ -556,8 +549,8 @@ coherence (co)链接的一个例子。
 	  创世万物皆散乱无章。}
 	 {Henry Ward Beecher, updated}
 
-Memory ordering的一个动机可以从以下看似简单的
-litmus test中看到：
+内存排序的一个动机可以从以下看似简单的
+石蕊测试中看到：
 \cref{lst:memorder:Memory Misordering: Store-Buffering Litmus Test}
 (\path{C-SB+o-o+o-o.litmus}),
 乍一看可能会
@@ -565,29 +558,29 @@ litmus test中看到：
 	纯粹主义者会坚持说\co{exists}子句永远不会被\emph{满足}，
 	但我们这里用``触发''来类比断言。}
 毕竟，如果\co{exists}子句中所示的\nbco{0:r2=0}，\footnote{
-	即Thread~\co{P0()}的局部变量\co{r2}实例等于零。
-	关于litmus test命名法的文档，
+	即线程~\co{P0()}的局部变量\co{r2}实例等于零。
+	关于石蕊测试命名法的文档，
 	请参见\cref{sec:formal:Anatomy of a Litmus Test}。}
-我们可能希望Thread~\co{P0()}从~\co{x1}到\co{r2}的load
-一定发生在Thread~\co{P1()}对~\co{x1}的store之前，
-这可能进一步让我们希望Thread~\co{P1()}从~\co{x0}
-到\co{r2}的load一定发生在Thread~\co{P0()}对~\co{x0}的store之后，
+我们可能希望线程~\co{P0()}从~\co{x1}到\co{r2}的load
+一定发生在\co{P1()}对~\co{x1}的store之前，
+这可能进一步让我们希望\co{P1()}从~\co{x0}
+到\co{r2}的load一定发生在\co{P0()}对~\co{x0}的store之后，
 从而\nbco{1:r2=2}，因此永远不会触发\co{exists}子句。
 该示例是对称的，因此类似的推理可能
 让我们希望\nbco{1:r2=0}保证\nbco{0:r2=2}。
 不幸的是，缺少内存屏障打破了这些希望。
-CPU有权重排Thread~\co{P0()}和Thread~\co{P1()}中的语句，
+CPU有权重排线程~\co{P0()}和线程~\co{P1()}中的语句，
 即使在x86这样相对强序的系统上也是如此。
 
 \begin{listing}
 \input{CodeSamples/formal/litmus/C-SB+o-o+o-o@whole.fcv}
 \caption{内存乱序：
-			     Store-Buffering Litmus Test}
+			     存储缓冲石蕊测试}
 \label{lst:memorder:Memory Misordering: Store-Buffering Litmus Test}
 \end{listing}
 
 \QuickQuiz{
-	编译器也可以重排Thread~\co{P0()}和Thread~\co{P1()}在
+	编译器也可以重排线程~\co{P0()}和线程~\co{P1()}在
 	\cref{lst:memorder:Memory Misordering: Store-Buffering Litmus Test}中的
 	内存访问，对吗？
 }\QuickQuizAnswer{
@@ -675,39 +668,39 @@ CPU不能自行跟踪排序吗？
 执行数百条指令。
 对于这样的工作负载，CPU的详细内部结构无关紧要，
 CPU可以用\cref{fig:memorder:Intel Core 2 Architecture Simplified}中
-标记为CPU、store buffer和cache的蓝色形状来近似。
+标记为CPU、存储缓冲区和缓存的蓝色形状来近似。
 
-由于这些数据密集型工作负载，CPU配备了越来越大的cache，
+由于这些数据密集型工作负载，CPU配备了越来越大的缓存，
 如\cref{fig:cpu:System Hardware Architecture}中所见，
 这意味着虽然给定CPU从给定变量的第一次load
-会导致昂贵的\emph{cache miss}（如\cref{sec:cpu:Cache Misses}中讨论的），
+会导致昂贵的\emph{缓存未命中}（缓存未命中，如\cref{sec:cpu:Cache Misses}中讨论的），
 但该CPU对该变量的后续重复load可能执行得非常快，
-因为初始的cache miss已经将该变量加载到了该CPU的cache中。
+因为初始的缓存未命中已经将该变量加载到了该CPU的缓存中。
 
 然而，也有必要适应多个CPU对一组共享变量的频繁并发store。
-在cache-coherent系统中，如果cache持有给定变量的多个副本，
+在缓存一致性系统中，如果缓存持有给定变量的多个副本，
 该变量的所有副本必须具有相同的值。
 这对于并发load工作得非常好，但对于并发store就不那么好了：
-每个store都必须处理旧值的所有副本（又一个cache miss！），
+每个store都必须处理旧值的所有副本（又一次缓存未命中！），
 考虑到有限的光速和物质的原子特性，
 这将比不耐烦的软件工程师所期望的要慢。
 这些连续的store就是\cref{fig:memorder:Intel Core 2 Architecture Simplified}中
-标记为store buffer的蓝色块的原因。
+标记为存储缓冲区的蓝色块的原因。
 
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{memorder/SystemArchSB}}
-\caption{带Store Buffer的系统架构}
+\caption{带存储缓冲区的系统架构}
 \label{fig:memorder:System Architecture With Store Buffers}
 \end{figure}
 
 从\cref{fig:memorder:Intel Core 2 Architecture Simplified}中
 移除CPU内部复杂性，添加第二个CPU，并显示主存，
 结果得到\cref{fig:memorder:System Architecture With Store Buffers}。
-当给定CPU store到一个不在该CPU的cache中的变量时，
-新值会被放入该CPU的store buffer中。
+当给定CPU store到一个不在该CPU的缓存中的变量时，
+新值会被放入该CPU的存储缓冲区中。
 然后CPU可以立即继续执行，不必等待store处理
-驻留在其他CPU的cache中的该变量的所有旧值。
+驻留在其他CPU的缓存中的该变量的所有旧值。
 
 \begin{figure}
 \centering
@@ -716,7 +709,7 @@ CPU可以用\cref{fig:memorder:Intel Core 2 Architecture Simplified}中
 \ContributedBy{fig:memorder:CPUs Can Do Things Out of Order}{Melissa Broussard}
 \end{figure}
 
-虽然store buffer可以大大提高性能，但它们可能导致
+虽然存储缓冲区可以大大提高性能，但它们可能导致
 指令和内存引用乱序执行，这反过来可能造成严重的混乱，
 如\cref{fig:memorder:CPUs Can Do Things Out of Order}中夸张地所示。
 
@@ -730,38 +723,38 @@ CPU可以用\cref{fig:memorder:Intel Core 2 Architecture Simplified}中
 	\toprule
 	& \multicolumn{3}{c}{CPU 0} & \multicolumn{3}{c}{CPU 1} \\
 	\cmidrule(l){2-4} \cmidrule(l){5-7}
-	& Instruction & Store Buffer & Cache &
-		Instruction & Store Buffer & Cache \\
+	& 指令 & 存储缓冲区 & 缓存 &
+		指令 & 存储缓冲区 & 缓存 \\
 	\cmidrule{1-1} \cmidrule(l){2-4} \cmidrule(l){5-7}
-	1 & (Initial state) & & \tco{x1==0} &
-		(Initial state) & & \tco{x0==0} \\
+	1 & （初始状态） & & \tco{x1==0} &
+		（初始状态） & & \tco{x0==0} \\
 	2 & \tco{x0 = 2;} & \tco{x0==2} & \tco{x1==0} &
 		\tco{x1 = 2;} & \tco{x1==2} & \tco{x0==0} \\
 	3 & \tco{r2 = x1;} (0) & \tco{x0==2} & \tco{x1==0} &
 		\tco{r2 = x0;} (0) & \tco{x1==2} & \tco{x0==0} \\
-	4 & (Read-invalidate) & \tco{x0==2} & \tco{x0==0} &
-		(Read-invalidate) & \tco{x1==2} & \tco{x1==0} \\
-	5 & (Finish store) & & \tco{x0==2} &
-		(Finish store) & & \tco{x1==2} \\
+	4 & （读-使无效） & \tco{x0==2} & \tco{x0==0} &
+		（读-使无效） & \tco{x1==2} & \tco{x1==0} \\
+	5 & （完成store） & & \tco{x0==2} &
+		（完成store） & & \tco{x1==2} \\
 	\bottomrule
 \end{tabular}
 }
 \caption{内存乱序：
-			     Store-Buffering事件序列}
+			     存储缓冲事件序列}
 \label{tab:memorder:Memory Misordering: Store-Buffering Sequence of Events}
 \end{table*}
 
-具体来说，store buffer导致了
+具体来说，存储缓冲区导致了
 \cref{lst:memorder:Memory Misordering: Store-Buffering Litmus Test}所示的内存乱序。
 \Cref{tab:memorder:Memory Misordering: Store-Buffering Sequence of Events}
 显示了导致这种乱序的步骤。
-第1行显示初始状态，其中CPU~0在其cache中有\co{x1}，
-CPU~1在其cache中有\co{x0}，两个变量的值都为零。
+第1行显示初始状态，其中CPU~0在其缓存中有\co{x1}，
+CPU~1在其缓存中有\co{x0}，两个变量的值都为零。
 \begin{fcvref}[ln:formal:C-SB+o-o+o-o:whole]
 第2行显示了由每个CPU的store（\cref{lst:memorder:Memory Misordering: Store-Buffering Litmus Test}的\clnref{st0,st1}）
 导致的状态变化。
-因为两个CPU的cache中都没有被store的变量，
-所以两个CPU都将它们的store记录在各自的store buffer中。
+因为两个CPU的缓存中都没有被store的变量，
+所以两个CPU都将它们的store记录在各自的存储缓冲区中。
 \end{fcvref}
 
 \QuickQuiz{
@@ -770,7 +763,7 @@ CPU~1在其cache中有\co{x0}，两个变量的值都为零。
 	的第2行中，\co{x0}和\co{x1}每个同时有两个值，即零和二。
 	这怎么可能工作？？？
 }\QuickQuizAnswer{
-	有一个底层的cache-coherence协议可以理顺这些事情，
+	有一个底层的缓存一致性协议可以理顺这些事情，
 	这在\cref{sec:app:whymb:Cache-Coherence Protocols}中讨论。
 	但如果你认为一个变量同时具有两个值很令人惊讶，
 	那就等到你看到\cref{sec:memorder:Variables With Multiple Values}吧！
@@ -778,33 +771,33 @@ CPU~1在其cache中有\co{x0}，两个变量的值都为零。
 
 \begin{fcvref}[ln:formal:C-SB+o-o+o-o:whole]
 第3行显示了两个load（\cref{lst:memorder:Memory Misordering: Store-Buffering Litmus Test}的\clnref{ld0,ld1}）。
-因为每个CPU加载的变量都在该CPU的cache中，
+因为每个CPU加载的变量都在该CPU的缓存中，
 每个load立即返回缓存的值，在两种情况下都是零。
 \end{fcvref}
 
 但CPU还没有完成：
-迟早，它们必须清空各自的store buffer。
-因为cache以被称为\emph{cacheline}的相对较大的块来移动数据，
-并且每个cacheline可以容纳多个变量，每个CPU必须将cacheline
-放入自己的cache中，以便更新该cacheline中与其store buffer中
-的变量对应的部分，同时不干扰cacheline的其他部分。
-每个CPU还必须确保该cacheline不存在于任何其他CPU的cache中，
-为此使用了read-invalidate操作。
-如第4行所示，在两个read-invalidate操作完成后，
-两个CPU交换了cacheline，因此CPU~0的cache现在包含\co{x0}，
-CPU~1的cache现在包含\co{x1}。
-一旦这两个变量到达它们的新位置，每个CPU就可以将其store buffer
+迟早，它们必须清空各自的存储缓冲区。
+因为缓存以被称为\emph{cache line}的相对较大的块来移动数据，
+并且每条cache line可以容纳多个变量，每个CPU必须将cache line
+放入自己的缓存中，以便更新该cache line中与其存储缓冲区中
+的变量对应的部分，同时不干扰cache line的其他部分。
+每个CPU还必须确保该cache line不存在于任何其他CPU的缓存中，
+为此使用了读-使无效操作。
+如第4行所示，在两个读-使无效操作完成后，
+两个CPU交换了cache line，因此CPU~0的缓存现在包含\co{x0}，
+CPU~1的缓存现在包含\co{x1}。
+一旦这两个变量到达它们的新位置，每个CPU就可以将其存储缓冲区
 刷入对应的\IX{cache line}，使每个变量具有如第5行所示的最终值。
 
 \QuickQuiz{
-	但是这些值不也需要从cache刷到主存吗？
+	但是这些值不也需要从缓存刷到主存吗？
 }\QuickQuizAnswer{
 	也许令人惊讶的是，不一定！
 	在某些系统上，如果这两个变量被频繁使用，
-	它们可能在CPU的cache之间来回弹跳，永远不会落到主存中。
+	它们可能在CPU的缓存之间来回弹跳，永远不会落到主存中。
 }\QuickQuizEnd
 
-总之，store buffer是CPU高效处理store指令所需的，
+总之，存储缓冲区是CPU高效处理store指令所需的，
 但它们可能导致反直觉的内存乱序。
 
 但如果你的算法确实需要其内存引用有序怎么办？
@@ -824,7 +817,7 @@ CPU~1的cache现在包含\co{x1}。
 \label{sec:memorder:How to Force Ordering?}
 
 事实证明，有编译器指令和同步原语（如锁和RCU）
-负责通过使用\emph{\IXBpl{memory barrier}}（内存屏障）
+负责通过使用\emph{内存屏障}（\IXBpl{memory barrier}）
 （例如Linux内核中的\co{smp_mb()}）来维持排序的假象。
 这些内存屏障可以是显式指令，如在\ARM、\Power{}、Itanium和Alpha上，
 也可以由其他指令隐含，如在x86上经常出现的情况。
@@ -835,7 +828,7 @@ CPU~1的cache现在包含\co{x1}。
 \begin{listing}
 \input{CodeSamples/formal/litmus/C-SB+o-mb-o+o-mb-o@whole.fcv}
 \caption{内存排序：
-			  Store-Buffering Litmus Test}
+			  存储缓冲石蕊测试}
 \label{lst:memorder:Memory Ordering: Store-Buffering Litmus Test}
 \end{listing}
 
@@ -845,7 +838,7 @@ CPU~1的cache现在包含\co{x1}。
 \cref{lst:memorder:Memory Ordering: Store-Buffering Litmus Test}
 (\path{C-SB+o-mb-o+o-mb-o.litmus})，
 它在\co{P0()}和\co{P1()}的store和load之间各放置了一个
-\co{smp_mb()} Linux内核\IXh{full}{memory barrier}（完整内存屏障），
+\co{smp_mb()}这一Linux内核完整内存屏障（\IXh{full}{memory barrier}），
 其他方面与\cref{lst:memorder:Memory Misordering: Store-Buffering Litmus Test}相同。
 % Test C-SB+o-mb-o+o-mb-o Allowed
 % Histogram (3 states)
@@ -870,30 +863,30 @@ CPU~1的cache现在包含\co{x1}。
 	\toprule
 	& \multicolumn{3}{c}{CPU 0} & \multicolumn{3}{c}{CPU 1} \\
 	\cmidrule(l){2-4} \cmidrule(l){5-7}
-	& Instruction & Store Buffer & Cache &
-		Instruction & Store Buffer & Cache \\
+	& 指令 & 存储缓冲区 & 缓存 &
+		指令 & 存储缓冲区 & 缓存 \\
 	\cmidrule{1-1} \cmidrule(l){2-4} \cmidrule(l){5-7}
-	1 & (Initial state) & & \tco{x1==0} &
-		(Initial state) & & \tco{x0==0} \\
+	1 & （初始状态） & & \tco{x1==0} &
+		（初始状态） & & \tco{x0==0} \\
 	2 & \tco{x0 = 2;} & \tco{x0==2} & \tco{x1==0} &
 		\tco{x1 = 2;} & \tco{x1==2} & \tco{x0==0} \\
 	3 & \tco{smp_mb();} & \tco{x0==2} & \tco{x1==0} &
 		\tco{smp_mb();} & \tco{x1==2} & \tco{x0==0} \\
-	4 & (Read-invalidate) & \tco{x0==2} & \tco{x0==0} &
-		(Read-invalidate) & \tco{x1==2} & \tco{x1==0} \\
-	5 & (Finish store) & & \tco{x0==2} &
-		(Finish store) & & \tco{x1==2} \\
+	4 & （读-使无效） & \tco{x0==2} & \tco{x0==0} &
+		（读-使无效） & \tco{x1==2} & \tco{x1==0} \\
+	5 & （完成store） & & \tco{x0==2} &
+		（完成store） & & \tco{x1==2} \\
 	6 & \tco{r2 = x1;} (2) & & \tco{x1==2} &
 		\tco{r2 = x0;} (2) & & \tco{x0==2} \\
 	\bottomrule
 \end{tabular}
 }
 \caption{内存排序：
-			  Store-Buffering事件序列}
+			  存储缓冲事件序列}
 \label{tab:memorder:Memory Ordering: Store-Buffering Sequence of Events}
 \end{table*}
 
-这些barrier对排序有深远的影响，
+这些屏障对排序有深远的影响，
 如\cref{tab:memorder:Memory Ordering: Store-Buffering Sequence of Events}所示。
 虽然前两行与\cref{tab:memorder:Memory Misordering: Store-Buffering Sequence of Events}相同，
 虽然第3行的\co{smp_mb()}指令本身不改变状态，
@@ -904,7 +897,7 @@ load（第6行）之前完成（第4行和第5行），
 注意变量\co{x0}和\co{x1}在第2行仍然各有多个值，
 然而，如前所述，\co{smp_mb()}调用最终把事情理顺了。
 
-虽然像\co{smp_mb()}这样的full barrier具有极强的
+虽然像\co{smp_mb()}这样的完整屏障具有极强的
 排序保证，但它们的强度以放弃硬件和编译器优化为高昂代价。
 很多情况可以用弱得多的排序保证来处理，
 这些保证使用便宜得多的内存排序指令，
@@ -917,23 +910,23 @@ load（第6行）之前完成（第4行和第5行），
 \rowcolors{7}{lightgray}{}
 \ebresizewidth{
 \begin{tabular}{lcccccccccccc}\toprule
-	& & \multicolumn{4}{c}{Prior Ordered Operation} &
-		\multicolumn{7}{c}{Subsequent Ordered Operation} \\
+	& & \multicolumn{4}{c}{先前的有序操作} &
+		\multicolumn{7}{c}{随后的有序操作} \\
 	\cmidrule(l){3-6} \cmidrule(l){7-13}
-	Operation Providing Ordering & C &
+	提供排序的操作 & C &
 		Self & R & W & RMW & Self & R & W & DR & DW & RMW & SV \\
 	\cmidrule(r){1-1} \cmidrule{2-2} \cmidrule(l){3-6} \cmidrule(l){7-13}
-	Store, for example, \tco{WRITE_ONCE()} &  &
+	store，例如\tco{WRITE_ONCE()} &  &
 		   Y &   &   &     &      &   &   &    &    &     &  Y \\
-	Load, for example, \tco{READ_ONCE()} &  &
+	load，例如\tco{READ_ONCE()} &  &
 		   Y &   &   &     &      &   &   &  Y &  Y &     &  Y \\
-	\tco{_relaxed()} RMW operation &  &
+	\tco{_relaxed()} RMW操作 &  &
 		   Y &   &   &     &      &   &   &  Y &  Y &     &  Y \\
 	\tco{*_dereference()} &  &
 		   Y &   &   &     &      &   &   &  Y &  Y &     &  Y \\
-	Successful \tco{*_acquire()} &   &
+	成功的\tco{*_acquire()} &   &
 		   R &   &   &     &      & Y & Y &  Y &  Y &   Y &  Y \\
-	Successful \tco{*_release()} & C &
+	成功的\tco{*_release()} & C &
 		     & Y & Y &   Y &    W &   &   &    &    &     &  Y \\
 	\tco{smp_rmb()} &   &
 		     & Y &   &   R &      & Y &   &  Y &    &   R &    \\
@@ -941,7 +934,7 @@ load（第6行）之前完成（第4行和第5行），
 		     &   & Y &   W &      &   & Y &    &  Y &   W &    \\
 	\tco{smp_mb()} and \tco{synchronize_rcu()} & CP &
 		     & Y & Y &   Y &      & Y & Y &  Y &  Y &   Y &    \\
-	Successful full-strength non-\tco{void} RMW & CP &
+	成功的全强度非\tco{void} RMW操作 & CP &
 		   Y & Y & Y &   Y &    Y & Y & Y &  Y &  Y &   Y &  Y \\
 	\tco{smp_mb__before_atomic()} & CP &
 		     & Y & Y &   Y &      & a & a & a  & a  &   Y &    \\
@@ -956,19 +949,18 @@ load（第6行）之前完成（第4行和第5行），
 \framebox[\width]{\footnotesize\setlength{\tabcolsep}{3pt}
 \rowcolors{1}{}{}
 \begin{tabular}{lrl}
-	Key:	& C: & Ordering is cumulative \\
-		& P: & Ordering propagates \\
-		& R: & Read, for example, \tco{READ_ONCE()}, or read portion of RMW \\
-		& W: & Write, for example, \tco{WRITE_ONCE()}, or write portion of RMW \\
-		& Y: & Provides the specified ordering \\
-		& a: & Provides specified ordering given intervening RMW atomic operation \\
-		& DR: & Dependent read (address dependency, \cref{sec:memorder:Address Dependencies}) \\
-		& DW: & Dependent write (address, data, or control dependency, \crefrange{sec:memorder:Address Dependencies}{sec:memorder:Control Dependencies}) \\
-		& RMW: & \IX{Atomic read-modify-write operation} \\
-		& Self: & Orders self, as opposed to accesses both before
-			  and after \\
-		& SV: & Orders later accesses to the same variable \\
-	\multicolumn{3}{l}{\emph{Applies to Linux kernel v4.15 and later.}} \\
+	图例：	& C: & 排序具有累积性 \\
+		& P: & 排序会传播 \\
+		& R: & 读，例如\tco{READ_ONCE()}，或 RMW 的读部分 \\
+		& W: & 写，例如\tco{WRITE_ONCE()}，或 RMW 的写部分 \\
+		& Y: & 提供指定的排序 \\
+		& a: & 在存在中间 RMW 原子操作时提供指定排序 \\
+		& DR: & 依赖读（地址依赖，\cref{sec:memorder:Address Dependencies}） \\
+		& DW: & 依赖写（地址、数据或控制依赖，\crefrange{sec:memorder:Address Dependencies}{sec:memorder:Control Dependencies}） \\
+		& RMW: & 原子读-修改-写操作（\IX{Atomic read-modify-write operation}） \\
+		& Self: & 对自身排序，而非对前后两侧的访问都排序 \\
+		& SV: & 对同一变量的后续访问排序 \\
+	\multicolumn{3}{l}{\emph{适用于Linux内核v4.15及更高版本。}} \\
 \end{tabular}
 }\OneColumnHSpace{-0.9in}
 }
@@ -979,35 +971,35 @@ load（第6行）之前完成（第4行和第5行），
 \Cref{tab:memorder:Linux-Kernel Memory-Ordering Cheat Sheet}
 提供了Linux内核排序原语及其保证的速查表。
 每一行对应一个原语或一类原语，它们可能提供也可能不提供排序，
-标记为``Prior Ordered Operation''和``Subsequent Ordered Operation''的列
+标记为``先前的有序操作''和``随后的有序操作''的列
 是可能（或可能不）被排序的操作。
 包含``Y''的单元格表示无条件提供排序，
 而其他字符表示仅部分或有条件地提供排序。
 空白单元格表示不提供排序。
 
-``Store''行也涵盖了\IXalt{atomic RMW operation}{atomic read-modify-write operation}的store部分。
-此外，``Load''行涵盖了成功的返回值的\co{_relaxed()} RMW原子操作
-的load部分，尽管组合的``\co{_relaxed()} RMW operation''行
+``store''行也涵盖了\IXalt{原子RMW操作}{atomic read-modify-write operation}的store部分。
+此外，``load''行涵盖了成功的返回值的\co{_relaxed()} RMW原子操作
+的load部分，尽管组合的``\co{_relaxed()} RMW操作''行
 在返回值的情况下提供了方便的组合参考。
 执行不成功的返回值原子RMW操作的CPU必须
-从所有其他CPU的cache中使相应变量无效。
+从所有其他CPU的缓存中使相应变量无效。
 因此，不成功的返回值原子RMW操作具有store的许多属性，
-这意味着``\co{_relaxed()} RMW operation''行也适用于
+这意味着``\co{_relaxed()} RMW操作''行也适用于
 不成功的返回值原子RMW操作。
 
 \co{*_acquire}行涵盖\co{smp_load_acquire()}、
 \co{cmpxchg_acquire()}、\co{xchg_acquire()}等；\co{*_release}行涵盖
 \co{smp_store_release()}、\co{rcu_assign_pointer()}、
 \co{cmpxchg_release()}、\co{xchg_release()}等；
-``Successful full-strength non-\co{void} RMW''行涵盖
+``成功的全强度非\co{void} RMW操作''行涵盖
 \co{atomic_add_return()}、\co{atomic_add_unless()}、
 \co{atomic_dec_and_test()}、\co{cmpxchg()}、\co{xchg()}等。
-``Successful''限定符适用于诸如\co{atomic_add_unless()}、
+``成功''限定符适用于诸如\co{atomic_add_unless()}、
 \co{cmpxchg_acquire()}和\co{cmpxchg_release()}等原语，
 当它们指示失败时对内存或排序没有任何影响，
-如前面的``\co{_relaxed()} RMW operation''行所示。
+如前面的``\co{_relaxed()} RMW操作''行所示。
 
-列``C''表示cumulativity和propagation，
+列``C''表示累积性和传播性，
 如\cref{sec:memorder:Cumulativity,%
 sec:memorder:Propagation}中所解释的。
 在此期间，当最多涉及两个线程时，通常可以忽略此列。
@@ -1029,63 +1021,63 @@ sec:memorder:Propagation}中所解释的。
 	和CPU不会进行用户可见的推测性store，
 	因此任何地址、数据或执行依赖于先前load的store
 	保证在该load完成之后发生。
-	然而，这个保证假设这些dependency已经被仔细构建，
+	然而，这个保证假设这些依赖关系已经被仔细构建，
 	如\cref{sec:memorder:Address- and Data-Dependency Difficulties,%
 	sec:memorder:Control-Dependency Calamities}中所述。
 
-	``\co{_relaxed()} RMW operation''行捕获了这样一个事实：
+	``\co{_relaxed()} RMW操作''行捕获了这样一个事实：
 	返回值的\co{_relaxed()} RMW执行了一个load和一个store，
 	它们分别与\co{READ_ONCE()}和\co{WRITE_ONCE()}一样好。
 
 	\co{*_dereference()}行捕获了\co{rcu_dereference()}及其同族
-	提供的地址和数据dependency排序。
-	同样，这些dependency必须被仔细构建，
+	提供的地址和数据依赖关系排序。
+	同样，这些依赖关系必须被仔细构建，
 	如\cref{sec:memorder:Address- and Data-Dependency Difficulties}中所述。
 
-	``Successful \co{*_acquire()}''行捕获了这样一个事实：
-	许多CPU具有load和原子RMW指令的特殊``acquire''形式，
-	而许多其他CPU具有轻量级memory-barrier指令，
+	``成功的\co{*_acquire()}''行捕获了这样一个事实：
+	许多CPU具有load和原子RMW指令的特殊``获取''形式，
+	而许多其他CPU具有轻量级内存屏障指令，
 	可以对先前的load相对于后续的load和store进行排序。
 
-	``Successful \co{*_release()}''行捕获了这样一个事实：
-	许多CPU具有store和原子RMW指令的特殊``release''形式，
-	而许多其他CPU具有轻量级memory-barrier指令，
+	``成功的\co{*_release()}''行捕获了这样一个事实：
+	许多CPU具有store和原子RMW指令的特殊``释放''形式，
+	而许多其他CPU具有轻量级内存屏障指令，
 	可以对先前的load和store相对于后续的store进行排序。
 
-	\co{smp_rmb()}行捕获了许多CPU具有轻量级memory-barrier指令
+	\co{smp_rmb()}行捕获了许多CPU具有轻量级内存屏障指令
 	的事实，这些指令对先前的load相对于后续的load进行排序。
 	类似地，
-	\co{smp_wmb()}行捕获了许多CPU具有轻量级memory-barrier指令
+	\co{smp_wmb()}行捕获了许多CPU具有轻量级内存屏障指令
 	的事实，这些指令对先前的store相对于后续的store进行排序。
 
 	到目前为止，所有排序操作都不要求先前的store
 	相对于后续的load进行排序，这意味着这些操作
-	不需要干扰store buffer，而store buffer的主要目的
+	不需要干扰存储缓冲区，而存储缓冲区的主要目的
 	实际上就是将先前的store相对于后续的load进行重排。
-	这些操作的轻量级性质正是由于它们不干扰store buffer的策略。
-	然而，如前所述，有时有必要干扰store buffer
+	这些操作的轻量级性质正是由于它们不干扰存储缓冲区的策略。
+	然而，如前所述，有时有必要干扰存储缓冲区
 	以防止先前的store相对于后续的load被重排，
 	这就引出了此表中的其余行。
 
-	\co{smp_mb()}行对应于大多数平台上可用的\IXh{full}{memory barrier}，
-	Itanium是证明规则的例外。
+	\co{smp_mb()}行对应于大多数平台上可用的完整内存屏障（\IXh{full}{memory barrier}），
+	Itanium是证明这一规则的例外。
 	然而，即使在Itanium上，\co{smp_mb()}也提供了
 	相对于\co{READ_ONCE()}和\co{WRITE_ONCE()}的完全排序，
 	如\cref{sec:memorder:Itanium}中所讨论的。
 
-	``Successful full-strength non-\co{void} RMW''行捕获了
+	``成功的全强度非\co{void} RMW操作''行捕获了
 	在某些平台上（如x86）原子RMW指令在前后都提供完全排序的事实。
-	因此Linux内核要求全强度non-\co{void}
+	因此Linux内核要求全强度非\co{void}
 	原子RMW操作在这些操作成功的情况下提供完全排序。
 	（全强度原子RMW操作的名称不以
 	\co{_relaxed}、\co{_acquire}或\co{_release}结尾。）
 	如前所述，这些操作不成功的情况
-	由``\co{_relaxed()} RMW operation''行涵盖。
+	由``\co{_relaxed()} RMW操作''行涵盖。
 
 	然而，Linux内核不要求\co{void}
 	或\co{_relaxed()}原子RMW操作提供任何排序，
 	典型的例子是\co{atomic_inc()}。
-	因此，这些操作以及失败的non-\co{void}
+	因此，这些操作以及失败的非\co{void}
 	原子RMW操作可以在前面加上\co{smp_mb__before_atomic()}，
 	在后面加上\co{smp_mb__after_atomic()}，
 	以为前后的所有访问提供完全排序。
@@ -1136,7 +1128,7 @@ sec:memorder:Propagation}中所解释的。
 \subsection{基本经验法则}
 \label{sec:memorder:Basic Rules of Thumb}
 
-本节提出了一些对许多情况"足够好"的基本经验法则。
+本节提出了一些对许多情况``足够好''的基本经验法则。
 事实上，你可以编写大量具有优异性能和可扩展性的
 并发代码，而只需要这些经验法则。
 更复杂的经验法则将在以下章节中提出：
@@ -1169,8 +1161,8 @@ sec:memorder:Propagation}中所解释的。
 
 另一方面，因为处理程序在被中断线程的上下文中执行，
 用于同步处理程序和线程之间通信的内存排序可以非常轻量级。
-例如，acquire load的对应物是\co{READ_ONCE()}
-后跟\co{barrier()}编译器指令，release store的对应物是
+例如，获取加载（acquire load）的对应物是\co{READ_ONCE()}
+后跟\co{barrier()}编译器指令，释放存储（release store）的对应物是
 \co{barrier()}后跟\co{WRITE_ONCE()}。
 完整内存屏障的对应物是\co{barrier()}。
 最后，在线程中禁用中断或信号（视情况而定）可以排除处理程序。
@@ -1181,7 +1173,7 @@ sec:memorder:Propagation}中所解释的。
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{memorder/memorybarrier}}
-\caption{内存屏障提供条件性的 If-Then 排序}
+\caption{内存屏障提供条件性的 if-then 排序}
 \label{fig:memorder:Memory Barriers Provide Conditional If-Then Ordering}
 \end{figure}
 
@@ -1205,7 +1197,7 @@ sec:memorder:Propagation}中所解释的。
 \begin{fcvref}[ln:formal:C-SB+o-mb-o+o-mb-o:whole]
 \Cref{lst:memorder:Memory Ordering: Store-Buffering Litmus Test}
 就是一个很好的例子。
-\clnref{P0:mb,P1:mb}上的\co{smp_mb()}作为barrier，
+\clnref{P0:mb,P1:mb}上的\co{smp_mb()}作为屏障，
 \clnref{P0:st}上对\co{x0}的store作为X0，\clnref{P0:ld}上
 从\co{x1}的load作为Y0，\clnref{P1:st}上对\co{x1}的store作为Y1，
 \clnref{P1:ld}上从\co{x0}的load作为X1。
@@ -1229,7 +1221,7 @@ if-then规则随后将声明\clnref{P1:ld}上从\co{x0}的load
 如果你仔细地排序了一个线程中的操作，但在另一个
 线程中没有这样做，那么就没有排序。
 两个线程都必须提供排序才能使if-then规则适用。\footnote{
-	在\cref{sec:memorder:Propagation}中，配对将被推广为cycle。}
+	在\cref{sec:memorder:Propagation}中，配对将被推广为环。}
 
 \paragraph{排序操作几乎从不加速执行。}
 如果你发现自己想添加一个内存屏障来尝试
@@ -1244,9 +1236,9 @@ if-then规则随后将声明\clnref{P1:ld}上从\co{x0}的load
 或者在你未来的系统上也是如此。
 
 \paragraph{排序操作不是魔法。}
-当你的程序由于某些\IX{race condition}而失败时，
-通常会想扔几个内存排序操作来
-试图将bug屏障出去。
+当你的程序由于某些\IXalt{竞态条件}{race condition}而失败时，
+通常会想扔进几个内存排序操作来
+试图用内存屏障把bug挡在外面。
 一个好得多的反应是以精心设计的方式
 使用更高层次的原语。
 在并发编程中，通过设计消除bug几乎总是
@@ -1255,12 +1247,12 @@ if-then规则随后将声明\clnref{P1:ld}上从\co{x0}的load
 \paragraph{这些只是粗略的经验法则。}
 虽然这些经验法则涵盖了实际实践中看到的绝大多数情况，
 但与任何一组经验法则一样，它们确实有其局限性。
-下一节将通过引入技巧和陷阱litmus test来展示这些
-局限性，这些test旨在冒犯你的直觉
+下一节将通过引入技巧和陷阱石蕊测试来展示这些
+局限性，这些测试旨在冒犯你的直觉
 同时增加你的理解。
-这些litmus test还将阐明
+这些石蕊测试还将阐明
 \cref{tab:memorder:Linux-Kernel Memory-Ordering Cheat Sheet}中所示的
-Linux内核内存排序速查表中表示的许多概念，
+Linux内核内存排序速查表所表示的许多概念，
 并且可以在适当的工具支持下自动分析~\cite{Alglave:2018:FSC:3173162.3177156}。
 \Cref{sec:memorder:Memory-Model Intuitions}将回到这个速查表，
 根据从所有中间的技巧和陷阱中学到的知识，
@@ -1269,13 +1261,13 @@ Linux内核内存排序速查表中表示的许多概念，
 \QuickQuiz{
 	等等！！！
 	我在哪里能找到自动分析
-	litmus test的工具？？？
+	石蕊测试的工具？？？
 }\QuickQuizAnswer{
 	获取v4.17（或更高版本）的Linux内核源代码，
 	然后按照\path{tools/memory-model/README}中的说明
 	安装所需的工具。
 	然后按照进一步的说明在你选择的
-	litmus test上运行这些工具。
+	石蕊测试上运行这些工具。
 }\QuickQuizEnd
 
 \section{技巧与陷阱}
@@ -1305,7 +1297,7 @@ Linux内核内存排序速查表中表示的许多概念，
 
 自然而然地会认为变量以明确定义的全局顺序
 接受一系列明确定义的值。
-不幸的是，旅程的下一站要对这个令人安慰的假象说"再见"。
+不幸的是，旅程的下一站要对这个令人安慰的假象说``再见''。
 希望你在看到\cref{tab:memorder:Memory Misordering: Store-Buffering Sequence of Events,%
 tab:memorder:Memory Ordering: Store-Buffering Sequence of Events}的第2行时
 已经开始说``再见''了，如果是这样，本节的目的是进一步强调这一点。
@@ -1362,7 +1354,7 @@ while (state.variable == mycpu) {	\lnlbl[loop:b]
 该系统有8个核心，每个核心包含一对硬件线程。
 CPU~1、2、3和~4记录了值，而CPU~0控制测试。
 时间基准计数器周期约为5.32\,ns，足够精细
-以允许观察中间cache状态。
+以允许观察中间缓存状态。
 
 \begin{figure}
 \centering
@@ -1401,12 +1393,12 @@ CPU~4认为值为``4''持续了将近500\,ns。
 	而CPU~1和~4要花这么长时间才跟上来？
 }\QuickQuizAnswerE{
 	CPU~2和~3是同一核心上的一对硬件线程，
-	共享相同的cache层次结构，因此通信延迟非常低。
+	共享相同的缓存层次结构，因此通信延迟非常低。
 	这是\IXacr{numa}，或者更准确地说，是\IXacr{nuca}效应。
 
 	这引出了一个问题：为什么CPU~2和~3根本会不一致。
-	一个可能的原因是它们各自可能除了较大的共享cache外
-	还有少量的私有cache。
+	一个可能的原因是它们各自可能除了较大的共享缓存外
+	还有少量的私有缓存。
 	另一个可能的原因是指令重排序，考虑到不一致仅持续了
 	短暂的10纳秒，以及代码片段中完全缺乏内存排序操作。
 }\QuickQuizEndE
@@ -1529,7 +1521,8 @@ store和load针对不同的变量时。
 \begin{fcvref}[ln:formal:C-MP+o-wmb-o+o-rmb-o:whole]
 因此，依赖于有序load的可移植代码必须
 添加显式排序，例如\cref{lst:memorder:Enforcing Order of Message-Passing Litmus Test}
-(\path{C-MP+o-wmb-o+o-rmb-o.litmus})中的\clnref{rmb}，
+(\path{C-MP+o-wmb-o+o-rmb-o.litmus})中\clnref{rmb}上所示的
+\co{smp_rmb()}，
 这阻止了\co{exists}子句被触发。
 \end{fcvref}
 
@@ -1562,7 +1555,7 @@ store和load针对不同的变量时。
 \begin{fcvref}[ln:formal:C-LB+o-r+a-o:whole]
 虽然实际硬件很少表现出这种
 重排~\cite{LucMaranget2017aarch64}，
-但一种可能希望这样做的情况是当load未命中cache，
+但一种可能希望这样做的情况是当load未命中缓存，
 store buffer几乎已满，而后续store的cacheline已经在手边时。
 因此，可移植代码必须强制任何所需的排序，例如
 \cref{lst:memorder:Enforcing Ordering of Load-Buffering Litmus Test}
@@ -1610,7 +1603,7 @@ store buffer几乎已满，而后续store的cacheline已经在手边时。
 	例如小型嵌入式系统和GPGPU。
 
 	鉴于load-to-store重排在常见计算机系统上不可能发生，
-	为什么硬件memory model继续允许它？
+	为什么硬件内存模型继续允许它？
 	只有CPU架构师才确切知道，但以下是一些可能的原因：
 
 	\begin{enumerate}
@@ -1669,19 +1662,19 @@ store buffer几乎已满，而后续store的cacheline已经在手边时。
 \subsection{地址依赖}
 \label{sec:memorder:Address Dependencies}
 
-\emph{\IXBh{address}{dependency}}发生在一个load指令返回的值
+\emph{\IXBalth{地址依赖}{address}{dependency}}发生在一个load指令返回的值
 被用于计算后续内存引用指令所使用的地址时。
 这意味着在单线程代码中用于遍历链式数据结构的完全相同的指令序列
 在并发代码中提供了弱但极其有用的排序。
 
 \QuickQuiz{
-	address dependency必须以load指令开始吗？
+	地址依赖必须以load指令开始吗？
 	为什么不能是像\co{xchg_relaxed()}这样也从内存加载值的东西？
 }\QuickQuizAnswer{
-	是的，几乎任何从内存load值的指令都可以开始一个address dependency，
+	是的，几乎任何从内存load值的指令都可以开始一个地址依赖，
 	包括某些原子操作如\co{xchg_relaxed()}。
 	\cref{sec:memorder:Control Dependencies,sec:memorder:Data Dependencies}中
-	讨论的control和data dependency也是如此。
+	讨论的control和数据依赖也是如此。
 
 	然而，在所有三种情况下，如果你打算用原子操作开始你的dependency，
 	通常更方便和更易维护的做法是使用具有acquire语义的原子操作，
@@ -1691,7 +1684,7 @@ store buffer几乎已满，而后续store的cacheline已经在手边时。
 
 \begin{listing}
 \input{CodeSamples/formal/litmus/C-MP+o-wmb-o+o-addr-o@whole.fcv}
-\caption{消息传递Address Dependency Litmus Test（v4.15之前无排序）}
+\caption{消息传递地址依赖 Litmus Test（v4.15之前无排序）}
 \label{lst:memorder:Message-Passing Address-Dependency Litmus Test (No Ordering Before v4.15)}
 \end{listing}
 
@@ -1707,13 +1700,13 @@ store buffer几乎已满，而后续store的cacheline已经在手边时。
 \co{P1()}获取头指针\co{x1}（\clnref{P1:x1}），
 然后load被引用的值（\clnref{P1:ref}）。
 因此从\clnref{P1:x1}上的load到\clnref{P1:ref}上的load
-存在一个address dependency。
+存在一个地址依赖。
 在这种情况下，\clnref{P1:x1}返回的值恰好是
 \clnref{P1:ref}使用的地址，但许多变体是可能的，
 \end{fcvref}
 包括使用C语言\co{->}运算符的字段访问、
 加法、减法和数组索引。\footnote{
-	但请注意，在Linux内核中，address dependency必须通过
+	但请注意，在Linux内核中，地址依赖必须通过
 	指向数组的指针传递，而不是通过数组索引。}
 
 \begin{fcvref}[ln:formal:C-MP+o-wmb-o+o-addr-o:whole]
@@ -1753,7 +1746,7 @@ P1(int** x1) {
 exists (1:r2=x0 /\ 1:r3=1)
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{强制消息传递Address Dependency Litmus Test的排序（v4.15之前）}
+\caption{强制消息传递地址依赖 Litmus Test的排序（v4.15之前）}
 \label{lst:memorder:Enforced Ordering of Message-Passing Address-Dependency Litmus Test (Before v4.15)}
 \end{listing}
 
@@ -1809,14 +1802,14 @@ exists (1:r2=x0 /\ 1:r3=1)
 	\begin{fcvref}[ln:memorder:Enforced Ordering of Message-Passing Address-Dependency Litmus Test (Before v4.15)]
 	TSO平台对除先前store与后续load之外的所有内存引用对进行排序。
 	因为\cref{lst:memorder:Enforced Ordering of Message-Passing Address-Dependency Litmus Test (Before v4.15)}的
-	\clnref{deref,read}上的address dependency是一个load后跟另一个load，
-	所以TSO平台保留了这个address dependency。
+	\clnref{deref,read}上的地址依赖是一个load后跟另一个load，
+	所以TSO平台保留了这个地址依赖。
 	\end{fcvref}
 	\begin{fcvref}[ln:formal:C-S+o-wmb-o+o-addr-o:whole]
 	它们也保留了\cref{lst:memorder:S Address-Dependency Litmus Test}的
-	\clnref{P1:x1,P1:r2}上的address dependency，
+	\clnref{P1:x1,P1:r2}上的地址依赖，
 	因为这是一个load后跟一个store。
-	因为address dependency必须从load开始，
+	因为地址依赖必须从load开始，
 	TSO平台隐式但完全地尊重它们，不考虑编译器优化，
 	因此需要\co{READ_ONCE()}。
 	\end{fcvref}
@@ -1824,28 +1817,28 @@ exists (1:r2=x0 /\ 1:r3=1)
 	弱序平台不一定维护无关访问的排序。
 	然而，\cref{lst:memorder:Enforced Ordering of Message-Passing Address-Dependency Litmus Test (Before v4.15),%
 	lst:memorder:S Address-Dependency Litmus Test}中的
-	address dependency并非无关的：
-	存在一个address dependency。
+	地址依赖并非无关的：
+	存在一个地址依赖。
 	硬件跟踪dependency并维护所需的排序。
 
 	\begin{fcvref}[ln:memorder:Enforced Ordering of Message-Passing Address-Dependency Litmus Test (Before v4.15)]
 	对于弱序平台，这条规则有一个（著名的）例外，
-	那就是DEC Alpha对于load-to-load address dependency的情况。
+	那就是DEC Alpha对于load-to-load 地址依赖的情况。
 	这就是为什么在v4.15之前的Linux内核中，DEC Alpha
 	需要现已过时的\apikh{lockless_dereference()}在
 	\cref{lst:memorder:Enforced Ordering of Message-Passing Address-Dependency Litmus Test (Before v4.15)}的
 	\clnref{deref}上为其提供的显式内存屏障。
 	\end{fcvref}
 	\begin{fcvref}[ln:formal:C-S+o-wmb-o+o-addr-o:whole]
-	然而，DEC Alpha确实跟踪load-to-store address dependency，
+	然而，DEC Alpha确实跟踪load-to-store 地址依赖，
 	这就是为什么\cref{lst:memorder:S Address-Dependency Litmus Test}的
 	\clnref{P1:x1}不需要\co{lockless_dereference()}，
 	即使在v4.15之前的Linux内核中。
 	\end{fcvref}
 
-	总结一下，当前平台要么隐式地尊重address dependency，
+	总结一下，当前平台要么隐式地尊重地址依赖，
 	如TSO平台（x86、大型机、SPARC等），
-	要么具有address dependency的硬件跟踪
+	要么具有地址依赖的硬件跟踪
 	（\ARM、PowerPC、MIPS等），要么具有所需的内存屏障
 	（由\co{READ_ONCE()}提供，DEC Alpha在Linux内核v4.15及更高版本上），
 	或者由\co{rcu_dereference()}提供
@@ -1875,20 +1868,20 @@ exists (1:r2=x0 /\ 1:r3=1)
 }\QuickQuizEndE
 }
 
-然而，重要的是要注意address dependency可能是脆弱的，
+然而，重要的是要注意地址依赖可能是脆弱的，
 容易被编译器优化破坏，
 如\cref{sec:memorder:Address- and Data-Dependency Difficulties}中所讨论的。
 
 \subsection{数据依赖}
 \label{sec:memorder:Data Dependencies}
 
-\emph{\IXBh{data}{dependency}}发生在load指令返回的值
+\emph{\IXBalth{数据依赖}{data}{dependency}}发生在load指令返回的值
 被用于计算后续store指令所存储的数据时。
 注意上面的``数据''：
 如果load返回的值被用于计算后续store指令使用的地址，
-那将是address dependency，
+那将是地址依赖，
 已在\cref{sec:memorder:Address Dependencies}中介绍。
-然而，data dependency的存在意味着
+然而，数据依赖的存在意味着
 在单线程代码中用于更新链式数据结构的完全相同的指令序列
 在并发代码中提供了弱但极其有用的排序。
 
@@ -1903,18 +1896,18 @@ exists (1:r2=x0 /\ 1:r3=1)
 (\path{C-LB+o-r+o-data-o.litmus})
 类似于\cref{lst:memorder:Enforcing Ordering of Load-Buffering Litmus Test}，
 不同之处在于\co{P1()}在\clnref{ld,st}之间的排序
-不是由\IX{acquire load}强制的，而是由data dependency强制的：
+不是由\IXalt{获取加载}{acquire load}强制的，而是由数据依赖强制的：
 \clnref{ld}load的值就是\clnref{st}所store的值。
-这个data dependency提供的排序足以阻止\co{exists}子句被触发。
+这个数据依赖提供的排序足以阻止\co{exists}子句被触发。
 \end{fcvref}
 
-与address dependency一样，data dependency是脆弱的，
+与地址依赖一样，数据依赖是脆弱的，
 容易被编译器优化破坏，
 如\cref{sec:memorder:Address- and Data-Dependency Difficulties}中所讨论的。
-事实上，data dependency可能比address dependency更加脆弱。
-其原因是address dependency通常涉及指针值。
+事实上，数据依赖可能比地址依赖更加脆弱。
+其原因是地址依赖通常涉及指针值。
 相比之下，如\cref{lst:memorder:Load-Buffering Data-Dependency Litmus Test}所示，
-通过整数值传递data dependency很有诱惑力，
+通过整数值传递数据依赖很有诱惑力，
 但编译器有更大的自由将其优化到不存在。
 举一个例子，如果load的整数乘以常量零，
 编译器会知道结果为零，因此可以用常量零替代load的值，
@@ -1927,32 +1920,32 @@ exists (1:r2=x0 /\ 1:r3=1)
 	\Clnref{ld}使用了\co{READ_ONCE()}，
 	它将load标记为volatile，
 	这意味着即使值后来乘以零，编译器也绝对必须生成load指令。
-	那么编译器怎么可能破坏这个data dependency？
+	那么编译器怎么可能破坏这个数据依赖？
 	\end{fcvref}
 }\QuickQuizAnswer{
 	是的，编译器绝对必须为volatile load生成一条load指令。
 	但如果你将加载的值乘以零，编译器完全有权
 	用常量零替换乘法的结果，这将在许多平台上
-	破坏data dependency。
+	破坏数据依赖。
 
 	更糟的是，如果依赖的store不使用\co{WRITE_ONCE()}，
 	编译器可以将其提升到load之上，这甚至会导致
 	TSO平台也无法提供排序。
 }\QuickQuizEnd
 
-简而言之，只有当你阻止编译器破坏data dependency时，
+简而言之，只有当你阻止编译器破坏数据依赖时，
 你才能依赖它们。
 
 \subsection{控制依赖}
 \label{sec:memorder:Control Dependencies}
 
-\emph{\IXBh{control}{dependency}}发生在load指令返回的值
+\emph{\IXBalth{控制依赖}{control}{dependency}}发生在load指令返回的值
 被测试以确定后续store指令是否执行时。
 换句话说，一个简单的条件分支或条件移动指令
-可以充当弱但低开销的memory-barrier指令。
+可以充当弱但低开销的内存屏障指令。
 然而，请注意``后续store指令''：
 虽然所有平台都尊重load-to-store dependency，
-但许多平台\emph{不}尊重load-to-load control dependency。
+但许多平台\emph{不}尊重load-to-load 控制依赖。
 
 \begin{listing}
 \input{CodeSamples/formal/litmus/C-LB+o-r+o-ctrl-o@whole.fcv}
@@ -1963,37 +1956,36 @@ exists (1:r2=x0 /\ 1:r3=1)
 \begin{fcvref}[ln:formal:C-LB+o-r+o-ctrl-o:whole]
 \Cref{lst:memorder:Load-Buffering Control-Dependency Litmus Test}
 (\path{C-LB+o-r+o-ctrl-o.litmus})
-展示了另一个load-buffering示例，这次使用control
-dependency（\clnref{if}）来排序\clnref{ld}上的load和
+展示了另一个load-buffering示例，这次使用控制依赖（\clnref{if}）来排序\clnref{ld}上的load和
 \clnref{st}上的store。
 排序足以阻止\co{exists}被触发。
 \end{fcvref}
 
-然而，control dependency比data dependency更容易被优化到不存在，
+然而，控制依赖比数据依赖更容易被优化到不存在，
 \cref{sec:memorder:Control-Dependency Calamities}
-描述了为防止编译器破坏你的control dependency
+描述了为防止编译器破坏你的控制依赖
 而必须遵循的一些规则。
 
 \begin{listing}
 \input{CodeSamples/formal/litmus/C-MP+o-r+o-ctrl-o@whole.fcv}
-\caption{消息传递Control Dependency Litmus Test（无排序）}
+\caption{消息传递控制依赖 Litmus Test（无排序）}
 \label{lst:memorder:Message-Passing Control-Dependency Litmus Test (No Ordering)}
 \end{listing}
 
 \begin{fcvref}[ln:formal:C-MP+o-r+o-ctrl-o:whole]
-值得重申的是，control dependency仅提供从load到store的排序。
+值得重申的是，控制依赖仅提供从load到store的排序。
 因此，\cref{lst:memorder:Message-Passing Control-Dependency Litmus Test (No Ordering)}
 (\path{C-MP+o-r+o-ctrl-o.litmus})的
-\clnrefrange{ld1}{ld2}上显示的load-to-load control dependency
+\clnrefrange{ld1}{ld2}上显示的load-to-load 控制依赖
 \emph{不}提供排序，因此\emph{不能}
 阻止\co{exists}子句被触发。
 \end{fcvref}
 
-总之，control dependency可以很有用，但它们是高维护成本的项目。
+总之，控制依赖可以很有用，但它们是高维护成本的项目。
 因此，你应该仅在性能考虑不允许其他解决方案时才使用它们。
 
 \QuickQuiz{
-	如果control dependency被语言标准强制要求，
+	如果控制依赖被语言标准强制要求，
 	它们不会更加健壮吗？？？
 }\QuickQuizAnswer{
 	当然会！
@@ -2003,9 +1995,9 @@ dependency（\clnref{if}）来排序\clnref{ld}上的load和
 \subsection{缓存一致性}
 \label{sec:memorder:Cache Coherence}
 
-在cache-coherent平台上，所有CPU对给定变量的load和store顺序达成一致。
+在 cache-coherent 平台上，所有CPU对给定变量的load和store顺序达成一致。
 幸运的是，当使用\co{READ_ONCE()}和\co{WRITE_ONCE()}时，
-几乎所有平台都是cache-coherent的，
+几乎所有平台都是 cache-coherent 的，
 如\cref{tab:memorder:Linux-Kernel Memory-Ordering Cheat Sheet}中
 速查表的``SV''列所示。
 不幸的是，这个属性太受欢迎了，以至于被命名了多次，
@@ -2014,7 +2006,7 @@ dependency（\clnref{if}）来排序\clnref{ld}上的load和
 ``single-copy atomic''~\cite{Stone:1995:SP:623262.623912}
 和简单的``coherence''~\cite{JadeAlglave2011ppcmem}
 都有使用。
-本书使用``\IX{cache coherence}''和``coherence''互换使用，
+本书使用``\IXalt{缓存一致性}{cache coherence}''和``coherence''互换使用，
 而不是通过为这个概念发明另一个术语来进一步增加混乱。
 
 \begin{listing}
@@ -2026,7 +2018,7 @@ dependency（\clnref{if}）来排序\clnref{ld}上的load和
 \begin{fcvref}[ln:formal:C-CCIRIW+o+o+o-o+o-o:whole]
 \Cref{lst:memorder:Cache-Coherent IRIW Litmus Test}
 (\path{C-CCIRIW+o+o+o-o+o-o.litmus})
-展示了一个测试cache coherence的litmus test，
+展示了一个测试缓存一致性的litmus test，
 其中``IRIW''代表
 即``independent reads of independent writes''。
 因为这个litmus test只使用了一个变量，
@@ -2081,9 +2073,9 @@ dependency（\clnref{if}）来排序\clnref{ld}上的load和
 所示的单总线架构。
 如果每个store都导致总线上的一个消息，并且总线一次只能容纳一个store，
 那么任何一对CPU都会就它们观察到的所有store的顺序达成一致。
-不幸的是，如图所示构建一个没有store buffer甚至cache的计算机系统
+不幸的是，如图所示构建一个没有store buffer甚至缓存的计算机系统
 会导致极其缓慢的计算。
-大多数有兴趣提供\IXBalt{multicopy atomicity}{multi-copy atomic}的CPU厂商
+大多数有兴趣提供\IXBalt{多副本原子性}{multi-copy atomic}的CPU厂商
 因此转而提供略弱的
 \emph{other-multicopy atomicity}~\cite[Section B2.3]{ARMv8A:2017}，
 它将执行给定store的CPU从所有CPU必须就所有store的顺序达成一致的要求中排除。\footnote{
@@ -2095,7 +2087,7 @@ dependency（\clnref{if}）来排序\clnref{ld}上的load和
 	\cref{tab:memorder:Summary of Memory Ordering}。}
 这意味着如果只有一部分CPU在执行store，
 其他CPU将就store的顺序达成一致，因此在
-``\IXBalthy{other-multicopy atomicity}{other-}{multi-copy atomic}''中有``other''。
+``\IXBalthy{其他多副本原子性}{other-}{multi-copy atomic}''中有``other''。
 与multicopy-atomic平台不同，在other-multicopy-atomic平台中，
 执行store的CPU被允许提前观察到自己的store，
 这允许其后续的load直接从store buffer获取新存储的值，
@@ -2129,12 +2121,12 @@ dependency（\clnref{if}）来排序\clnref{ld}上的load和
 	\end{fcvref}
 
 	相反，在other-multicopy-atomic平台上，\co{P0()}可能提前看到自己的store，
-	因此从\co{P1()}的角度来看，两个store的可见顺序没有约束，
+	因此对来自\co{P0()}的两个store的可见顺序没有约束，
 	这反过来允许\co{exists}子句触发。
 }\QuickQuizEnd
 
 也许终有一天所有平台都会提供某种形式的multi-copy atomicity，但
-目前，\IXalthy{non-multicopy-atomic}{non-}{multi-copy atomic}
+目前，\IXalthy{非多副本原子}{non-}{multi-copy atomic}
 平台确实存在，因此软件必须应对它们。
 
 \begin{listing}
@@ -2151,9 +2143,9 @@ dependency（\clnref{if}）来排序\clnref{ld}上的load和
 相反，在non-multicopy-atomic平台上，
 尽管\co{P1()}的访问由数据依赖排序，\co{P2()}的访问由\co{smp_rmb()}排序，
 这个\co{exists}子句仍然可以触发。
-回想一下，多副本原子性的定义要求所有thread就store的顺序达成一致，
-这可以理解为所有store同时到达所有thread。
-因此，non-multicopy-atomic平台可能让一个store在不同时间到达不同的thread。
+回想一下，多副本原子性的定义要求所有线程就store的顺序达成一致，
+这可以理解为所有store同时到达所有线程。
+因此，non-multicopy-atomic平台可能让一个store在不同时间到达不同的线程。
 特别是，\co{P0()}的store可能在到达\co{P2()}之前很久就到达了\co{P1()}，
 这就提出了一种可能性：\co{P1()}的store可能在\co{P0()}的store之前到达\co{P2()}。
 \end{fcvref}
@@ -2178,7 +2170,7 @@ line}将这个新值传递给它们。
 \QuickQuiz{
 	那么谁会\emph{想到}设计一个带有共享store buffer的系统呢？？？
 }\QuickQuizAnswer{
-	事实上，对于任何每个核心具有多个硬件thread的系统来说，
+	事实上，对于任何每个核心具有多个硬件线程的系统来说，
 	这是一种非常自然的设计。
 	当然，是从硬件的角度来看自然的！
 }\QuickQuizEnd
@@ -2193,30 +2185,30 @@ line}将这个新值传递给它们。
 	& \multicolumn{1}{c}{\tco{P0()}} & \multicolumn{2}{c}{\tco{P0()} \& \tco{P1()}} &
 		\multicolumn{1}{c}{\tco{P1()}} & \multicolumn{3}{c}{\tco{P2()}} \\
 	\cmidrule(l){2-2} \cmidrule(l){3-4} \cmidrule(lr){5-5} \cmidrule(l){6-8}
-	& Instruction & Store Buffer & Cache & Instruction &
-			Instruction & Store Buffer & Cache \\
+	& 指令 & store buffer & 缓存 & 指令 &
+			指令 & store buffer & 缓存 \\
 	\cmidrule{1-1} \cmidrule(l){2-2} \cmidrule(l){3-4}
 		\cmidrule(lr){5-5} \cmidrule(l){6-8}
-	1 & (Initial state) & & \tco{y==0} &
-		(Initial state) &
-			(Initial state) & & \tco{x==0} \\
+	1 & （初始状态） & & \tco{y==0} &
+		（初始状态） &
+			（初始状态） & & \tco{x==0} \\
 	2 & \tco{x = 1;} & \tco{x==1} & \tco{y==0} &
 		 & & & \tco{x==0} \\
-	3 & (Read-Invalidate \tco{x}) & \tco{x==1} & \tco{y==0} & \tco{r1 = x} (1)
+	3 & （读-无效化 \tco{x}） & \tco{x==1} & \tco{y==0} & \tco{r1 = x} (1)
 		 & & & \tco{x==0} \\
 	4 &  & \tco{x==1} \tco{y==1} & \tco{y==0} & \tco{y = r1}
 		 & \tco{r2 = y} & & \tco{x==0} \\
-	5 &  & \tco{x==1} & \tco{y==1} & (Finish store)
-		 & (Read \tco{y}) & & \tco{x==0} \\
-	6 & (Respond \tco{y}) & \tco{x==1} & \tco{y==1} &
-		 & (\tco{r2==1}) & & \tco{x==0} \tco{y==1} \\
+	5 &  & \tco{x==1} & \tco{y==1} & （完成 store）
+		 & （读 \tco{y}） & & \tco{x==0} \\
+	6 & （响应 \tco{y}） & \tco{x==1} & \tco{y==1} &
+		 & （\tco{r2==1}） & & \tco{x==0} \tco{y==1} \\
 	7 & & \tco{x==1} & \tco{y==1} &
 		 & \tco{smp_rmb()} & & \tco{x==0} \tco{y==1} \\
 	8 & & \tco{x==1} & \tco{y==1} &
 		 & \tco{r3 = x (0)} & & \tco{x==0} \tco{y==1} \\
 	9 & & \tco{x==1} & \tco{x==0} \tco{y==1} &
-		 & (Respond \tco{x}) & & \tco{y==1} \\
-	10 & (Finish store) & & \tco{x==1} \tco{y==1} &
+		 & （响应 \tco{x}） & & \tco{y==1} \\
+	10 & （完成 store） & & \tco{x==1} \tco{y==1} &
 		 &  & & \tco{y==1} \\
 	\bottomrule
 \end{tabular}
@@ -2232,35 +2224,35 @@ line}将这个新值传递给它们。
 中\co{exists}子句触发的事件序列。
 这个事件序列关键依赖于\co{P0()}和\co{P1()}以
 \cref{fig:memorder:Shared Store Buffers And Multi-Copy Atomicity}
-中所示的方式共享cache和store buffer。
+中所示的方式共享缓存和store buffer。
 
 \QuickQuiz{
-	\co{P0()}和\co{P1()}必须共享一个store buffer和一个cache，
+	\co{P0()}和\co{P1()}必须共享一个store buffer和一个缓存，
 	但\co{P2()}却各自拥有一个，这怎么公平？？？
 }\QuickQuizAnswer{
 	大概还有一个\co{P3()}，事实上如
 	\cref{fig:memorder:Shared Store Buffers And Multi-Copy Atomicity}
-	中所示，它与\co{P2()}共享store buffer和cache。
+	中所示，它与\co{P2()}共享store buffer和缓存。
 	但也不一定。
-	有些平台允许不同的核心禁用不同数量的thread，
+	有些平台允许不同的核心禁用不同数量的线程，
 	使硬件能够适应当前工作负载的需求。
 	例如，工作负载中单线程的关键路径部分
-	可能被分配到只启用一个thread的核心上，
-	从而允许运行该部分工作负载的单个thread使用该核心的全部能力。
-	其他高度并行但容易发生cache未命中的工作负载部分
-	可能被分配到启用所有硬件thread的核心上以提高吞吐量。
-	这种吞吐量的提高可能是因为当一个硬件thread在cache未命中时停顿时，
-	其他硬件thread可以继续前进。
+	可能被分配到只启用一个线程的核心上，
+	从而允许运行该部分工作负载的单个线程使用该核心的全部能力。
+	其他高度并行但容易发生缓存未命中的工作负载部分
+	可能被分配到启用所有硬件线程的核心上以提高吞吐量。
+	这种吞吐量的提高可能是因为当一个硬件线程在缓存未命中时停顿时，
+	其他硬件线程可以继续前进。
 
 	在这种情况下，性能要求会超越人类古朴的公平观念。
 }\QuickQuizEnd
 
 \begin{fcvref}[ln:formal:C-WRC+o+o-data-o+o-rmb-o:whole]
-第1行显示初始状态，\co{y}的初始值在\co{P0()}和\co{P1()}的共享cache中，
-\co{x}的初始值在\co{P2()}的cache中。
+第1行显示初始状态，\co{y}的初始值在\co{P0()}和\co{P1()}的共享缓存中，
+\co{x}的初始值在\co{P2()}的缓存中。
 
 第2行显示了\co{P0()}在\clnref{P0:x}上执行其store的直接效果。
-因为包含\co{x}的cache line不在\co{P0()}和\co{P1()}的共享cache中，
+因为包含\co{x}的cache line不在\co{P0()}和\co{P1()}的共享缓存中，
 新值（\co{1}）被存储在共享store buffer中。
 
 第3行显示了两个转换。
@@ -2276,7 +2268,7 @@ line}将这个新值传递给它们。
 
 第5行继续展示两个转换的传统。
 首先，它显示\co{P1()}完成其对\co{y}的store，
-从共享store buffer刷新到cache。
+从共享store buffer刷新到缓存。
 其次，它显示\co{P2()}请求包含\co{y}的cache line。
 
 第6行显示\co{P2()}接收到包含\co{y}的cache line，
@@ -2284,13 +2276,13 @@ line}将这个新值传递给它们。
 
 第7行显示\co{P2()}执行其\co{smp_rmb()}（\clnref{P2:rmb}），从而保持其两个load的顺序。
 
-第8行显示\co{P2()}执行其从\co{x}的load，它立即从\co{P2()}的cache中返回值零。
+第8行显示\co{P2()}执行其从\co{x}的load，它立即从\co{P2()}的缓存中返回值零。
 
 第9行显示\co{P2()}\emph{终于}响应了\co{P0()}对包含\co{x}的cache line的请求，
 该请求早在第3行就已发出。
 
 最后，第10行显示\co{P0()}完成其store，将其\co{x}的值
-从共享store buffer刷新到共享cache。
+从共享store buffer刷新到共享缓存。
 
 请注意，\clnref{exists}上的\co{exists}子句已经触发。
 \co{r1}和\co{r2}的值都是1，而\co{r3}的最终值是零。
@@ -2318,8 +2310,8 @@ line}将这个新值传递给它们。
 }\QuickQuizEnd
 
 这个反直觉的结果之所以发生，是因为虽然依赖确实提供了排序，
-但它们只在其自身thread的范围内提供排序。
-这个三thread的例子需要更强的排序，这是
+但它们只在其自身线程的范围内提供排序。
+这个三线程的例子需要更强的排序，这是
 \crefthro{sec:memorder:Cumulativity}
 {sec:memorder:Release-Acquire Chains}的主题。
 
@@ -2327,9 +2319,9 @@ line}将这个新值传递给它们。
 \label{sec:memorder:Cumulativity}
 
 \cref{lst:memorder:WRC Litmus Test With Dependencies (No Ordering)}
-中所示的三thread的例子需要\emph{累积性}排序，即\emph{cumulativity}。
+中所示的三线程的例子需要\emph{累积性}排序，即\emph{cumulativity}。
 一个累积性的内存排序操作不仅对其之前的任何给定访问进行排序，
-还对任何thread对同一变量的更早访问进行排序。
+还对任何线程对同一变量的更早访问进行排序。
 
 \begin{listing}
 \input{CodeSamples/formal/litmus/C-WRC+o+o-r+a-o@whole.fcv}
@@ -2371,7 +2363,7 @@ release操作确实提供累积性。
 \begin{fcvref}[ln:formal:C-WRC+o+o-r+a-o:whole]
 这些排序约束在\cref{fig:memorder:Cumulativity}中以图形方式描述。
 还要注意，累积性不限于时间上的单步回溯。
-如果在\clnref{P0:x}上的store之前，有任何thread对\co{x}进行了另一个load或store，
+如果在\clnref{P0:x}上的store之前，有任何线程从\co{x}进行了另一个load或对\co{x}进行了store，
 那个先前的load或store也会被排序在\clnref{P2:x}上的load之前，
 但仅当\co{r1}和\co{r2}最终都包含值\co{1}时才成立。
 \end{fcvref}
@@ -2393,6 +2385,8 @@ non-multicopy-atomic行为。
 但\co{smp_store_release()}的排序无法通过\co{P1()}的load
 （\clnref{P1:ld}）和\co{P2()}的store（\clnref{P2:st}）的组合传播。
 这意味着\clnref{exists}上的\co{exists}子句确实可以触发。
+换句话说，尽管\co{smp_mb()}的开销可能令人烦恼，
+但有时我们确实需要调用它。
 \end{fcvref}
 
 \begin{listing}
@@ -2402,22 +2396,22 @@ non-multicopy-atomic行为。
 \end{listing}
 
 \QuickQuiz{
-	但是除非litmus test中至少有三个thread，
+	但是除非litmus test中至少有三个线程，
 	否则不需要担心传播问题，对吗？
 }\QuickQuizAnswer{
 	错。
 
 \begin{listing}
 \input{CodeSamples/formal/litmus/C-R+o-wmb-o+o-mb-o@whole.fcv}
-\caption{带Write Memory Barrier的R Litmus Test（无排序）}
+\caption{带Write 内存屏障的R Litmus Test（无排序）}
 \label{lst:memorder:R Litmus Test With Write Memory Barrier (No Ordering)}
 \end{listing}
 
 	\begin{fcvref}[ln:formal:C-R+o-wmb-o+o-mb-o:whole]
 	\Cref{lst:memorder:R Litmus Test With Write Memory Barrier (No Ordering)}
 	（\path{C-R+o-wmb-o+o-mb-o.litmus}）
-	展示了一个需要传播的双thread litmus test，
-	因为它在一对thread之间只有store-to-store和load-to-store链接。
+	展示了一个需要传播的双线程 litmus test，
+	因为它在一对线程之间只有store-to-store和load-to-store链接。
 	即使\co{P0()}由\co{smp_wmb()}完全排序，
 	\co{P1()}由\co{smp_mb()}完全排序，
 	链接的反时序特性意味着
@@ -2439,10 +2433,13 @@ non-multicopy-atomic行为。
 
 这种情况可能看起来完全违反直觉，但请记住光速是有限的，
 计算机具有非零的尺寸。
-因此，\co{P2()}对\co{x}的store的效果需要时间才能传播到\co{P1()}，
-这反过来意味着\co{P1()}对\co{x}的读取可能在时间上发生得更晚，
+因此，\co{P2()}对\co{z}的store的效果需要时间才能传播到\co{P1()}，
+这反过来意味着\co{P1()}对\co{z}的读取可能在时间上发生得更晚，
 但仍然看到旧值零。
-这种情况如\cref{fig:memorder:Load-to-Store is Counter-Temporal}所示：
+这种情况如\cref{fig:memorder:Load-to-Store is Counter-Temporal}所示：\footnote{
+	图中使用\co{x}作为通用变量名，表示与
+	\cref{lst:memorder:W+RWC Litmus Test With Release (No Ordering)}
+	中使用变量\co{z}的相同反时序模式。}
 仅仅因为一个load看到了旧值，\emph{并不}意味着
 这个load在新值的store之前执行。
 
@@ -2450,7 +2447,7 @@ non-multicopy-atomic行为。
 \cref{lst:memorder:W+RWC Litmus Test With Release (No Ordering)}
 也展示了内存屏障配对的局限性，因为涉及的不是两个而是三个进程。
 这些更复杂的litmus test可以说具有\emph{循环}，
-其中内存屏障配对是双thread循环的特殊情况。
+其中内存屏障配对是双线程循环的特殊情况。
 \begin{fcvref}[ln:formal:C-W+RWC+o-r+a-o+o-mb-o:whole]
 \cref{lst:memorder:W+RWC Litmus Test With Release (No Ordering)}
 中的循环经过\co{P0()}（\clnref{P0:st,P0:sr}）、\co{P1()}（\clnref{P1:la,P1:ld}）、
@@ -2589,160 +2586,6 @@ non-multicopy-atomic行为。
 这意味着精心构造的程序可以依赖时间的流逝本身
 作为一种内存排序操作。
 
-\QuickQuiz{
-	为什么我们不坚持使用像x86这样排序合理的CPU系列，
-	这样时间就\emph{总是}站在我们这边了？？？
-}\QuickQuizAnswer{
-	很抱歉告诉你这个消息，但x86 CPU有store buffer，
-	而且它们毫不犹豫地使用它们。
-
-	\crefrange{fig:memorder:x86 CPUs Can Disagree}{fig:memorder:Store-to-Load is Temporal on x86}
-	中显示的数据是从运行在一个具有总共80个硬件thread的
-	双插槽x86系统上的一系列压力测试
-	（\path{perftemporal.sh}）获得的。\footnote{
-		\co{Intel(R) Xeon(R) Gold 6138 CPU @ 2.00GHz}，
-		供需要更多细节的读者参考。}
-
-\begin{figure}
-\centering
-\resizebox{\twocolumnwidth}{!}{\includegraphics{CodeSamples/cpu/data/coe-nvals}}
-\caption{x86 CPU可能存在分歧}
-\label{fig:memorder:x86 CPUs Can Disagree}
-\end{figure}
-
-	\Cref{fig:memorder:x86 CPUs Can Disagree}
-	来自一次与生成
-	\cpageref{fig:memorder:A Variable With More Simultaneous Values}上
-	\cref{fig:memorder:A Variable With More Simultaneous Values}
-	类似的压力测试运行，
-	但显示的是每单位时间内不同意见的数量，
-	其中每个时间戳周期为0.5纳秒。\footnote{
-		回想一下，每个CPU将自己的编号写入一个共享变量，
-		每个CPU反复轮询该变量，
-		在每次值变化时记录时间和值。}
-	如你所见，在相当长的一段时间内，
-	对单个共享变量的值有超过40种不同的意见。
-	即使在x86上也是如此。
-
-\begin{figure}
-\centering
-\resizebox{.85\twocolumnwidth}{!}{\includegraphics{memorder/co-hopes}}
-\caption{x86上Store-to-Store是反时序的吗？}
-\label{fig:memorder:Is Store-to-Store Counter-Temporal on x86?}
-\end{figure}
-
-	但也许我们可以期望在x86上，按全局时间顺序最后执行store的CPU会``获胜''，
-	也就是说，共享变量的最终值将是最后那个store的值。
-	如果是这样，在``获胜''store完成之后开始的任何store都会覆盖获胜的store。
-	相比之下，我们知道在弱排序系统上，
-	如\cref{fig:memorder:Is Store-to-Store Counter-Temporal on x86?}
-	底部所示的反直觉的store可能被旧值覆盖，
-	尽管它在获胜store完成后$t$个时间戳周期才开始，
-	如图中标记为$-t$的时间间隔所示。\footnote{
-		即从包含该store的指令流的角度来看已经完成。
-		存储的值可能在之后很长时间内仍停留在store buffer中。}
-
-\begin{figure}
-\centering
-\resizebox{\twocolumnwidth}{!}{\includegraphics{CodeSamples/cpu/data/coe}}
-\caption{x86上Store-to-Store是反时序的}
-\label{fig:memorder:Store-to-Store is Counter-Temporal on x86}
-\end{figure}
-
-	然而，
-	\cref{fig:memorder:Store-to-Store is Counter-Temporal on x86}
-	打碎了x86拒绝进行反直觉反时序store的一切美好希望。
-	该图中的数据总结了79,000次
-	生成\cref{fig:memorder:x86 CPUs Can Disagree}
-	类型的压力测试运行的结果，
-	是一个非获胜CPU的store开始与获胜CPU的store结束之间
-	最小经过时间的直方图。
-	当然，如果这个值是负的，获胜store就在另一个store开始之前完成了
-	（尽管其值可能尚未传播通过store buffer）。
-	该图中的负时间数据点表明，这种反时序行为确实可以在大多数时候发生，
-	即使在x86上也是如此。
-
-\begin{figure}
-\centering
-\resizebox{.6\twocolumnwidth}{!}{\includegraphics{memorder/fr-hopes}}
-\caption{x86上Load-to-Store是反时序的吗？}
-\label{fig:memorder:Is Load-to-Store Counter-Temporal on x86?}
-\end{figure}
-
-	但也许我们可以转而期望，一旦一个store执行完毕，
-	对同一变量的任何未来load都保证返回新值。
-	相比之下，我们知道在弱排序系统上，
-	如\cref{fig:memorder:Is Load-to-Store Counter-Temporal on x86?}
-	底部所示的反直觉的load可能返回旧值，
-	尽管它在store结束后$t$个时间戳周期才开始，
-	同样如图中的$-t$所示。
-
-\begin{figure}
-\centering
-\resizebox{\twocolumnwidth}{!}{\includegraphics{CodeSamples/cpu/data/fre}}
-\caption{x86上Load-to-Store是反时序的}
-\label{fig:memorder:Load-to-Store is Counter-Temporal on x86}
-\end{figure}
-
-	然而，
-	\cref{fig:memorder:Load-to-Store is Counter-Temporal on x86}
-	打碎了在给定store之后执行的load会看到该store的值
-	（或某个更晚的值）的一切美好希望。
-	该数据由程序的1,000次运行生成，其中父thread生成子thread，
-	每个子thread轮询一个共享变量。
-	在所有子thread都运行之后，父thread向共享变量写入一个新值。
-	图中直方图化的量是从store之后到最后一次load旧值之前的时间。
-	这些数据点中的大部分位于负x轴上，
-	清楚地表明压力测试可以轻松地触发跨thread load-to-store的反时序特性。
-
-\begin{figure}
-\centering
-\resizebox{\twocolumnwidth}{!}{\includegraphics{memorder/rf-hopes}}
-\caption{x86上Store-to-Load是反时序的吗？}
-\label{fig:memorder:Is Store-to-Load Counter-Temporal on x86?}
-\end{figure}
-
-\begin{figure}
-\centering
-\resizebox{\twocolumnwidth}{!}{\includegraphics{CodeSamples/cpu/data/rfe}}
-\caption{x86上Store-to-Load是时序的}
-\label{fig:memorder:Store-to-Load is Temporal on x86}
-\end{figure}
-
-	合理的假设是，如果一个load在一个store开始之前就结束了，
-	则无法load到该store的值，
-	如\cref{fig:memorder:Is Store-to-Load Counter-Temporal on x86?}所示，
-	即使在弱排序系统上也是如此。
-	而\cref{fig:memorder:Store-to-Load is Temporal on x86}中所示的
-	所有1,000次运行的数据点都位于正x轴上，
-	因此至少在这种情况下，我们关于时序的直觉、希望和梦想得到了实现。
-
-	这些结果不应令人惊讶。
-	即使在x86上，cache line也在核心和插槽之间穿梭，
-	\cref{fig:memorder:x86 CPUs Can Disagree}
-	表明一个给定的store可以在其CPU的store buffer中停留超过一微秒，
-	这对于今天的多GHz CPU来说，完全足够检测到由此产生的反时序行为。
-
-	然而，对于store-to-load的情况，物理定律保证了时序排序，
-	因为有限的光速和原子的非零尺寸共同保证了
-	一个CPU上的store与另一个CPU上对该store值的load之间
-	必定会经过一些时间。
-
-	细心的读者可能已经注意到，
-	\cref{fig:memorder:Store-to-Store is Counter-Temporal on x86}
-	中显示的分布近似单峰的，而
-	\cref{fig:memorder:Load-to-Store is Counter-Temporal on x86}
-	和
-	\cref{fig:memorder:Store-to-Load is Temporal on x86}
-	中的分布明显是三峰的。
-	鼓励这样的读者思考其原因，
-	可以参考\path{CodeSamples/cpu/perftemporal.sh}
-	及其调用的脚本和程序。
-
-	所有读者都应该注意到，即使在像x86这样相对强排序的CPU上，
-	store-to-store和load-to-store的IPC链接也可以是强反时序的。
-}\QuickQuizEnd
-
 \begin{figure}
 \centering
 \resizebox{\twocolumnwidth}{!}{\includegraphics{memorder/rf}}
@@ -2761,7 +2604,7 @@ non-multicopy-atomic行为。
 \cref{lst:memorder:Load-Buffering Litmus Test (No Ordering)}所见，
 它只有store-to-load链接，而且因为它完全不提供排序，
 仍然可以触发其\co{exists}子句。
-然而，只要每个thread提供哪怕是最弱的排序，
+然而，只要每个线程提供哪怕是最弱的排序，
 \co{exists}子句就无法触发。
 例如，
 \cref{lst:memorder:LB Litmus Test With One Acquire}
@@ -2788,7 +2631,198 @@ non-multicopy-atomic行为。
 \end{listing}
 }\QuickQuizEnd
 
-时间用于排序内存访问的一个重要用途将在下一节中介绍。
+人们可能希望，在使用像x86这样的强序CPU系列时，
+时间总是站在我们这边。
+这种希望的问题在于，x86 CPU有store buffer，
+而且它们毫不犹豫地使用它们，
+如\crefrange{fig:memorder:x86 CPUs Can Disagree}{fig:memorder:Store-to-Load is Temporal on x86}所示。
+这些数据是从运行在一个双插槽x86系统上的一系列压力测试
+（\path{perftemporal.sh}）获得的，
+该系统总共有80~个硬件线程。\footnote{
+	\co{Intel(R) Xeon(R) Gold 6138 CPU @ 2.00GHz}，
+	供需要更多细节的读者参考。}
+
+\begin{figure}
+\centering
+\resizebox{\twocolumnwidth}{!}{\includegraphics{CodeSamples/cpu/data/coe-nvals}}
+\caption{x86 CPU可能存在分歧}
+\label{fig:memorder:x86 CPUs Can Disagree}
+\end{figure}
+
+\Cref{fig:memorder:x86 CPUs Can Disagree}
+来自一次与生成
+\cpageref{fig:memorder:A Variable With More Simultaneous Values}上
+\cref{fig:memorder:A Variable With More Simultaneous Values}
+类似的压力测试运行，
+但显示的是每单位时间内不同意见的数量，
+其中每个时间戳周期为0.5纳秒。\footnote{
+	回想一下，每个CPU将自己的编号写入一个共享变量，
+	每个CPU反复轮询该变量，
+	在每次值变化时记录时间和值。}
+如你所见，在相当长的一段时间内，
+对单个共享变量的值有超过40种不同的意见。
+即使在x86上也是如此。
+
+\begin{figure}
+\centering
+\resizebox{.85\twocolumnwidth}{!}{\includegraphics{memorder/co-hopes}}
+\caption{x86上Store-to-Store是反时序的吗？}
+\label{fig:memorder:Is Store-to-Store Counter-Temporal on x86?}
+\end{figure}
+
+但也许我们可以期望在x86上，按全局时间顺序最后执行store的CPU会``获胜''，
+也就是说，共享变量的最终值将是最后那个store的值。
+如果是这样，在``获胜''store完成之后开始的任何store都会覆盖获胜的store。
+相比之下，我们知道在弱排序系统上，
+如\cref{fig:memorder:Is Store-to-Store Counter-Temporal on x86?}
+底部所示的反直觉的store可能被旧值覆盖，
+尽管它在获胜store完成后$t$个时间戳周期才开始，
+如图中标记为$-t$的时间间隔所示。\footnote{
+	即从包含该store的指令流的角度来看已经完成。
+	存储的值可能在之后很长时间内仍停留在store buffer中。}
+
+\begin{figure}
+\centering
+\resizebox{\twocolumnwidth}{!}{\includegraphics{CodeSamples/cpu/data/coe}}
+\caption{x86上Store-to-Store是反时序的}
+\label{fig:memorder:Store-to-Store is Counter-Temporal on x86}
+\end{figure}
+
+然而，
+\cref{fig:memorder:Store-to-Store is Counter-Temporal on x86}
+打碎了x86拒绝进行反直觉反时序store的一切美好希望。
+该图中的数据总结了79,000次
+生成\cref{fig:memorder:x86 CPUs Can Disagree}
+类型的压力测试运行的结果，
+是一个非获胜CPU的store开始与获胜CPU的store结束之间
+最小经过时间的直方图。
+当然，如果这个值是负的，获胜store就在另一个store开始之前完成了
+（尽管其值可能尚未传播通过store buffer）。
+该图中的负时间数据点表明，这种反时序行为确实可以在大多数时候发生，
+即使在x86上也是如此。
+
+\QuickQuiz{
+	\Cref{fig:memorder:Store-to-Store is Counter-Temporal on x86}
+	的几乎所有数据点都位于负x轴上。
+	x86 CPU真的经常这么离谱地颠倒顺序吗？？？
+}\QuickQuizAnswer{
+	请记住，这个x86系统有80~个CPU，这意味着负x轴数据点
+	只需要这80个CPU中的一个就颠倒了顺序。
+
+	鼓励感兴趣的读者做实验，看看负x轴数据点的比例
+	是否是CPU数量的函数。
+}\QuickQuizEnd
+
+\begin{figure}
+\centering
+\resizebox{.6\twocolumnwidth}{!}{\includegraphics{memorder/fr-hopes}}
+\caption{x86上Load-to-Store是反时序的吗？}
+\label{fig:memorder:Is Load-to-Store Counter-Temporal on x86?}
+\end{figure}
+
+但也许我们可以转而期望，一旦一个store执行完毕，
+对同一变量的任何未来load都保证返回新值。
+相比之下，我们知道在弱排序系统上，
+如\cref{fig:memorder:Is Load-to-Store Counter-Temporal on x86?}
+底部所示的反直觉的load可能返回旧值，
+尽管它在store结束后$t$个时间戳周期才开始，
+同样如图中的$-t$所示。
+
+\begin{figure}
+\centering
+\resizebox{\twocolumnwidth}{!}{\includegraphics{CodeSamples/cpu/data/fre}}
+\caption{x86上Load-to-Store是反时序的}
+\label{fig:memorder:Load-to-Store is Counter-Temporal on x86}
+\end{figure}
+
+然而，
+\cref{fig:memorder:Load-to-Store is Counter-Temporal on x86}
+打碎了在给定store之后执行的load会看到该store的值
+（或某个更晚的值）的一切美好希望，即使在x86上也是如此。
+该数据由程序的1,000次运行生成，其中父线程生成子线程，
+每个子线程轮询一个共享变量。
+在所有子线程都运行之后，父线程向共享变量写入一个新值。
+图中直方图化的量是从store之后到最后一次load旧值之前的时间。
+这些数据点中的大部分位于负x轴上，
+清楚地表明压力测试可以轻松地触发跨线程load-to-store的反时序特性。
+
+\begin{figure}
+\centering
+\resizebox{\twocolumnwidth}{!}{\includegraphics{memorder/rf-hopes}}
+\caption{x86上Store-to-Load是反时序的吗？}
+\label{fig:memorder:Is Store-to-Load Counter-Temporal on x86?}
+\end{figure}
+
+\begin{figure}
+\centering
+\resizebox{\twocolumnwidth}{!}{\includegraphics{CodeSamples/cpu/data/rfe}}
+\caption{x86上Store-to-Load是时序的}
+\label{fig:memorder:Store-to-Load is Temporal on x86}
+\end{figure}
+
+考虑到\cref{sec:cpu:Hardware Optimizations}中讨论的有限光速
+和物质的原子性质，合理的假设是：
+如果一个load在一个store开始之前就结束了，
+则无法load到该store的值，
+如\cref{fig:memorder:Is Store-to-Load Counter-Temporal on x86?}所示，
+即使在弱排序系统上也是如此。
+而\cref{fig:memorder:Store-to-Load is Temporal on x86}中所示的
+所有1,000次运行的数据点都位于正x轴上，
+这意味着至少在这种情况下，我们关于时序的直觉、希望和梦想全部得到了实现。
+
+这些结果不应令人惊讶。
+即使在x86上，cache line也在核心和插槽之间穿梭，
+\cref{fig:memorder:x86 CPUs Can Disagree}
+表明一个给定的store可以在其CPU的store buffer中停留超过一微秒，
+这对于今天的多GHz CPU来说，完全足够检测到由此产生的反时序行为。
+
+然而，对于store-to-load的情况，物理定律保证了时序排序，
+因为有限的光速和原子的非零尺寸共同保证了
+一个CPU上的store与另一个CPU上对该store值的load之间
+必定会经过一些时间。
+
+\QuickQuiz{
+	为什么
+	\cref{fig:memorder:Load-to-Store is Counter-Temporal on x86}
+	和
+	\cref{fig:memorder:Store-to-Load is Temporal on x86}
+	所示的分布是三峰的，而
+	\cref{fig:memorder:Store-to-Store is Counter-Temporal on x86}
+	却几乎是单峰的？
+}\QuickQuizAnswer{
+	\cref{fig:memorder:Load-to-Store is Counter-Temporal on x86}和
+	\cref{fig:memorder:Store-to-Load is Temporal on x86}的
+	三峰性质是由被测系统的电气结构造成的。
+	一个峰对应同一核心中的一对CPU，
+	另一个峰对应同一插槽中不同核心的CPU，
+	第三个峰对应不同插槽上的CPU。
+
+	至于\cref{fig:memorder:Store-to-Store is Counter-Temporal on x86}，
+	还要注意它的数据沿x轴延伸得比另外两张图远得多。
+	这种更大的负值是由于每次运行都会选出最差的反时序存储，
+	而这个存储几乎总是位于另一个插槽。
+	相比之下，所有加载都会被计入，无论它们位于哪里。
+
+	造成这种差异的原因是，每次加载都可以与它加载了其值的存储相关联，
+	这意味着每次加载都提供了有意义的数据。
+	相比之下，生成
+	\cref{fig:memorder:Store-to-Store is Counter-Temporal on x86}
+	的代码只包含存储。
+	唯一能确定顺序的存储是最后一次存储，
+	因此只有那一次存储会产生有用数据。
+	而且那次存储几乎总是在另一个插槽上，
+	因此形成单峰分布。
+
+	有兴趣且有精力的读者可以参考
+	\path{CodeSamples/cpu/perftemporal.sh}
+	及其调用的脚本和程序。
+}\QuickQuizEnd
+
+简而言之，即使在像x86这样相对强排序的CPU上，
+store-to-store和load-to-store的IPC链接也可能是强反时序的。
+
+相比之下，store-to-load的IPC链接始终是时序的。
+这支持了一个重要的内存排序用例，将在下一节中介绍。
 
 \subsubsection{Release-Acquire 链}
 \label{sec:memorder:Release-Acquire Chains}
@@ -2801,7 +2835,7 @@ non-multicopy-atomic行为。
 \cref{lst:memorder:Long LB Release-Acquire Chain}
 （\path{C-LB+a-r+a-r+a-r+a-r.litmus}）所示。
 release-acquire链越长，从时间流逝中获得的排序就越多，
-因此无论涉及多少thread，相应的\co{exists}子句都不会触发。
+因此无论涉及多少线程，相应的\co{exists}子句都不会触发。
 
 \begin{listing}
 \input{CodeSamples/formal/litmus/C-LB+a-r+a-r+a-r+a-r@whole.fcv}
@@ -2950,7 +2984,7 @@ release-acquire链的排序。
 \cpageref{lst:memorder:R Litmus Test With Write Memory Barrier (No Ordering)}上的
 \cref{lst:memorder:R Litmus Test With Write Memory Barrier (No Ordering)}，
 它在\QuickQuizARef{\MemorderQQLitmusTestR}的回答中被提出。
-这个litmus test只有两个thread，\co{P0()}中的store由\co{smp_wmb()}排序，
+这个litmus test只有两个线程，\co{P0()}中的store由\co{smp_wmb()}排序，
 \co{P1()}中的访问由\co{smp_mb()}排序。
 尽管这个litmus test规模小且排序强，
 \co{exists}子句中显示的反直觉结果实际上是允许的。
@@ -3025,25 +3059,25 @@ exists (y=2 /\ 1:r3=0)		@lnlbl[exists]
 有人可能会认为
 \cref{fig:memorder:A Variable With More Simultaneous Values}
 中的数据表明，真正的PowerPC硬件确实使用部分一致性提交
-来处理单个核心内多个硬件thread的并发store。
+来处理单个核心内多个硬件线程的并发store。
 
 \item[写入传播到thread（Write propagate to thread）:]
-当第二个硬件thread得知第一个硬件thread的写入时，就会发生这种情况。
-写入传播到给定thread的时间可能与cache line的移动无关。
-例如，如果一对thread共享一个store buffer，
+当第二个硬件线程得知第一个硬件线程的写入时，就会发生这种情况。
+写入传播到给定线程的时间可能与cache line的移动无关。
+例如，如果一对线程共享一个store buffer，
 它们可能在cache line参与之前很久就看到彼此的写入。
-另一方面，如果一对硬件thread相距很远，
-第一个thread写入的值可能早已存入对应的cache line，
-而第二个thread才得知该写入。
+另一方面，如果一对硬件线程相距很远，
+第一个线程写入的值可能早已存入对应的cache line，
+而第二个线程才得知该写入。
 
 \item[屏障传播到thread（Barrier propagate to thread）:]
-硬件thread根据需要通过相互传播来使彼此知道内存屏障指令。
+硬件线程根据需要通过相互传播来使彼此知道内存屏障指令。
 
 \item[确认\tco{sync}（Acknowledge \tco{sync}）:]
 PowerPC的\co{sync}指令实现了Linux内核的\co{smp_mb()}完整屏障。
 \co{sync}指令提供如此强排序的一个原因是，每个\co{sync}不仅被传播到
-其他硬件thread，而且这些其他thread还必须确认每个\co{sync}。
-这种双向通信允许硬件thread协作以产生所需的强全局排序。
+其他硬件线程，而且这些其他线程还必须确认每个\co{sync}。
+这种双向通信允许硬件线程协作以产生所需的强全局排序。
 
 \end{description}
 
@@ -3073,9 +3107,9 @@ PowerPC的\co{sync}指令实现了Linux内核的\co{smp_mb()}完整屏障。
 如果``Interactive''按钮没有任何反应，这通常意味着存在语法错误，
 例如，在复制粘贴操作中可能引入了多余的换行符。
 
-该显示在每个显示thread状态的部分都有一个可点击的链接，
+该显示在每个显示线程状态的部分都有一个可点击的链接，
 正如每个链接中的``Commit''所暗示的，这些链接提交
-每个thread的第一条\co{stw}指令。
+每个线程的第一条\co{stw}指令。
 如果你愿意，也可以点击屏幕底部附近
 ``Enabled transitions''下列出的相应链接。
 请注意，一些后续的内存系统转换将出现在
@@ -3089,14 +3123,14 @@ PowerPC的\co{sync}指令实现了Linux内核的\co{smp_mb()}完整屏障。
 \item	提交\co{P0()}的\co{lwsync}指令。
 \item	提交\co{P0()}的第二条\co{stw}指令（对\co{y}）。
 \item	提交\co{P1()}的\co{sync}指令。
-\item	此时，显示thread状态的两个部分中都不应该有可点击的链接，
+\item	此时，显示线程状态的两个部分中都不应该有可点击的链接，
 	但在``Storage subsystem state''中应该有不少。
 	以下步骤告诉你应该点击哪些。
 \item	\co{Partial coherence commit: c:W y=1 -> d:W y=2}。
 	这使系统承诺在\co{P1()}的store之前处理\co{P0()}对\co{y}的store，
-	尽管两个store都尚未到达一致性点或任何其他thread。
-	可以想象部分一致性提交发生在多个硬件thread共享的store buffer内，
-	这些thread正在写入同一个变量。
+	尽管两个store都尚未到达一致性点或任何其他线程。
+	可以想象部分一致性提交发生在多个硬件线程共享的store buffer内，
+	这些线程正在写入同一个变量。
 \item	\co{Write propagate to thread: d:W y=2 to Thread 0}。
 	这是允许\co{P1()}的\co{sync}指令传播到\co{P0()}所必需的。
 \item	\co{Barrier propagate to thread: e:Sync  to Thread 0}。
@@ -3105,7 +3139,7 @@ PowerPC的\co{sync}指令实现了Linux内核的\co{smp_mb()}完整屏障。
 \item	\co{Write reaching coherence point: d:W y=2}。
 	这三个操作是允许\co{P0()}确认\co{P1()}的\co{sync}指令所必需的。
 \item	\co{Acknowledge sync: Sync e:Sync}。
-\item	回到thread \co{P1()}的状态中，点击\co{Read i:W
+\item	回到线程 \co{P1()}的状态中，点击\co{Read i:W
 	x=0}，这将load值零，从而满足\co{exists}子句。
 	剩下的只是清理工作，可以按任意顺序执行。
 \item	提交\co{P1()}的\co{lwz}指令。
@@ -3126,7 +3160,7 @@ PowerPC的\co{sync}指令实现了Linux内核的\co{smp_mb()}完整屏障。
 如果你愿意，可以点击``Undo''来探索其他选项，
 或点击``Reset''重新开始。
 以不同的顺序执行这些步骤对于更好地理解
-\IXalthy{non-multicopy-atomic}{non-}{multi-copy atomic}
+\IXalthy{非多副本原子}{non-}{multi-copy atomic}
 架构的运作方式非常有帮助。
 
 \QuickQuiz{
@@ -3179,7 +3213,7 @@ PowerPC的\co{sync}指令实现了Linux内核的\co{smp_mb()}完整屏障。
 	或者也许这是一个标准化的设计错误。}
 在进入以下各节之前，值得总结一下这些材料。
 
-\IXplx{Plain access}{es}，如普通访问的C语言赋值语句
+\IXalt{普通访问}{plain accesses}，如普通访问的C语言赋值语句
 \qco{r1 = a}或\qco{b = 1}，会受到
 \cref{sec:toolsoftrade:Shared-Variable Shenanigans}
 中描述的共享变量陷阱的影响。
@@ -3228,7 +3262,7 @@ PowerPC的\co{sync}指令实现了Linux内核的\co{smp_mb()}完整屏障。
 }\QuickQuizEnd
 
 请注意，所有这些共享内存的陷阱都可以通过避免
-普通访问上的\IXpl{data race}来避免，
+普通访问上的\IXalt{数据竞争}{data race}来避免，
 如\cref{sec:toolsoftrade:Avoiding Data Races}中所述。
 毕竟，如果没有数据竞争（data race），那么上述提到的每一个编译器优化都是完全安全的。
 但对于包含数据竞争的代码，随着编译器优化变得越来越激进，
@@ -3250,8 +3284,8 @@ PowerPC的\co{sync}指令实现了Linux内核的\co{smp_mb()}完整屏障。
 例如，如果你已经防止了给定变量被改变
 （也许通过持有保护该变量所有更新的锁），
 那么就没有必要使用\co{READ_ONCE()}。
-类似地，如果你已经防止了任何其他CPU或thread读取给定变量
-（也许因为你在任何其他CPU或thread访问该变量之前正在初始化它），
+类似地，如果你已经防止了任何其他 CPU 或线程读取给定变量
+（也许因为你在任何其他 CPU 或线程访问该变量之前正在初始化它），
 那么就没有必要使用\co{WRITE_ONCE()}。
 然而，根据我的经验，开发者需要使用\co{READ_ONCE()}和
 \co{WRITE_ONCE()}等东西的频率比他们认为的要高，
@@ -3264,8 +3298,8 @@ PowerPC的\co{sync}指令实现了Linux内核的\co{smp_mb()}完整屏障。
 
 分别在\cref{sec:memorder:Address Dependencies,%
 sec:memorder:Data Dependencies}中讨论的
-\IXalth{address}{address}{dependency}和
-\IXalth{data dependencies}{data}{dependency}的低开销
+\IXalth{地址依赖}{address}{dependency}和
+\IXalth{数据依赖}{data}{dependency}的低开销
 使得它们的使用极具吸引力。
 不幸的是，编译器不理解地址依赖或数据依赖，
 尽管有正在进行的努力来教会它们，或至少标准化教会它们的过程
@@ -3313,7 +3347,7 @@ if (p == &reserve_int)		\lnlbl[cmp]
 do_something_with(*p); /* buggy! */
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{可被比较破坏的Dependencies}
+\caption{可被比较破坏的依赖关系}
 \label{lst:memorder:Breakable Dependencies With Comparisons}
 \end{listing}
 
@@ -3333,7 +3367,7 @@ if (p == &reserve_int) {
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{被比较破坏的Dependencies}
+\caption{被比较破坏的依赖关系}
 \label{lst:memorder:Broken Dependencies With Comparisons}
 \end{listing}
 
@@ -3404,7 +3438,7 @@ if (p == q)
 do_something_with(*p);
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{可被非常量比较破坏的Dependencies}
+\caption{可被非常量比较破坏的依赖关系}
 \label{lst:memorder:Breakable Dependencies With Non-Constant Comparisons}
 \end{listing}%
 %
@@ -3425,7 +3459,7 @@ if (p == q) {
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{被非常量比较破坏的Dependencies}
+\caption{被非常量比较破坏的依赖关系}
 \label{lst:memorder:Broken Dependencies With Non-Constant Comparisons}
 \end{listing}%
 %
@@ -3465,7 +3499,7 @@ if (p == q) {
 \item	两个指针之间的比较，每个都携带适当的依赖。
 	例如，你有一对指针，每个都携带依赖，
 	指向各自包含一个锁的数据结构，
-	你想通过按地址顺序获取锁来避免\IX{deadlock}。
+	你想通过按地址顺序获取锁来避免死锁（\IX{deadlock}）。
 \item	比较是不等式，并且编译器没有足够的其他信息
 	来推断携带依赖的指针的值。
 \end{enumerate}
@@ -3514,7 +3548,7 @@ void reader(void)		\lnlbl[read:b]
 }				\lnlbl[read:e]
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{被指针比较破坏的Dependencies}
+\caption{被指针比较破坏的依赖关系}
 \label{lst:memorder:Broken Dependencies With Pointer Comparisons}
 \end{listing}
 
@@ -3523,12 +3557,12 @@ void reader(void)		\lnlbl[read:b]
 \begin{fcvref}[ln:memorder:Broken Dependencies With Pointer Comparisons]
 这个例子使用了\clnrefrange{foo:b}{foo:e}上所示的简单\co{struct foo}
 和\clnref{gp1,gp2}上分别所示的两个全局指针\co{gp1}和\co{gp2}。
-这个例子使用两个thread，即\clnrefrange{upd:b}{upd:e}上的\co{updater()}
+这个例子使用两个线程，即\clnrefrange{upd:b}{upd:e}上的\co{updater()}
 和\clnrefrange{read:b}{read:e}上的\co{reader()}。
 \end{fcvref}
 
 \begin{fcvref}[ln:memorder:Broken Dependencies With Pointer Comparisons:upd]
-\co{updater()} thread在\clnref{alloc}上分配内存，
+\co{updater()} 线程在\clnref{alloc}上分配内存，
 如果没有可用内存则在\clnref{bug}上大声抱怨。
 \Clnrefrange{init:a}{init:c}初始化新分配的结构，
 然后\clnref{assign1}将指针赋值给\co{gp1}。
@@ -3542,7 +3576,7 @@ void reader(void)		\lnlbl[read:b]
 \end{fcvref}
 
 \begin{fcvref}[ln:memorder:Broken Dependencies With Pointer Comparisons:read]
-\co{reader()} thread首先在\clnref{gp2}上获取\co{gp2}，
+\co{reader()} 线程首先在\clnref{gp2}上获取\co{gp2}，
 \clnref{nulchk,nulret}检查\co{NULL}并在是的情况下返回。
 \Clnref{pb}获取字段\co{->b}，
 \clnref{gp1}获取\co{gp1}。
@@ -3584,12 +3618,12 @@ void reader(void)		\lnlbl[read:b]
 \label{sec:memorder:Control-Dependency Calamities}
 
 \cref{sec:memorder:Control Dependencies}中描述的
-\IXalth{control dependencies}{control}{dependency}
+\IXalth{控制依赖}{control}{dependency}
 由于其低开销而很有吸引力，但也特别棘手，
 因为当前的编译器不理解它们，并且很容易破坏它们。
 本节中的规则和示例旨在帮助你防止编译器的无知破坏你的代码。
 
-load-load 控制依赖需要一个完整的\IXh{read}{memory barrier}（读内存屏障），
+load-load 控制依赖需要一个完整的读内存屏障（\IXh{read}{memory barrier}），
 而不仅仅是数据依赖屏障。
 考虑以下代码片段：
 
@@ -3688,7 +3722,7 @@ else
 条件判断是绝对必需的，即使在所有编译器优化应用之后，
 它也必须存在于汇编代码中。
 因此，如果你在此示例中需要排序，你需要显式的内存排序操作，
-例如一个\IX{release store}：
+例如一个\IXalt{释放存储}{release store}：
 
 \begin{VerbatimN}
 q = READ_ONCE(x);
@@ -3816,11 +3850,11 @@ lst:memorder:WWC Litmus Test With Control Dependency (Cumulativity?)}，
 
 \cref{lst:memorder:LB Litmus Test With Control Dependency}
 （\path{C-LB+o-cgt-o+o-cgt-o.litmus}）
-中两个 thread 示例的 \co{exists} 子句永远不会触发。
+中两线程示例的 \co{exists} 子句永远不会触发。
 如果控制依赖保证了累积性（实际上并不保证），
 那么像\cref{lst:memorder:WWC Litmus Test With Control Dependency (Cumulativity?)}
 （\path{C-WWC+o-cgt-o+o-cgt-o+o.litmus}）
-那样向示例添加一个 thread 将保证相关的 \co{exists} 子句永远不会触发。
+那样向示例添加一个线程将保证相关的 \co{exists} 子句永远不会触发。
 
 \begin{listing}
 \input{CodeSamples/formal/litmus/C-WWC+o-cgt-o+o-cgt-o+o@whole.fcv}
@@ -3829,11 +3863,11 @@ lst:memorder:WWC Litmus Test With Control Dependency (Cumulativity?)}，
 \end{listing}
 
 但因为控制依赖\emph{不}提供累积性，
-三个 thread 石蕊测试中的 \co{exists} 子句可能会触发。
-如果你需要三个 thread 的示例提供排序，你需要在 \co{P0()} 中的
+三线程石蕊测试中的 \co{exists} 子句可能会触发。
+如果你需要三线程示例提供排序，你需要在 \co{P0()} 中的
 load 和 store 之间添加 \co{smp_mb()}，
 即在 \qco{if} 语句之前或之后。
-此外，原始的两个 thread 示例非常脆弱，应该避免使用。
+此外，原始的两线程示例非常脆弱，应该避免使用。
 
 \QuickQuiz{
 	难道不能在\cref{lst:memorder:WWC Litmus Test With Control Dependency (Cumulativity?)}
@@ -3901,15 +3935,16 @@ load 和 store 之间添加 \co{smp_mb()}，
 \epigraph{方法将教会你赢得时间。}
 	 {Johann Wolfgang von Goethe}
 
-以下章节中一个Quick Quiz的答案：
-\cref{sec:formal:Axiomatic Approaches and Locking}
-展示了由于在更高抽象层次验证程序模型而
+在\cref{sec:formal:Axiomatic Approaches and Locking}中，
+一个快速测验的答案展示了由于在更高抽象层次验证程序模型而
 获得的指数级加速。
 本节将探讨更高抽象层次如何也能提供
 对同步原语本身更深层的理解。
 \Cref{sec:memorder:Memory Allocation}研究了内存分配，
 \cref{sec:memorder:Locking}检查了锁的令人惊讶的多样化语义，
-而\cref{sec:memorder:RCU}则更深入地探讨了 RCU\@。
+而\cref{sec:memorder:RCU}更深入地探讨了 RCU，
+\cref{sec:memorder:SRCU}则考察了 SRCU 的特异之处，
+\cref{sec:memorder:Asymmetric Memory Barriers}讨论了非对称内存屏障（asymmetric memory barriers）。
 
 \subsection{内存分配}
 \label{sec:memorder:Memory Allocation}
@@ -3937,23 +3972,23 @@ lst:SMPdesign:Allocator-Cache Free Function}中展示。
 有责任提供适当的排序（例如，通过使用 \co{smp_store_release()}）。
 毕竟，在 CPU 本地的情况下，分配器不一定提供了任何跨 CPU 的排序。
 
-这意味着分配器在重新平衡其每 thread 池时必须提供排序。
+这意味着分配器在重新平衡其每线程池时必须提供排序。
 这种排序由 \co{memblock_alloc()} 和 \co{memblock_free()} 中对
 \co{spin_lock()} 和 \co{spin_unlock()} 的调用提供。
-对于任何从一个 thread 迁移到另一个 thread 的块，旧 thread 在将块
+对于任何从一个线程迁移到另一个线程的块，旧线程在将块
 放入 \co{globalmem} 池之后会执行 \co{spin_unlock(&globalmem.mutex)}，
-新 thread 在将该块移到其每 thread 池之前会执行
+新线程在将该块移到其每线程池之前会执行
 \co{spin_lock(&globalmem.mutex)}。
-这个 \co{spin_unlock()} 和 \co{spin_lock()} 确保旧 thread 和新 thread
-都看到旧 thread 的访问发生在新 thread 的访问之前。
+这个 \co{spin_unlock()} 和 \co{spin_lock()} 确保旧线程和新线程
+都看到旧线程的访问发生在新线程的访问之前。
 
 \QuickQuiz{
-	但 PowerPC 在 Linux 内核中不是有弱的 unlock-lock 排序属性吗，
-	允许 unlock 之前的写入与 lock 之后的读取重排序？
+	但 PowerPC 在 Linux 内核中不是有弱的解锁-加锁排序属性吗，
+	允许解锁之前的写入与加锁之后的读取重排序？
 }\QuickQuizAnswer{
-	是的，但仅从不持有该锁的第三个 thread 的角度来看。
-	相比之下，内存分配器只需要关心迁移内存的两个 thread。
-	毕竟，与需要访问新迁移内存块的任何其他 thread 进行适当同步
+	是的，但仅从不持有该锁的第三个线程的角度来看。
+	相比之下，内存分配器只需要关心迁移内存的两个线程。
+	毕竟，与需要访问新迁移内存块的任何其他线程进行适当同步
 	是开发者的责任。
 }\QuickQuizEnd
 
@@ -3968,28 +4003,28 @@ lst:SMPdesign:Allocator-Cache Free Function}中展示。
 
 也就是说，它们在你开始尝试对其进行数学建模之前非常简单。
 
-简单的部分是：持有给定锁的任何 CPU 或 thread 都能保证看到
-之前持有该同一锁的 CPU 或 thread 执行的任何访问。
-类似地，持有给定锁的任何 CPU 或 thread 都能保证看不到
-其他 CPU 或 thread 在随后持有该同一锁时将执行的访问。
+简单的部分是：持有给定锁的任何 CPU 或线程都能保证看到
+之前持有该同一锁的 CPU 或线程执行的任何访问。
+类似地，持有给定锁的任何 CPU 或线程都能保证看不到
+其他 CPU 或线程在随后持有该同一锁时将执行的访问。
 还有什么呢？
 
 事实证明，还有很多：
 
 \begin{enumerate}
-\item	CPU、thread 或编译器是否被允许将内存访问拉入给定的基于锁的临界区？
-\item	持有给定锁的 CPU 或 thread 是否也能保证看到
-	CPU 和 thread 在最后一次获取该同一锁之前执行的访问，反之亦然？
-\item	假设给定的 CPU 或 thread 执行一次访问
-	（称之为"A"），释放一把锁，重新获取该同一锁，
-	然后执行另一次访问（称之为"B"）\@。
-	不持有该锁的其他 CPU 或 thread 是否能保证按顺序看到 A 和 B？
-\item	如上所述，但锁的重新获取由其他 CPU 或 thread 执行？
+\item	CPU、线程或编译器是否被允许将内存访问拉入给定的基于锁的临界区？
+\item	持有给定锁的 CPU 或线程是否也能保证看到
+	CPU 和线程在最后一次获取该同一锁之前执行的访问，反之亦然？
+\item	假设给定的 CPU 或线程执行一次访问
+	（称之为``A''），释放一把锁，重新获取该同一锁，
+	然后执行另一次访问（称之为``B''）\@。
+	不持有该锁的其他 CPU 或线程是否能保证按顺序看到 A 和 B？
+\item	如上所述，但锁的重新获取由其他 CPU 或线程执行？
 \item	如上所述，但重新获取的是其他锁？
 \item	\co{spin_is_locked()} 提供了什么排序保证？
 \end{enumerate}
 
-对其中一些甚至所有问题的反应很可能是"谁会做\emph{那种}事情？"
+对其中一些甚至所有问题的反应很可能是``谁会做\emph{那种}事情？''
 然而，任何对加锁的完整数学定义都必须有这些问题的答案。
 因此，以下各节在 Linux 内核的上下文中讨论这些问题。
 
@@ -4011,18 +4046,18 @@ lst:SMPdesign:Allocator-Cache Free Function}中展示。
 \end{listing}
 
 在 Linux 内核内存模型的上下文中，简单的回答
-是"是"。
+是``是''。
 这可以通过运行
 \cref{lst:memorder:Prior Accesses Into Critical Section (Ordering?),%
 lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
-所示的 litmus test 来验证
+所示的石蕊测试来验证
 (\path{C-Lock-before-into.litmus} 和 \path{C-Lock-after-into.litmus}，
 分别对应），两者都将产生 \co{Sometimes} 结果。
 这个结果表明 \co{exists} 子句可以被满足，
 也就是说，\co{P0()} 和 \co{P1()} 的 \co{r1} 变量的最终值
 都可以为零。
 这意味着 \co{spin_lock()} 和 \co{spin_unlock()}
-都不必充当\IXh{full}{memory barrier}。
+都不必充当\IXalth{完整内存屏障}{full}{memory barrier}。
 
 然而，其他环境可能做出不同的选择。
 例如，仅在 x86 CPU 系列上运行的锁实现将具有完全排序的
@@ -4051,14 +4086,14 @@ lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
 临界区中？
 
 在 Linux 内核的上下文中，这个问题的答案是
-斩钉截铁的"不行！"
+斩钉截铁的``不行！''
 这种看似难以理解地偏好硬件重排序而非编译器优化的一个原因是，
 硬件会避免将引起缺页异常的访问重排序到基于锁的临界区中。
 相比之下，编译器对缺页异常一无所知，因此会
 毫不犹豫地将缺页异常重排序到临界区中，
 这可能导致内核崩溃。
 编译器也无法可靠地确定哪些访问
-会导致 cache 未命中，因此编译器将访问重排序到临界区中
+会导致缓存未命中，因此编译器将访问重排序到临界区中
 也可能导致过多的锁竞争（lock contention）。
 因此，Linux 内核禁止编译器（但不禁止 CPU）
 将访问移入基于锁的临界区。
@@ -4066,9 +4101,9 @@ lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
 \subsubsection{临界区外的访问？}
 \label{sec:memorder:Accesses Outside of Critical Section?}
 
-如果一个给定的 CPU 或 thread 持有一个给定的锁，它保证能看到
+如果一个给定的 CPU 或线程持有一个给定的锁，它保证能看到
 该同一锁的所有先前临界区中执行的访问。
-同样，这样的 CPU 或 thread 保证不会看到
+同样，这样的 CPU 或线程保证不会看到
 该同一锁的所有后续临界区中将要执行的访问。
 
 \begin{listing}
@@ -4083,11 +4118,11 @@ lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
 对于 Linux 内核，可以参考
 \cref{lst:memorder:Accesses Outside of Critical Sections}
 (\path{C-Lock-outside-across.litmus}) 来回答这个问题。
-运行这个 litmus test 会产生 \co{Never} 结果，
+运行这个石蕊测试会产生 \co{Never} 结果，
 这意味着在先前临界区之前的代码中的访问
-对于当前持有同一锁的 CPU 或 thread 也是可见的。
+对于当前持有同一锁的 CPU 或线程也是可见的。
 同样，放在后续临界区之后的代码
-对于当前持有同一锁的 CPU 或 thread 永远不可见。
+对于当前持有同一锁的 CPU 或线程永远不可见。
 
 因此，Linux 内核不能允许访问被移动
 到给定临界区的整个范围之外。
@@ -4102,12 +4137,12 @@ lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
 \subsubsection{非锁持有者的排序？}
 \label{sec:memorder:Ordering for Non-Lock Holders?}
 
-一个没有持有给定锁的 CPU 或 thread 是否会看到该锁的
+一个没有持有给定锁的 CPU 或线程是否会看到该锁的
 临界区具有排序关系？
 
 \begin{listing}
 \input{CodeSamples/formal/herd/C-Lock-across-unlock-lock-1@whole.fcv}
-\caption{同一CPU临界区之间的访问（有排序吗？）}
+\caption{同一 CPU 临界区之间的访问（有排序吗？）}
 \label{lst:memorder:Accesses Between Same-CPU Critical Sections (Ordering?)}
 \end{listing}
 
@@ -4116,8 +4151,8 @@ lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
 (\path{C-Lock-across-unlock-lock-1.litmus}) 来回答这个问题，
 其中展示了一个例子，\co{P(0)} 将其写入和读取放在
 同一锁的两个不同临界区中。
-运行这个 litmus test 表明 \co{exists} 可以被满足，
-这意味着答案是“否”，CPU 可以跨连续的临界区重排序访问。
+运行这个石蕊测试表明 \co{exists} 可以被满足，
+这意味着答案是``否''，CPU 可以跨连续的临界区重排序访问。
 换句话说，\co{spin_lock()} 和 \co{spin_unlock()}
 单独考虑时比完全屏障弱，合在一起时同样比完全屏障弱。
 
@@ -4126,11 +4161,11 @@ lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
 要么必须在第二次获取锁之后立即执行
 \co{smp_mb__after_spinlock()} 或 \co{smp_mb__after_unlock_lock()}。
 
-但如果两个临界区运行在不同的 CPU 或 thread 上呢？
+但如果两个临界区运行在不同的 CPU 或线程上呢？
 
 \begin{listing}
 \input{CodeSamples/formal/herd/C-Lock-across-unlock-lock-2@whole.fcv}
-\caption{不同CPU临界区之间的访问（有排序吗？）}
+\caption{不同 CPU 临界区之间的访问（有排序吗？）}
 \label{lst:memorder:Accesses Between Different-CPU Critical Sections (Ordering?)}
 \end{listing}
 
@@ -4141,9 +4176,9 @@ lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
 第二次获取锁由 \co{P1()} 执行。
 注意 \co{P1()} 必须读取 \co{x} 以排除
 \co{P1()} 在 \co{P0()} 之前执行的情况。
-运行这个 litmus test 表明 \co{exists} 可以被满足，
-这意味着答案是"否"，CPU 可以跨连续的临界区重排序访问，
-即使每个临界区运行在不同的 CPU 或 thread 上。
+运行这个石蕊测试表明 \co{exists} 可以被满足，
+这意味着答案是``否''，CPU 可以跨连续的临界区重排序访问，
+即使每个临界区运行在不同的 CPU 或线程上。
 
 \QuickQuiz{
 	但如果有三个临界区，未持有锁的 CPU 是否会
@@ -4153,14 +4188,14 @@ lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
 
 \begin{listing}
 \input{CodeSamples/formal/herd/C-Lock-across-unlock-lock-3@whole.fcv}
-\caption{多个不同CPU临界区之间的访问}
+\caption{多个不同 CPU 临界区之间的访问}
 \label{lst:memorder:Accesses Between Multiple Different-CPU Critical Sections}
 \end{listing}
 
 	\Cref{lst:memorder:Accesses Between Multiple Different-CPU Critical Sections}
 	展示了一个三临界区链的例子
 	(\path{Lock-across-unlock-lock-3.litmus})。
-	运行这个 litmus test 表明 \co{exists} 子句仍然
+	运行这个石蕊测试表明 \co{exists} 子句仍然
 	可以被满足，因此这个额外的临界区仍然
 	不足以强制排序。
 
@@ -4176,7 +4211,7 @@ lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
 
 鉴于即使两个临界区都受同一锁保护时排序也无法保证，
 使用不同锁时更不可能有任何排序保证。
-不过，建议读者自行构造相应的 litmus test 来验证这一点。
+不过，建议读者自行构造相应的石蕊测试来验证这一点。
 
 这种情况看起来可能违反直觉，但代码很少需要关心这一点。
 这种方法也使得某些弱排序系统能够更高效地实现锁。
@@ -4186,8 +4221,8 @@ lst:memorder:Subsequent Accesses Into Critical Section (Ordering?)}
 
 Linux 内核的 \co{spin_is_locked()} 原语在指定的锁被持有时返回
 \co{true}，否则返回 \co{false}。
-注意 \co{spin_is_locked()} 在其他 CPU 或 thread 持有锁时也返回 \co{true}，
-而不仅仅是当前 CPU 或 thread 持有该锁时。
+注意 \co{spin_is_locked()} 在其他 CPU 或线程持有锁时也返回 \co{true}，
+而不仅仅是当前 CPU 或线程持有该锁时。
 这引出了一个问题：\co{spin_is_locked()}
 可能提供什么排序保证。
 
@@ -4198,7 +4233,7 @@ Linux 内核的 \co{spin_is_locked()} 原语在指定的锁被持有时返回
 \co{spin_is_locked()} 应仅用于调试。
 部分原因是即使是完全有序的
 \co{spin_is_locked()} 也可能返回 \co{true}，仅仅因为其他 CPU 或
-thread 即将释放相关的锁。
+线程即将释放相关的锁。
 在这种情况下，从 \co{true} 的返回值中几乎得不到什么有用的信息，
 这意味着可靠地使用 \co{spin_is_locked()}
 是出乎意料的复杂。
@@ -4207,16 +4242,16 @@ thread 即将释放相关的锁。
 
 这种情况导致了当前的状态，即
 \co{spin_is_locked()} 不提供任何排序保证，只是如果
-它返回 \co{false}，则当前 CPU 或 thread 不可能持有
+它返回 \co{false}，则当前 CPU 或线程不可能持有
 相应的锁。
 
 \QuickQuiz{
 	但如果 \co{spin_is_locked()} 返回 \co{false}，我们是否也
-	知道没有其他 CPU 或 thread 持有相应的锁？
+	知道没有其他 CPU 或线程持有相应的锁？
 }\QuickQuizAnswer{
 	不是。
 	当代码检查 \co{spin_is_locked()} 的返回值时，
-	其他 CPU 或 thread 可能已经获取了相应的锁。
+	其他 CPU 或线程可能已经获取了相应的锁。
 }\QuickQuizEnd
 
 \subsubsection{为什么要数学建模锁？}
@@ -4266,7 +4301,7 @@ RCU 回调调用之间的虚线箭头表示。\footnote{
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{memorder/RCUGPordering}}
-\caption{RCU Grace Period排序保证}
+\caption{RCU grace period排序保证}
 \label{fig:memorder:RCU Grace-Period Ordering Guarantees}
 \end{figure}
 
@@ -4289,12 +4324,12 @@ RCU 回调调用之间的虚线箭头表示。\footnote{
 两个 \co{r2} 寄存器中的任一个或都不是可以具有最终值零，
 但至少有一个必须非零（即 \co{exists} 子句标识的环是被禁止的），
 这归功于 RCU 的基本 grace period 保证，
-可以通过在此 litmus test 上运行 \co{herd} 来验证。
+可以通过在此石蕊测试上运行 \co{herd} 来验证。
 注意此保证对 \co{P1()} 临界区内访问的排序不敏感，
 因此 \cref{lst:memorder:RCU Fundamental Property and Reordering}\footnote{
 	依赖关系当然可以限制 RCU 读侧临界区内
 	访问的重排序能力。}
-中所示的 litmus test 也禁止相同的环。
+中所示的石蕊测试也禁止相同的环。
 
 然而，这个定义是不完整的，从下面的问题列表可以看出：\footnote{
 	其中几个问题是 \ppl{Jade}{Alglave} 在 LKMM 的早期工作中
@@ -4326,7 +4361,7 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 这可以在
 \cref{lst:memorder:RCU Readers Provide No Lock-Like Ordering}
 (\path{C-LB+rl-o-o-rul+rl-o-o-rul.litmus}) 中看到。
-这个 litmus test 的环是被允许的：
+这个石蕊测试的环是被允许的：
 两个 \co{r1} 寄存器实例都可以具有最终值 1。
 
 \begin{listing}
@@ -4339,7 +4374,7 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 至少在没有 grace period 参与时是如此，
 这可以在 \cref{lst:memorder:RCU Readers Provide No Barrier-Like Ordering}
 (\path{C-LB+o-rl-rul-o+o-rl-rul-o.litmus}) 中看到。
-这个 litmus test 的环也是被允许的。
+这个石蕊测试的环也是被允许的。
 （试试看！）
 
 \begin{listing}
@@ -4348,7 +4383,7 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 \label{lst:memorder:RCU Readers Provide No Barrier-Like Ordering}
 \end{listing}
 
-当然，这两个 litmus test 中缺乏排序完全不令人惊讶，
+当然，这两个石蕊测试中缺乏排序完全不令人惊讶，
 因为在 RCU 的 \IXacr{qsbr} 实现中，\co{rcu_read_lock()} 和
 \co{rcu_read_unlock()} 都是空操作。
 
@@ -4361,7 +4396,7 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 	而且开销也大得多！}
 这可以通过在
 \cref{lst:memorder:RCU Updaters Provide Full Ordering}
-所示的 litmus test 上运行 \co{herd} 来验证。
+所示的石蕊测试上运行 \co{herd} 来验证。
 这个测试的环是被禁止的，与使用 \co{smp_mb()} 时一样。
 鉴于 \cref{tab:memorder:Linux-Kernel Memory-Ordering Cheat Sheet}
 中呈现的信息，这不足为奇。
@@ -4388,10 +4423,10 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 
 \Cref{lst:memorder:What Happens Before RCU Readers?}
 (\path{C-SB+o-rcusync-o+o-rl-o-rul.litmus})
-展示了一个与 \cref{lst:memorder:RCU Fundamental Property} 类似的 litmus test，
+展示了一个与 \cref{lst:memorder:RCU Fundamental Property} 类似的石蕊测试，
 但 RCU 读者的第一次访问在 RCU 读侧临界区之前，
 而不是更常规的（也更易维护的！）将其包含在临界区内的方式。
-也许令人惊讶的是，在此 litmus test 上运行 \co{herd} 与
+也许令人惊讶的是，在此石蕊测试上运行 \co{herd} 与
 \cref{lst:memorder:RCU Fundamental Property} 中的结果相同：
 环是被禁止的。
 
@@ -4466,7 +4501,7 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 	对排序有任何影响呢？？？
 }\QuickQuizAnswer{
 	因为在 QSBR 中，RCU 读侧临界区实际上并不会消失。
-	相反，它们在两个方向上被扩展，直到遇到一个静默状态。
+	相反，它们在两个方向上被扩展，直到遇到一个静止状态。
 	例如，在 Linux 内核中，临界区可能
 	向前扩展到最近的 \co{schedule()} 调用，
 	向后扩展到下一个 \co{schedule()} 调用。
@@ -4492,18 +4527,18 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 \co{rcu_read_lock()} 和 \co{rcu_read_unlock()} 会怎样？
 如 \cref{lst:memorder:What Happens With No RCU Readers?}
 (\path{C-SB+o-rcusync-o+o-o.litmus}) 所示。
-可以用 \co{herd} 验证，这个 litmus test 的环是被允许的，
+可以用 \co{herd} 验证，这个石蕊测试的环是被允许的，
 也就是说，两个 \co{r2} 实例都可以具有最终值零。
 
 鉴于空的 RCU 读侧临界区能够提供排序，
 这似乎很奇怪。
 确实，RCU 的 QSBR 实现实际上会禁止这种结果，
-因为在 \co{P1()} 的函数体中没有任何静默状态，
+因为在 \co{P1()} 的函数体中没有任何静止状态，
 所以 \co{P1()} 会在隐式的 RCU 读侧临界区内运行。
 然而，RCU 也有非 QSBR 实现，
 它们没有隐含的 RCU 读侧临界区，
 因此 RCU 无法强制排序。
-所以，这个 litmus test 的环是被允许的。
+所以，这个石蕊测试的环是被允许的。
 
 \QuickQuiz{
 	\co{P1()} 的访问是否可以像从
@@ -4513,9 +4548,9 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 	\cref{lst:memorder:What Happens Before RCU Readers?,%
 	lst:memorder:What Happens After RCU Readers?,%
 	lst:memorder:What Happens With Empty RCU Readers?}
-	所示的 litmus test 中被重排序？
+	所示的石蕊测试中被重排序？
 }\QuickQuizAnswer{
-	不能，因为这些后续的 litmus test 在其 RCU 读侧临界区内
+	不能，因为这些后续的石蕊测试在其 RCU 读侧临界区内
 	都不超过一次访问。
 	但如果交换访问呢？例如在
 	\cref{lst:memorder:What Happens Before RCU Readers?} 中，
@@ -4533,7 +4568,7 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 \label{sec:memorder:Multiple RCU Readers and Updaters}
 
 因为 \co{synchronize_rcu()} 的排序语义至少
-与 \co{smp_mb()} 一样强，无论 SB litmus test 中有多少进程
+与 \co{smp_mb()} 一样强，无论 SB 石蕊测试中有多少进程
 （如 \cref{lst:memorder:RCU Updaters Provide Full Ordering}），
 在每个进程的访问之间放置 \co{synchronize_rcu()}
 都会禁止环。
@@ -4544,42 +4579,42 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 \co{rcu_read_unlock()}，环将被允许，
 如 \cref{lst:memorder:RCU Readers Provide No Lock-Like Ordering} 所示。
 
-是否可以对哪些受 RCU 保护的 litmus test 将被禁止、
+是否可以对哪些受 RCU 保护的石蕊测试将被禁止、
 哪些将被允许做出一般性的论述？
 本节将讨论这个问题。
 
 \begin{listing}
 \input{CodeSamples/formal/herd/C-SB+o-rcusync-o+rl-o-o-rul+rl-o-o-rul@whole.fcv}
-\caption{一个RCU Grace Period和两个读者}
+\caption{一个RCU grace period和两个读者}
 \label{lst:memorder:One RCU Grace Period and Two Readers}
 \end{listing}
 
 \begin{listing}
 \input{CodeSamples/formal/herd/C-SB+o-rcusync-o+o-rcusync-o+rl-o-o-rul+rl-o-o-rul@whole.fcv}
-\caption{两个RCU Grace Period和两个读者}
+\caption{两个RCU grace period和两个读者}
 \label{lst:memorder:Two RCU Grace Periods and Two Readers}
 \end{listing}
 
-更具体地说，如果 litmus test 有一个 RCU grace period
+更具体地说，如果石蕊测试有一个 RCU grace period
 和两个 RCU 读者，如
 \cref{lst:memorder:One RCU Grace Period and Two Readers} 所示，会怎样？
 \co{herd} 工具表示这个环是被允许的，但了解\emph{原因}
 是有益的。\footnote{
 	特别是考虑到 Paul 在与 \ppl{Jade}{Alglave}
-	合作推广 RCU 排序语义时，对这个特定的 litmus test
+	合作推广 RCU 排序语义时，对这个特定的石蕊测试
 	多次改变了看法。}
 
 \begin{figure*}
 \centering
 \resizebox{0.75\onecolumntextwidth}{!}{\includegraphics{memorder/RCU1G2R}}
-\caption{一个RCU Grace Period和两个RCU读者的Cycle}
+\caption{一个RCU grace period和两个RCU读者的Cycle}
 \label{fig:memorder:Cycle for One RCU Grace Period and Two RCU Readers}
 \end{figure*}
 
 \begin{figure*}
 \centering
 \resizebox{\onecolumntextwidth}{!}{\includegraphics{memorder/RCU2G2R}}
-\caption{两个RCU Grace Period和两个RCU读者无Cycle}
+\caption{两个RCU grace period和两个RCU读者无Cycle}
 \label{fig:memorder:No Cycle for Two RCU Grace Periods and Two RCU Readers}
 \end{figure*}
 
@@ -4607,7 +4642,7 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 但如果增加另一个 grace period 会怎样？
 这种情况如
 \cref{lst:memorder:Two RCU Grace Periods and Two Readers} 所示，
-这是一个 SB litmus test，其中 \co{P0()} 和 \co{P1()} 有 RCU grace period，
+这是一个 SB 石蕊测试，其中 \co{P0()} 和 \co{P1()} 有 RCU grace period，
 \co{P2()} 和 \co{P3()} 有 RCU 读者。
 同样，CPU 可以重排序 RCU 读侧临界区内的访问，
 如 \cref{fig:memorder:No Cycle for Two RCU Grace Periods and Two RCU Readers}
@@ -4629,7 +4664,7 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 结束之前结束，因此可以在该同一 grace period
 开始之前开始。
 这反过来暗示了一般规则：
-在这类纯 RCU 的 litmus test 中，如果 RCU grace period
+在这类纯 RCU 的石蕊测试中，如果 RCU grace period
 的数量至少与 RCU 读侧临界区的数量一样多，
 则环是被禁止的。\footnote{
 	有趣的是，Alan Stern 证明了在 LKMM 的上下文中，
@@ -4640,13 +4675,13 @@ RCU 的读侧原语 \co{rcu_read_lock()} 和
 \subsubsection{RCU与其他排序机制}
 \label{sec:memorder:RCU and Other Ordering Mechanisms}
 
-但对于将 RCU 与其他排序机制结合的 litmus test 呢？
+但对于将 RCU 与其他排序机制结合的石蕊测试呢？
 
 一般规则是，只需要一种机制就可以禁止一个环。
 
 例如，回顾
 \cref{lst:memorder:RCU Readers Provide No Lock-Like Ordering}。
-应用上一节的一般规则，因为这个 litmus test
+应用上一节的一般规则，因为这个石蕊测试
 有两个 RCU 读侧临界区而没有 RCU grace period，
 所以环是被允许的。
 但如果将 \co{P0()} 的 \co{WRITE_ONCE()} 替换为
@@ -4660,22 +4695,22 @@ release-acquire 对将占据优势，从而禁止环。
 \begin{figure*}
 \centering
 \resizebox{0.75\onecolumntextwidth}{!}{\includegraphics{memorder/RCU1G2Rmb}}
-\caption{一个RCU Grace Period、两个RCU读者和Memory Barrier的Cycle}
+\caption{一个RCU grace period、两个RCU读者和内存屏障的Cycle}
 \label{fig:memorder:Cycle for One RCU Grace Period; Two RCU Readers; and Memory Barrier}
 \end{figure*}
 
 再举一个例子，回顾
 \cref{lst:memorder:One RCU Grace Period and Two Readers}。
-因为这个 litmus test 有两个 RCU 读者但只有一个 grace period，
+因为这个石蕊测试有两个 RCU 读者但只有一个 grace period，
 所以其环是被允许的。
 但假设在 \co{P1()} 的一对访问之间放置了一个 \co{smp_mb()}。
-在这个新的 litmus test 中，由于添加了 \co{smp_mb()}，
+在这个新的石蕊测试中，由于添加了 \co{smp_mb()}，
 \co{P2()} 和 \co{P1()} 的临界区都会延伸到
 \co{P0()} 的 grace period 结束之后，
 这反过来会阻止 \co{P2()} 对 \co{x0} 的读取先于 \co{P0()} 的写入，
 如 \cref{fig:memorder:Cycle for One RCU Grace Period; Two RCU Readers; and Memory Barrier}
 中红色虚线箭头所示。
-在这种情况下，RCU 和\IXh{full}{memory barrier}共同禁止了环，
+在这种情况下，RCU 和\IXalth{完整内存屏障}{full}{memory barrier}共同禁止了环，
 其中 RCU 保持了 \co{P0()} 与 \co{P1()} 和 \co{P2()} 之间的排序，
 \co{smp_mb()} 保持了 \co{P1()} 和 \co{P2()} 之间的排序。
 
@@ -4792,25 +4827,25 @@ RCU 读者可以嵌套，但如
 这可以通过 \co{herd7} 来确认。
 当然，删除第~14 和~15 行并将第~17 行的 \co{r4} 替换为
 \co{r3} 将禁止此结果，这也可以通过 \co{herd7} 来确认。
-最后，将此 litmus test 从 SRCU 转换为 RCU 也将禁止
+最后，将此石蕊测试从 SRCU 转换为 RCU 也将禁止
 此结果。
 
 % @@@ When augmented by \co{smp_mb__after_srcu_read_unlock()}.
 
-\subsection{非对称 Memory Barrier}
+\subsection{非对称内存屏障}
 \label{sec:memorder:Asymmetric Memory Barriers}
 
 鉴于读写锁和 RCU 是非对称的，两者都偏向读者，
-并且 \co{smp_mb()} 全内存屏障的开销对某些用例来说过高，
+并且 \co{smp_mb()} 完整内存屏障的开销对某些用例来说过高，
 那么是否有具有轻量级 API 成员用于快速路径的
 非对称内存屏障呢？
 
-答案是"有"。
+答案是``有''。
 
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{memorder/SystemArchSB-smb}}
-\caption{对称 Memory Barrier 交互}
+\caption{对称内存屏障交互}
 \label{fig:memorder:Symmetric Memory Barriers Interactions}
 \end{figure}
 
@@ -4820,20 +4855,20 @@ RCU 读者可以嵌套，但如
 \cref{fig:memorder:If-Then Nature of Memory Ordering}
 的讨论（在
 \cpageref{fig:memorder:If-Then Nature of Memory Ordering} 上），
-给定 CPU 的内存屏障指令仅与内存子系统（store buffer、cache 和互连）交互，
+给定 CPU 的内存屏障指令仅与内存子系统（存储缓冲区、缓存和互连）交互，
 而不直接与其他 CPU 交互。
 这意味着为了两个 CPU 彼此同步，每个 CPU 都必须执行
 内存屏障指令，如
 \cref{fig:memorder:Symmetric Memory Barriers Interactions}
 中 CPU~0 和~1 所示。
-考虑到内存屏障配对及其推广 cycle 的需求，这并不令人惊讶。
+考虑到内存屏障配对以及作为其推广的环的需求，这并不令人惊讶。
 
 \QuickQuiz{
-	\cref{fig:memorder:Symmetric Memory Barriers Interactions}
-	显示内存屏障与 store buffer、cache、互连和内存交互。
-	但轻量级内存排序操作（load-acquire、
-	store-release 和 PowerPC \co{lwsync} 指令）不是只与
-	store buffer 交互吗？
+	\Cref{fig:memorder:Symmetric Memory Barriers Interactions}
+	显示内存屏障与存储缓冲区、缓存、互连和内存交互。
+	但轻量级内存排序操作（获取加载、
+	释放存储和 PowerPC \co{lwsync} 指令）不是只与
+	存储缓冲区交互吗？
 }\QuickQuizAnswer{
 	在很多情况下确实如此，如
 	\cref{fig:memorder:Light-Weight Symmetric Memory Barriers Interactions}
@@ -4842,33 +4877,33 @@ RCU 读者可以嵌套，但如
 	\begin{figure}
 	\centering
 	\resizebox{2.5in}{!}{\includegraphics{memorder/SystemArchSB-slmb}}
-	\caption{轻量级对称 Memory Barrier 交互}
+	\caption{轻量级对称内存屏障交互}
 	\label{fig:memorder:Light-Weight Symmetric Memory Barriers Interactions}
 	\end{figure}
 
 	然而，尽管这通常是正确的，但它是一种过度简化。
-	轻量级内存排序操作之所以可以只与 store buffer 交互，
-	唯一的原因是 cache-coherence 协议将这些交互传播到
-	cache 中，cache 进而将所需的排序通过互连传播，
+	轻量级内存排序操作之所以可以只与存储缓冲区交互，
+	唯一的原因是缓存一致性协议将这些交互传播到
+	缓存中，缓存进而将所需的排序通过互连传播，
 	如果需要的话，传播到内存。
 }\QuickQuizEnd
 
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{memorder/SystemArchSB-amb}}
-\caption{非对称 Memory Barrier 交互}
+\caption{非对称内存屏障交互}
 \label{fig:memorder:Asymmetric Memory Barriers Interactions}
 \end{figure}
 
-\emph{非对称内存屏障} 背后的技巧是创建一个
+\emph{非对称内存屏障}背后的技巧是创建一个
 \emph{重量级}内存屏障，当给定 CPU 执行它时，
 不仅与内存子系统交互，还直接与目标 CPU 交互，
 例如，通过向这些 CPU 发送 \IXacrfpl{ipi}。
 这些目标 CPU 然后与内存子系统交互，在许多架构上，
-这仅通过处理 IPI 就可以发生。
-这由
+这种交互仅通过处理 IPI 就会发生。
+如
 \cref{fig:memorder:Asymmetric Memory Barriers Interactions}
-描绘，它显示 CPU~0 执行内存屏障指令但也向 CPU~1 发送 IPI。
+所示，其中 CPU~0 执行内存屏障指令，同时还向 CPU~1 发送 IPI。
 当 CPU~1 执行 IPI 处理程序时，它也执行内存屏障指令，
 从而提供所需的内存屏障配对，但不需要 CPU~1 自行
 执行任何内存屏障指令。
@@ -4899,15 +4934,15 @@ CPU~0 的内存屏障结合其 IPI（因此结合 CPU~1 的非自愿
 \QuickQuiz{
 	RCU 不是早在 2000 年之前就作为非对称内存屏障的
 	一个例子吗？重量级屏障由 \co{synchronize_rcu()} 提供，
-	轻量级屏障则是 \co{rcu_read_lock()} 和
-	\co{rcu_read_unlock()} 之间你想要的任何地方的隐式屏障？
+	而轻量级屏障则是 \co{rcu_read_lock()} 与
+	\co{rcu_read_unlock()} 之间任意位置上的隐式屏障？
 }\QuickQuizAnswer{
 	算是吧？
 
 	如果你持这种观点，你可以将非对称内存屏障
 	视为针对特定 RCU 用例的优化。
 	毕竟，与 \co{synchronize_rcu()} 不同，重量级非对称
-	屏障无需等待 RCU 静默状态。
+	屏障无需等待 RCU 静止状态。
 
 	但如果你想追溯到 2008 年之前，2001 年的一个 Linux 内核
 	补丁针对 DEC Alpha 上维护地址依赖的特殊情况实现了
@@ -4923,8 +4958,8 @@ CPU~0 的内存屏障结合其 IPI（因此结合 CPU~1 的非自愿
 % @@@ Could add these to LKMM by encoding memory order into function name.
 % @@@ Might be able to prototype them in herd7's C++ memory model?
 
-目前，不同的环境中存在不同的非对称 barrier API，
-但有一个提案建议向 C++ 标准添加特定的非对称 fence
+目前，不同的环境中存在不同的非对称内存屏障 API，
+但有一个提案建议向 C++ 标准添加特定的非对称栅栏（fence）
 API~\cite{DavidGoldblatt2022asymmetricFences}。
 
 \subsection{更高层次原语：
@@ -4960,9 +4995,9 @@ API~\cite{DavidGoldblatt2022asymmetricFences}。
 \ebresizewidth{
 \begin{tabular}{llccccccccc}
 	\toprule
-	\multicolumn{2}{l}{~} & \multicolumn{9}{c}{CPU Family} \\
+	\multicolumn{2}{l}{~} & \multicolumn{9}{c}{CPU 系列} \\
 	\cmidrule{3-11}
-	\multicolumn{2}{c}{\raisebox{.5ex}{Property}}
+	\multicolumn{2}{c}{\raisebox{.5ex}{属性}}
 	& \cpufml{Alpha}
 	& \cpufml{\ARMv7-A/R}
 	& \cpufml{\ARMv8}
@@ -4976,40 +5011,40 @@ API~\cite{DavidGoldblatt2022asymmetricFences}。
 	\cmidrule(r){1-2} \cmidrule{3-11}
 %		 Alpha ARMv8 ARMv7 Itanium MIPS PPC SPARC x86 z Systems
 \cellcolor{white}
-	Memory Ordering
-	& Loads Reordered After Loads or Stores?
+	内存排序
+	& Load 重排到 Load 或 Store 之后？
 		 & Y   & Y   & Y   & Y     & Y  & Y & ~   & ~ & ~ \\
-	& Stores Reordered After Stores?
+	& Store 重排到 Store 之后？
 		 & Y   & Y   & Y   & Y     & Y  & Y & ~   & ~ & ~ \\
 \cellcolor{white}
-	& Stores Reordered After Loads?
+	& Store 重排到 Load 之后？
 		 & Y   & Y   & Y   & Y     & Y  & Y & Y   & Y & Y \\
-	& \parbox[c][6ex]{2in}{\raggedright Atomic Instructions Reordered With\par Loads or Stores?}
+	& \parbox[c][6ex]{2in}{\raggedright 原子指令与\par Load 或 Store 重排？}
 		 & Y   & Y   & Y   & ~     & Y  & Y & ~   & ~ & ~ \\
 \cellcolor{white}
-	& Dependent Loads Reordered?
+	& 依赖的 Load 重排？
 		 & Y   & ~   & ~   & ~     & ~  & ~ & ~   & ~ & ~ \\
-	& Dependent Stores Reordered?
+	& 依赖的 Store 重排？
 		 & ~   & ~   & ~   & ~     & ~  & ~ & ~   & ~ & ~ \\
 \cellcolor{white}
-	& Non-Sequentially Consistent?
+	& 非顺序一致?
 		 & Y   & Y   & Y   & Y     & Y  & Y & Y   & Y & Y \\
-	& Non-Multicopy Atomic?
+	& 非多副本原子?
 		 & Y   & Y   & Y   & Y     & Y  & Y & Y   & Y & ~ \\
 \cellcolor{white}
-	& Non-Other-Multicopy Atomic?
+	& 非其他多副本原子?
 		 & Y   & Y   & ~   & Y     & Y  & Y & ~   & ~ & ~ \\
-	& Non-Cache Coherent?
+	& 非缓存一致性?
 		 & ~   & ~   & ~   & Y     & ~  & ~ & ~   & ~ & ~ \\
 	\cmidrule(r){1-2} \cmidrule{3-11}
 \cellcolor{white}
-	Instructions
-	& Load-Acquire/Store-Release?
+	指令
+	& Load-Acquire/Store-Release？
 		 & F   & F   & i   & I     & F  & b & ~   & ~ & ~ \\
-	& Atomic RMW Instruction Type?
+	& 原子 RMW 指令类型?
 		 & L   & L   & L   & C     & L  & L & C   & C & C \\
 \cellcolor{white}
-	& Incoherent Instruction Cache/Pipeline?
+	& 指令缓存/流水线不一致?
 		 & Y   & Y   & Y   & Y     & Y  & Y & Y   & Y & Y \\
 	\bottomrule
 \end{tabular}
@@ -5021,15 +5056,15 @@ API~\cite{DavidGoldblatt2022asymmetricFences}。
 \rowcolors{1}{}{}
 \renewcommand*{\arraystretch}{1}
 \begin{tabular}{llcl}
-	{ \bf Key: }
-	  & \multicolumn{3}{l}{Load-Acquire/Store-Release?} \\
-	~ & ~ & b: & Lightweight memory barrier \\
-	~ & ~ & F: & Full memory barrier \\
-	~ & ~ & i: & Instruction with lightweight ordering \\
-	~ & ~ & I: & Instruction with heavyweight ordering \\
-	~ &\multicolumn{3}{l}{Atomic RMW Instruction Type?} \\
-	~ & ~ & C: & Compare-and-exchange instruction \\
-	~ & ~ & L: & Load-linked/store-conditional instruction \\
+	{ \bf 图例： }
+	  & \multicolumn{3}{l}{Load-Acquire/Store-Release？} \\
+	~ & ~ & b: & 轻量级内存屏障 \\
+	~ & ~ & F: & 完整内存屏障 \\
+	~ & ~ & i: & 具有轻量级排序的指令 \\
+	~ & ~ & I: & 具有重量级排序的指令 \\
+	~ &\multicolumn{3}{l}{原子 RMW 指令类型？} \\
+	~ & ~ & C: & 比较并交换指令 \\
+	~ & ~ & L: & 加载链接/存储条件指令 \\
 \end{tabular}
 }
 }\OneColumnHSpace{-0.4in}
@@ -5056,7 +5091,7 @@ API~\cite{DavidGoldblatt2022asymmetricFences}。
 进行重排序，如
 \cref{sec:memorder:Ordering: Why and How?}和
 \crefrange{sec:memorder:Load Followed By Load}{sec:memorder:Store Followed By Store}中所讨论的。
-下一行（``Atomic Instructions Reordered With Loads or Stores?\@''）
+下一行（``原子 Instructions Reordered With Loads or Stores?\@''）
 指示给定CPU是否允许load和store与原子指令重排序。
 
 第五行和第六行涵盖重排序和依赖关系，
@@ -5071,22 +5106,22 @@ API~\cite{DavidGoldblatt2022asymmetricFences}。
 CPU的普通load和store指令是否受顺序一致性约束。
 性能考虑决定了没有现代主流系统是顺序一致的。
 
-接下来三行涵盖\IXalt{multicopy atomicity}{multi-copy atomic}，
+接下来三行涵盖\IXalt{多副本原子性}{multi-copy atomic}，
 其定义见\cref{sec:memorder:Multicopy Atomicity}。
 第一种是完整的（且罕见的）
-\IXalt{multicopy atomicity}{multi-copy atomic}，第二种是
-较弱的\IXalthy{other-multicopy atomicity}{other-}{multi-copy atomic}，
+\IXalt{多副本原子性}{multi-copy atomic}，第二种是
+较弱的\IXalthy{其他多副本原子性}{other-}{multi-copy atomic}，
 第三种是最弱的
-\IXalthy{non-multicopy atomicity}{non-}{multi-copy atomic}。
+\IXalthy{非多副本原子性}{non-}{multi-copy atomic}。
 
-下一行``Non-Cache Coherent''涵盖多个线程对单个变量的访问，
+下一行``非缓存一致性''涵盖多个线程对单个变量的访问，
 这在\cref{sec:memorder:Cache Coherence}中已讨论。
 
 最后三行涵盖指令级别的选择和问题。
 第一行指示每个CPU如何实现load-acquire和store-release，
 第二行按原子指令类型对CPU进行分类，
 第三行也是最后一行指示给定CPU是否具有
-不一致的指令cache和流水线。
+不一致的指令缓存和流水线。
 此类CPU需要为自修改代码执行特殊指令。
 
 %Parenthesized CPU names indicate modes that are architecturally allowed,
@@ -5111,10 +5146,10 @@ CPU的普通load和store指令是否受顺序一致性约束。
 \item	[\tco{smp_mb__after_atomic()}] 强制先前RMW原子操作之前的访问
 	相对于\co{smp_mb__after_atomic()}之后的访问进行排序。
 	在完全排序原子RMW操作的系统上，这也是一个空操作。
-\item	[\tco{smp_mb__after_spinlock()}] 强制lock获取之前的访问
+\item	[\tco{smp_mb__after_spinlock()}] 强制锁获取之前的访问
 	相对于\co{smp_mb__after_spinlock()}之后的访问进行排序。
-	在完全排序lock获取的系统上，这也是一个空操作。
-\item	[\tco{mmiowb()}] 强制对由全局spinlock保护的MMIO写入进行排序，
+	在完全排序锁获取的系统上，这也是一个空操作。
+\item	[\tco{mmiowb()}] 强制对由全局自旋锁保护的MMIO写入进行排序，
 	在2016年关于MMIO的LWN文章中有更详细的
 	描述~\cite{PaulEMcKenney2016LinuxKernelMMIO}。
 \end{description}
@@ -5152,13 +5187,13 @@ CPU的普通load和store指令是否受顺序一致性约束。
 如果你正在深入研究给定CPU的架构特定代码，
 那当然一切都无法保证了。
 
-此外，Linux的所有加锁原语（spinlock、reader-writer lock、
+此外，Linux的所有加锁原语（自旋锁、读者-写者锁、
 信号量、RCU等）都包含了所需的排序原语。
 因此，如果你使用的代码正确使用了这些原语，
 就不需要担心Linux的内存排序原语。
 
 也就是说，对每个CPU的
-\IXalt{memory-consistency model}{memory model}
+\IXalt{内存一致性模型}{memory model}
 的深入了解在调试时可能非常有帮助，
 更不用说在编写架构特定代码或同步原语时了。
 
@@ -5281,7 +5316,7 @@ struct el *search(long searchkey)
 可以在指针获取和解引用之间放置一个\co{smp_rmb()}原语，
 以强制Alpha将指针获取与后续的依赖load排序。
 然而，这会在尊重读取侧
-\IXalth{address dependencies}{address}{dependency}的系统
+\IXalth{地址依赖}{address}{dependency}的系统
 （如\ARM、Itanium、PPC和SPARC）上施加不必要的开销。
 因此，Linux内核中添加了\co{smp_read_barrier_depends()}原语
 以消除这些系统上的开销，但在Linux内核v5.9中被移除，
@@ -5299,8 +5334,10 @@ struct el *search(long searchkey)
 这种软件屏障可以通过向所有其他CPU发送\IXacrfpl{ipi}来实现。
 收到这样的IPI后，CPU将执行一条内存屏障指令，
 实现一个类似于Linux内核\co{sys_membarrier()}系统调用
-所提供的系统级内存屏障。
-需要额外的逻辑来避免死锁（deadlock）。
+所提供的系统级内存屏障，从而成为
+\cref{sec:memorder:Asymmetric Memory Barriers}中讨论的
+非对称内存屏障的一个早期例子。
+需要额外的逻辑来避免死锁。
 当然，尊重地址依赖的CPU会将这样的屏障定义为简单的
 \co{smp_store_release()}。
 然而，Linux社区认为这种方法施加了过多的
@@ -5382,7 +5419,7 @@ Alpha是唯一一个其\co{READ_ONCE()}包含\co{smp_mb()}的CPU。
 
 \ARM\ CPU家族在深度嵌入式应用中非常流行，
 特别是在功耗受限的微控制器中。
-其\IXalthmr{memory model}{Armv7}{memory model}与\Power{}相似
+其\IXalthmr{内存模型}{Armv7}{memory model}与\Power{}相似
 （见\cref{sec:memorder:POWER / PowerPC}），但\ARM\ 使用了
 不同的内存屏障指令集~\cite{ARMv7A:2010}：
 
@@ -5392,7 +5429,7 @@ Alpha是唯一一个其\co{READ_ONCE()}包含\co{smp_mb()}的CPU。
 	操作的"类型"可以是所有操作，也可以
 	仅限于写操作（类似于Alpha的\co{wmb}
 	和\Power{}的\co{eieio}指令）。
-	此外，\ARM\ 允许\IX{cache coherence}具有三种范围之一：
+	此外，\ARM\ 允许\IXalt{缓存一致性}{cache coherence}具有三种范围之一：
 	单处理器、处理器子集（"inner"）和全局（"outer"）。
 \item	[\tco{DSB}]（数据同步屏障）使指定类型的操作
 	在任何后续操作（任何类型）执行之前实际完成。
@@ -5415,7 +5452,7 @@ Alpha是唯一一个其\co{READ_ONCE()}包含\co{smp_mb()}的CPU。
 \cref{sec:memorder:Cumulativity}中描述的
 \IXalthmr{\acr{lkmm}}{Linux kernel}{memory model}的累积性更强。
 
-\ARM\ 还实现了\IXalth{control dependencies}{control}{dependency}，
+\ARM\ 还实现了\IXalth{控制依赖}{control}{dependency}，
 因此如果一个条件分支依赖于一个load，
 那么在该条件分支之后执行的任何store都会在该load之后排序。
 然而，条件分支之后的load将\emph{不会}被保证排序，
@@ -5451,13 +5488,13 @@ r3 = z;			\lnlbl[z2]
 \begin{figure}
 \centering
 \resizebox{2in}{!}{\includegraphics{cartoons/r-2014-LDLAR}}
-\caption{半Memory Barrier}
+\caption{半内存屏障}
 \ContributedBy{fig:memorder:Half Memory Barrier}{Melissa Brossard}
 \end{figure}
 
 \ARM 的\ARMv8 CPU家族~\cite{ARMv8A:2017}包含64位能力，
 与\cref{sec:memorder:ARMv7-A/R}中描述的仅支持32位的CPU形成对比。
-\IXalthmr{\ARMv8's memory model}{Armv8}{memory model}
+\IXalthmr{\ARMv8 的内存模型}{Armv8}{memory model}
 与其\ARMv7 对应物非常相似，
 但增加了load-acquire（\co{LDLARB}、\co{LDLARH}和\co{LDLAR}）
 和store-release（\co{STLLRB}、\co{STLLRH}和\co{STLLR}）指令。
@@ -5488,8 +5525,8 @@ store-release和load-acquire的组合充当完整屏障。
 \subsection{Itanium}
 \label{sec:memorder:Itanium}
 
-Itanium提供了\IXalth{weak consistency}{weak}{memory consistency}
-\IXalthmr{model}{Itanium}{memory model}，因此在没有显式的
+Itanium提供了\IXalth{弱一致性}{weak}{memory consistency}
+\IXalthmr{模型}{Itanium}{memory model}，因此在没有显式的
 内存屏障指令或依赖的情况下，Itanium有权任意重排序
 内存引用~\cite{IntelItanium02v2}。
 Itanium有一个名为\co{mf}的内存屏障指令，但也有
@@ -5636,7 +5673,7 @@ Linux内核避免了这个问题，因为\co{READ_ONCE()}发出
 
 \subsection{MIPS}
 
-\IXhmr{MIPS}{memory model}~\cite[page~479]{MIPSvII-A-2016}
+MIPS 的内存模型（\IXhmr{MIPS}{memory model}）~\cite[page~479]{MIPSvII-A-2016}
 看起来与\ARM、Itanium和\Power{}相似，
 默认为弱排序，但尊重依赖关系。
 MIPS有大量的内存屏障指令，但它们不是与硬件考虑因素相关，
@@ -5706,7 +5743,7 @@ MIPS有大量的内存屏障指令，但它们不是与硬件考虑因素相关�
 	所有其他CPU将就这些store的顺序达成一致。
 	在PowerPC上则不然，即使每对内存引用指令之间有\co{lwsync}指令，
 	因为PowerPC是
-	\IXalthy{non-multicopy atomic}{non-}{multi-copy atomic}的。
+	\IXalthy{非多副本原子}{non-}{multi-copy atomic}的。
 \item	[\tco{eieio}]（enforce in-order execution of I/O，以防你好奇）
 	使所有先前的可缓存store看起来在所有后续store之前已经完成。
 	然而，对可缓存内存的store与对不可缓存内存的store是分别排序的，
@@ -5720,7 +5757,7 @@ MIPS有大量的内存屏障指令，但它们不是与硬件考虑因素相关�
 	然而，它\emph{不会}强制所有内存引用被排序，
 	只是指令本身的实际执行。
 	因此，load可能返回旧的仍被缓存的值，
-	\co{isync}指令不会强制先前存储的值从store buffer中刷出。
+	\co{isync}指令不会强制先前存储的值从存储缓冲区中刷出。
 \end{description}
 
 不幸的是，这些指令中没有一条能与Linux的
@@ -5759,7 +5796,7 @@ McKenney和Silvera~\cite{PaulEMcKenneyN2745r2009}提供了更多详细信息。
 和编译器一直在这样做。
 此外，从CPU的角度来看，重新编译最近运行的程序
 看起来就像自修改代码。
-\co{icbi}指令（instruction cache block invalidate）
+\co{icbi}指令（指令缓存块无效化）
 使指令缓存中的指定cache line失效，
 可在这些情况下使用。
 
@@ -5791,10 +5828,10 @@ RMO（relaxed-memory order）。
 \end{description}
 
 那么，为什么需要\qco{membar #MemIssue}？
-因为\qco{membar #StoreLoad}可能允许后续的load从store buffer获取其值，
+因为\qco{membar #StoreLoad}可能允许后续的load从存储缓冲区获取其值，
 如果写操作是对一个会对要读取的值产生副作用的MMIO寄存器，
 这将是灾难性的。
-相比之下，\qco{membar #MemIssue}会等到store buffer被刷新后
+相比之下，\qco{membar #MemIssue}会等到存储缓冲区被刷新后
 才允许load执行，从而确保load实际上从MMIO寄存器获取其值。
 驱动程序可以改用\qco{membar #Sync}，但在不需要更昂贵的
 \qco{membar #Sync}的额外功能的情况下，
@@ -5832,17 +5869,17 @@ SPARC要求在修改指令流和执行这些指令之间
 
 但那些是远古时代了。
 更近一些，Intel发布了x86的
-\IXalthmr{memory model}{x86}{memory model}~\cite{Intelx86MemoryOrdering2007}。
+\IXalthmr{内存模型}{x86}{memory model}~\cite{Intelx86MemoryOrdering2007}。
 事实证明，Intel的现代CPU强制执行比先前规范声称的更严格的排序，
 因此该模型只是规定了这种现代行为。
 更近期，Intel发布了x86的更新内存
 模型~\cite[Section 8.2]{Intel64IA32v3A2011}，
 它规定了store的全局全序，尽管单个CPU仍被允许看到
 自己的store比该全局全序所指示的更早发生。
-这一全序的例外是为了允许涉及store buffer的
+这一全序的例外是为了允许涉及存储缓冲区的
 重要硬件优化。
 此外，x86提供了
-\IXalthy{other-multicopy atomicity}{other-}{multi-copy atomic}，例如，
+\IXalthy{其他多副本原子性}{other-}{multi-copy atomic}，例如，
 如果CPU~0看到CPU~1的一个store，那么CPU~0保证能看到
 CPU~1在其store之前看到的所有store。
 软件可以使用原子操作来覆盖这些硬件优化，
@@ -5890,7 +5927,7 @@ z~Systems机器构成了IBM大型机家族，
 \cref{tab:memorder:Summary of Memory Ordering}所示。
 特别是，所有CPU都会就来自不同CPU的无关store的顺序达成一致，
 也就是说，z~Systems CPU家族是
-\IXalt{fully multicopy atomic}{multi-copy atomic}的，
+\IXalt{完全多副本原子}{multi-copy atomic}的，
 并且是唯一具有此特性的商业可用系统。
 
 与大多数CPU一样，z~Systems架构不保证缓存一致的指令流，
@@ -5910,7 +5947,7 @@ z~Systems指令集提供了大量序列化指令，
 仅触及了几个被大量使用或具有历史意义的家族的表面。
 想要更多细节的人可以参考相关的参考手册。
 
-然而，Linux内核memory model的最大好处可能是
+然而，Linux内核内存模型的最大好处可能是
 在编写与架构无关的Linux内核代码时可以忽略这些细节。
 
 \QuickQuizAnswersChp{qqzmemorder}

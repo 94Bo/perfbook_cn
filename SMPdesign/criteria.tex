@@ -15,7 +15,7 @@
 况且，"最佳的并行程序"究竟是什么？
 \cref{sec:intro:Parallel Programming Goals}
 给出了三个并行编程目标：
-\IX{performance}、\IX{productivity}和\IX{generality}，
+\IXalt{性能}{performance}、\IXalt{生产力}{productivity}和\IXalt{通用性}{generality}，
 而最佳性能往往要以生产率和通用性为代价。
 因此，必须在设计时做出更高层次的选择，
 才能在程序过时之前得到一个足够好的并行程序。
@@ -39,19 +39,19 @@
 \item[竞争：]  如果对于一个并行程序来说，
 	增加更多的CPU并不能让程序忙起来，
 	多余的CPU会因竞争而无法做有用的工作。
-	这可能是\IX{lock contention}、内存竞争，或者
+	这可能是\IXalt{锁竞争}{lock contention}、内存竞争，或者
 	其他什么性能杀手。
 \item[工作与同步比：]  一个单处理器、
 	单\-/线程、不可抢占、且不可\-/中断\footnote{
 		要么通过屏蔽中断，要么通过忽略中断。}
 	版本的并行程序完全不需要任何同步原语。
 	因此，这些原语消耗的任何时间
-	（包括通信cache miss以及
-	\IXh{message}{latency}、锁原语、原子指令
-	和\IXpl{memory barrier}）
+	（包括通信缓存未命中以及
+	\IXalth{消息延迟}{message}{latency}、锁原语、原子指令
+	和\IXalt{内存屏障}{memory barrier}）
 	都是对程序预期完成的有用工作没有直接贡献的开销。
 	注意，重要的度量是同步开销
-	与\IX{critical section}中代码开销之间的关系，
+	与\IXalt{临界区}{critical section}中代码开销之间的关系，
 	较大的临界区能够容忍更大的同步开销。
 	工作与同步比与同步效率的概念相关。
 \item[读写比：]  对于极少更新的数据结构，
@@ -128,10 +128,10 @@
 	使用数据所有权（data ownership）（见\cref{chp:Data Ownership}）、
 	使用非对称原语
 	（见\cref{chp:Deferred Processing}）、
-	或使用粗粒度设计如\IXh{code}{locking}来实现。
+	或使用粗粒度设计如\IXalth{代码锁}{code}{locking}来实现。
 \item	如果临界区相较于保护它们的原语开销太大，
 	那么提高加速比的最佳方法是通过转向
-	读写锁、\IXh{data}{locking}、非对称原语
+	读写锁、\IXalth{数据锁}{data}{locking}、非对称原语
 	或数据所有权来增加并行性。
 \item	如果临界区相较于保护它们的原语开销太大，
 	并且被保护的数据结构读多于写，
@@ -160,6 +160,6 @@
 }\QuickQuizEnd
 
 值得重申的是，竞争有许多伪装，包括
-锁竞争、内存竞争、cache溢出、\IX{thermal throttling}
+锁竞争、内存竞争、缓存溢出、\IXalt{热节流}{thermal throttling}
 等等。
 本章主要关注锁竞争和内存竞争。
