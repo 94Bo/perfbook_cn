@@ -7,6 +7,13 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# Only the newest build matters.  Cancel any still-running build/release when a
+# newer push arrives so we never race two "create the one release" jobs and the
+# latest commit is always the one that gets published.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
   # CJK layout can produce layout-only warnings (Float too large /
@@ -88,3 +95,67 @@ jobs:
           path: "*_cn.pdf"
           retention-days: 30
           if-no-files-found: error
+
+  release:
+    name: Publish latest release
+    runs-on: ubuntu-latest
+    needs: build
+    # Only publish from master (push or manual run), never from pull requests.
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: write
+    # Explicit GH_* context stops the gh CLI from discovering the repo via git
+    # (which fails with "fatal: not a git repository" when there is no checkout).
+    # GH_TOKEN is required for creating/deleting releases and tags.
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      GH_HOST: github.com
+    steps:
+      # Provide a real git checkout as well, so gh always has repo context.
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Download PDF artifacts
+        uses: actions/download-artifact@v5
+        with:
+          name: perfbook-bilingual
+          path: dist
+
+      - name: Delete all previous releases and tags
+        run: |
+          set -euo pipefail
+          repo="${{ github.repository }}"
+          # Remove every existing release (including drafts) and its tag so that
+          # only the single release created in the next step remains.
+          gh api "repos/${repo}/releases" --paginate \
+            --jq '.[] | [.id, (.tag_name // "")] | @tsv' |
+          while IFS=$'\t' read -r id tag; do
+            [ -n "${id}" ] || continue
+            echo "Deleting release id=${id} tag=${tag}"
+            gh api -X DELETE "repos/${repo}/releases/${id}"
+            if [ -n "${tag}" ]; then
+              gh api -X DELETE "repos/${repo}/git/refs/tags/${tag}" 2>/dev/null || true
+            fi
+          done
+
+      - name: Create the single latest release
+        run: |
+          set -euo pipefail
+          sha="${{ github.sha }}"
+          short_sha="$(printf '%s' "$sha" | cut -c1-8)"
+          date_utc="$(date -u +%Y-%m-%d)"
+          {
+            echo "## Perfbook 中文双语版"
+            echo
+            echo "- Commit: \`${short_sha}\`"
+            echo "- Built (UTC): ${date_utc}"
+            echo "- Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo "Auto-generated from the \`master\` branch. Only the latest build is kept as a release; older releases are removed automatically."
+          } > notes.md
+          gh release create latest dist/*_cn.pdf \
+            --target "$sha" \
+            --title "Perfbook 中文双语版 · ${date_utc} (${short_sha})" \
+            --notes-file notes.md \
+            --latest
