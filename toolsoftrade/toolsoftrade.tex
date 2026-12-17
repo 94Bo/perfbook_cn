@@ -2,10 +2,22 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\QuickQuizChapter{chp:Tools of the Trade}{Tools of the Trade}{qqztoolsoftrade}
+\QuickQuizChapter{chp:Tools of the Trade}{常用工具}{qqztoolsoftrade}
 %
-\Epigraph{You are only as good as your tools, and your tools are only
-	  as good as you are.}{Unknown}
+\Epigraph{你的水平取决于你的工具，而你的工具的水平也取决于你。\\
+You are only as good as your tools, and your tools are only
+	  as good as you are.}{佚名\\
+Unknown}
+
+本章简要介绍并行编程的一些基本工具，主要关注在类 Linux 操作系统上运行的
+用户态应用程序所能使用的工具。
+\Cref{sec:toolsoftrade:Scripting Languages}从脚本语言开始，
+\cref{sec:toolsoftrade:POSIX Multiprocessing}
+描述 POSIX API 支持的多进程并行机制并简要介绍 POSIX 线程，
+\cref{sec:toolsoftrade:Alternatives to POSIX Operations}
+介绍其他环境中的类似操作，最后，
+\cref{sec:toolsoftrade:The Right Tool for the Job: How to Choose?}
+帮助选择合适的工具来完成任务。
 
 This chapter provides a brief introduction to some basic tools of the
 parallel-programming trade, focusing mainly on those available to
@@ -20,28 +32,42 @@ presents analogous operations in other environments, and finally,
 \cref{sec:toolsoftrade:The Right Tool for the Job: How to Choose?}
 helps to choose the tool that will get the job done.
 
-\QuickQuiz{
-	You call these tools???
+\QuickQuiz{你管这些叫工具？？？
+	在我看来它们更像是底层同步原语！
+
+You call these tools???
 	They look more like low-level synchronization primitives to me!
-}\QuickQuizAnswer{
-	They look that way because they are in fact low-level synchronization
+}\QuickQuizAnswer{它们看起来像底层同步原语，是因为它们实际上就是底层同步原语。
+	而且它们确实是构建底层并发软件的基本工具。
+
+They look that way because they are in fact low-level synchronization
 	primitives.
 	And they are in fact the fundamental tools for building low-level
 	concurrent software.
 }\QuickQuizEnd
 
+请注意，本章仅提供简要介绍。
+更多细节可以从参考文献（以及互联网）中获取，
+后续章节也将提供更多信息。
+
 Please note that this chapter provides but a brief introduction.
 More detail is available from the references (and from the Internet),
 and more information will be provided in later chapters.
 
-\section{Scripting Languages}
+\section{脚本语言}
 \label{sec:toolsoftrade:Scripting Languages}
 %
-\epigraph{The supreme excellence is simplicity.}
-	 {Henry Wadsworth Longfellow, simplified}
+\epigraph{至高的卓越在于简洁。\\
+The supreme excellence is simplicity.}{Henry Wadsworth Longfellow，简化版\\
+Henry Wadsworth Longfellow, simplified}
 % The original:
 % "In character, in manner, in style, in all things, the supreme
 % excellence is simplicity."
+
+Linux shell 脚本语言提供了简单而有效的并行管理方式。
+例如，假设你有一个程序 \co{compute_it}，
+需要使用两组不同的参数运行两次。
+可以使用 UNIX shell 脚本如下完成：
 
 The Linux shell scripting languages provide simple but effective ways
 of managing parallelism.
@@ -54,11 +80,17 @@ This can be accomplished using UNIX shell scripting as follows:
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{toolsoftrade/shellparallel}}
-\caption{Execution Diagram for Parallel Shell Execution}
+\caption{并行 Shell 执行的执行图}
 \label{fig:toolsoftrade:Execution Diagram for Parallel Shell Execution}
 \end{figure}
 
 \begin{fcvref}[ln:toolsoftrade:parallel:compute_it]
+\Clnref{comp1,comp2}启动该程序的两个实例，
+将它们的输出分别重定向到两个不同的文件，
+其中 \co{&} 字符指示 shell 在后台运行这两个程序实例。
+\Clnref{wait}等待两个实例都完成，
+\clnref{cat1,cat2}显示它们的输出。
+
 \Clnref{comp1,comp2} launch two instances of this
 program, redirecting their
 output to two separate files, with the \co{&} character directing the
@@ -66,6 +98,14 @@ shell to run the two instances of the program in the background.
 \Clnref{wait} waits for both instances to complete, and
 \clnref{cat1,cat2} display their output.
 \end{fcvref}
+由此产生的执行过程如
+\cref{fig:toolsoftrade:Execution Diagram for Parallel Shell Execution}
+所示：
+\co{compute_it} 的两个实例并行执行，
+\co{wait} 在两者都完成后结束，然后两个
+\co{cat} 实例顺序执行。
+% @@@ Maui scheduler, load balancing, BOINC, and so on.
+
 The resulting execution is as shown in
 \cref{fig:toolsoftrade:Execution Diagram for Parallel Shell Execution}:
 The two instances of \co{compute_it} execute in parallel,
@@ -74,13 +114,23 @@ of \co{cat} execute sequentially.
 % @@@ Maui scheduler, load balancing, BOINC, and so on.
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	But this silly shell script isn't a \emph{real} parallel program!
-	Why bother with such trivia???
-}\QuickQuizAnswerB{
-	Because you should \emph{never} forget the simple stuff!
+\QuickQuizB{但这个愚蠢的 shell 脚本根本不是一个\emph{真正的}并行程序！
+	为什么要为这种琐事费心呢？？？
 
-	Please keep in mind that the title of this book is
+But this silly shell script isn't a \emph{real} parallel program!
+	Why bother with such trivia???
+}\QuickQuizAnswerB{因为你\emph{永远}不应该忘记简单的东西！
+
+Because you should \emph{never} forget the simple stuff!
+
+请记住，本书的标题是
+	"并行编程难吗？如果是，你能怎么办？"。
+	你能做的最有效的事情之一就是
+	不要忘记简单的东西！
+	毕竟，如果你选择了困难的方式来做并行编程，
+	你只能怪自己。
+
+Please keep in mind that the title of this book is
 	``Is Parallel Programming Hard, And, If So, What Can You Do About It?''.
 	One of the most effective things you can do about it is to
 	avoid forgetting the simple stuff!
@@ -88,18 +138,28 @@ of \co{cat} execute sequentially.
 	way, you have no one but yourself to blame.
 }\QuickQuizEndB
 %
-\QuickQuizE{
-	Is there a simpler way to create a parallel shell script?
+\QuickQuizE{有没有更简单的方法来创建并行 shell 脚本？
+	如果有，怎么做？
+	如果没有，为什么？
+
+Is there a simpler way to create a parallel shell script?
 	If so, how?
 	If not, why not?
-}\QuickQuizAnswerE{
-	One straightforward approach is the shell pipeline:
+}\QuickQuizAnswerE{一个直接的方法是 shell 管道：
+
+One straightforward approach is the shell pipeline:
 
 \begin{VerbatimU}
 grep $pattern1 | sed -e 's/a/b/' | sort
 \end{VerbatimU}
 
-	For a sufficiently large input file,
+对于足够大的输入文件，
+	\co{grep} 将与 \co{sed} 编辑操作以及 \co{sort}
+	的输入处理并行地进行模式匹配。
+	请参阅文件 \path{parallel.sh}，了解
+	shell 脚本并行和管道的演示。
+
+For a sufficiently large input file,
 	\co{grep} will pattern-match in parallel with \co{sed}
 	editing and with the input processing of \co{sort}.
 	See the file \path{parallel.sh} for a demonstration of
@@ -107,40 +167,77 @@ grep $pattern1 | sed -e 's/a/b/' | sort
 }\QuickQuizEndE
 }
 
+再举一个例子，\co{make} 软件构建脚本语言提供了一个 \co{-j} 选项，
+用于指定在构建过程中引入多少并行度。
+因此，在构建 Linux 内核时输入 \co{make -j4}，
+可以指定最多同时执行四个构建步骤。
+
 For another example, the \co{make} software-build scripting language
 provides a \co{-j} option that specifies how much parallelism should be
 introduced into the build process.
 Thus, typing \co{make -j4} when building a Linux kernel specifies that
 up to four build steps be executed concurrently.
 
+希望这些简单的例子能让你相信，并行编程不一定总是复杂或困难的。
+
 It is hoped that these simple examples convince you that parallel
 programming need not always be complex or difficult.
 
-\QuickQuiz{
-	But if script-based parallel programming is so easy, why
+\QuickQuiz{但如果基于脚本的并行编程这么简单，为什么还要费心用其他方法？
+
+But if script-based parallel programming is so easy, why
 	bother with anything else?
-}\QuickQuizAnswer{
-	In fact, it is quite likely that a very large fraction of
+}\QuickQuizAnswer{事实上，目前使用中的并行程序很可能有很大一部分是基于脚本的。
+	然而，基于脚本的并行确实有其局限性：
+
+In fact, it is quite likely that a very large fraction of
 	parallel programs in use today are script-based.
 	However, script-based parallelism does have its limitations:
-	\begin{enumerate}
-	\item	Creation of new processes is usually quite heavyweight,
+\begin{enumerate}
+	\item
+创建新进程通常相当重量级，
+		涉及开销很大的 \co{fork()} 和 \co{exec()} 系统调用。
+
+Creation of new processes is usually quite heavyweight,
 		involving the expensive \co{fork()} and \co{exec()}
 		system calls.
-	\item	Sharing of data, including pipelining, typically involves
+\item
+数据共享（包括管道）通常涉及
+		开销很大的文件 I/O。
+
+Sharing of data, including pipelining, typically involves
 		expensive file I/O.
-	\item	The reliable synchronization primitives available to
+\item
+脚本可用的可靠同步原语
+		通常也涉及开销很大的文件 I/O。
+
+The reliable synchronization primitives available to
 		scripts also typically involve expensive file I/O.
-	\item	Scripting languages are often too slow, but are often
+\item
+脚本语言通常太慢，但在协调用较低级编程语言
+		编写的长时间运行程序的执行时，
+		往往非常有用。
+
+Scripting languages are often too slow, but are often
 		quite useful when coordinating execution of long-running
 		programs written in lower-level programming languages.
-	\end{enumerate}
-	These limitations require that script-based parallelism use
+\end{enumerate}
+这些限制要求基于脚本的并行使用粗粒度并行，
+	每个工作单元的执行时间至少为数十毫秒，
+	最好更长。
+
+These limitations require that script-based parallelism use
 	coarse-grained parallelism, with each unit of work having
 	execution time of at least tens of milliseconds, and preferably
 	much longer.
 
-	Those requiring finer-grained parallelism are well advised to
+需要更细粒度并行的人应该认真思考他们的问题，
+	看看是否可以用粗粒度的形式来表达。
+	如果不行，他们应该考虑使用其他并行编程环境，
+	例如
+	\cref{sec:toolsoftrade:POSIX Multiprocessing}中讨论的那些。
+
+Those requiring finer-grained parallelism are well advised to
 	think hard about their problem to see if it can be expressed
 	in a coarse-grained form.
 	If not, they should consider using other parallel-programming
@@ -148,10 +245,23 @@ programming need not always be complex or difficult.
 	\cref{sec:toolsoftrade:POSIX Multiprocessing}.
 }\QuickQuizEnd
 
-\section{POSIX Multiprocessing}
+\section{POSIX 多处理}
 \label{sec:toolsoftrade:POSIX Multiprocessing}
 %
-\epigraph{A camel is a horse designed by committee.}{Unknown}
+\epigraph{骆驼是委员会设计出来的马。\\
+A camel is a horse designed by committee.}{佚名\\
+Unknown}
+
+本节将介绍 POSIX 环境，包括被广泛应用的
+pthreads~\cite{OpenGroup1997pthreads}。
+\Cref{sec:toolsoftrade:POSIX Process Creation and Destruction}
+简要展示 POSIX \co{fork()} 及相关原语，
+\cref{sec:toolsoftrade:POSIX Thread Creation and Destruction}
+简述线程的创建和销毁，
+\cref{sec:toolsoftrade:POSIX Locking}简要概述
+POSIX 加锁，最后，
+\cref{sec:toolsoftrade:POSIX Reader-Writer Locking}描述一种
+特定的锁，可用于被许多线程读取但仅偶尔更新的数据。
 
 This section scratches the surface of the
 POSIX environment, including pthreads~\cite{OpenGroup1997pthreads},
@@ -166,8 +276,13 @@ of POSIX locking, and, finally,
 specific lock which can be used for data that is read by many threads and only
 occasionally updated.
 
-\subsection{POSIX Process Creation and Destruction}
+\subsection{POSIX 进程的创建和销毁}
 \label{sec:toolsoftrade:POSIX Process Creation and Destruction}
+
+进程通过 \apipx{fork()} 原语创建，使用 \apipx{kill()} 原语销毁，
+也可以使用 \apipx{exit()} 原语自我撤销。
+执行 \co{fork()} 原语的进程被称为新创建进程的"父进程"。
+父进程可以通过 \apipx{wait()} 原语等待子进程执行完毕。
 
 Processes are created using the \apipx{fork()} primitive, they may
 be destroyed using the \apipx{kill()} primitive, they may destroy
@@ -175,6 +290,14 @@ themselves using the \apipx{exit()} primitive.
 A~process executing a \co{fork()} primitive is said to be the ``parent''
 of the newly created process.
 A~parent may wait on its children using the \apipx{wait()} primitive.
+
+请注意，本节中的示例都极其简单。
+真实世界的应用使用这些原语时，还可能需要操作信号、文件描述符、
+共享内存段以及许多其他资源。
+此外，有些在特定子进程终止时需要执行特定操作的应用程序，
+可能还需要关注子进程终止的原因。
+这些情况下的判断逻辑显然会增加代码的复杂性。
+更多信息请参阅有关该主题的众多教科书~\cite{WRichardStevens1992,StewartWeiss2013UNIX}。
 
 Please note that the examples in this section are quite simple.
 Real-world applications using these primitives might need to manipulate
@@ -202,11 +325,27 @@ if (pid == 0) {%lnlbl[if]
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Using the \tco{fork()} Primitive}
+\caption{使用 \tco{fork()} 原语}
 \label{lst:toolsoftrade:Using the fork() Primitive}
 \end{listing}
 
 \begin{fcvref}[ln:toolsoftrade:forkjoin:main]
+如果 \co{fork()} 执行成功，它会返回两次，一次是在父进程中，
+另一次是在子进程中。
+\co{fork()} 的返回值可以让调用者区分这两种情况，如
+\cref{lst:toolsoftrade:Using the fork() Primitive}
+(\path{forkjoin.c})所示。
+\Clnref{fork}执行 \co{fork()} 原语，用局部变量
+\co{pid} 存储返回值。
+\Clnref{if}检查 \co{pid} 是否为零，如果为零
+则是子进程，继续执行\clnref{child}。
+如前所述，子进程也可以调用 \co{exit()} 原语来终止。
+如果小于零，则是父进程返回了错误，\clnref{else}检查
+\co{fork()} 调用返回的错误码，在\clnrefrange{errora}{errorb}
+打印错误信息并退出。
+如果 \co{pid} 大于零，则 \co{fork()} 成功执行，父进程执行\clnref{parent}，
+此时 \co{pid} 包含子进程的进程 ID 号。
+
 If \co{fork()} succeeds, it returns twice, once for the parent
 and again for the child.
 The value returned from \co{fork()} allows the caller to tell
@@ -228,11 +367,26 @@ containing the process ID of the child.
 
 \begin{listing}
 \input{CodeSamples/api-pthreads/api-pthreads@waitall.fcv}
-\caption{Using the \tco{wait()} Primitive}
+\caption{使用 \tco{wait()} 原语}
 \label{lst:toolsoftrade:Using the wait() Primitive}
 \end{listing}
 
 \begin{fcvref}[ln:api-pthreads:api-pthreads:waitall]
+父进程还可以通过 \apipx{wait()} 原语来等待子进程执行完毕。
+但是，使用该原语要比在 shell 脚本中使用它复杂一些，
+因为每次调用 \co{wait()} 只能等待一个子进程。
+我们可以将 \co{wait()} 封装成一个类似于
+\cref{lst:toolsoftrade:Using the wait() Primitive}
+(\path{api-pthreads.h})所示的 \apipx{waitall()} 函数，
+这个 \co{waitall()} 函数的语义与 shell 脚本中的 \co{wait} 一样。
+\clnrefrange{loopa}{loopb}的循环每执行一次，就等待一个子进程
+执行完毕一次。\Clnref{wait}调用 \co{wait()} 原语开始阻塞直到一个子进程退出，
+它返回子进程的进程 ID 号。
+如果该进程号为 $-1$，那么说明 \co{wait()} 无法等待子进程执行完毕。
+接着\clnref{ECHILD}检查错误码 errno 是否为 \co{ECHILD}，
+这代表没有其他子进程了，所以\clnref{break}退出循环。
+不然的话，\clnref{perror,exit}打印错误信息并退出。
+
 The parent process may use the \apipx{wait()} primitive to wait for its children
 to complete.
 However, use of this primitive is a bit more complicated than its shell-script
@@ -256,11 +410,20 @@ indicates that there are no more child processes, so that
 Otherwise, \clnref{perror,exit} print an error and exit.
 \end{fcvref}
 
-\QuickQuiz{
-	Why does this \co{wait()} primitive need to be so complicated?
+\QuickQuiz{为什么这个 \co{wait()} 原语需要这么复杂？
+	为什么不让它像 shell 脚本的 \co{wait} 那样工作呢？
+
+Why does this \co{wait()} primitive need to be so complicated?
 	Why not just make it work like the shell-script \co{wait} does?
-}\QuickQuizAnswer{
-	Some parallel applications need to take special action when
+}\QuickQuizAnswer{一些并行应用程序需要在特定子进程退出时采取特殊操作，
+	因此需要逐个等待每个子进程。
+	此外，一些并行应用程序需要检测子进程死亡的原因。
+	正如我们在\cref{lst:toolsoftrade:Using the wait() Primitive}中
+	看到的，从 \co{wait()} 函数构建 \co{waitall()} 函数并不难，
+	但反过来是不可能的。
+	一旦关于特定子进程的信息丢失了，就再也找不回来了。
+
+Some parallel applications need to take special action when
 	specific children exit, and therefore need to wait for each
 	child individually.
 	In addition, some parallel applications need to detect the
@@ -274,11 +437,21 @@ Otherwise, \clnref{perror,exit} print an error and exit.
 
 \begin{listing}
 \input{CodeSamples/toolsoftrade/forkjoinvar@main.fcv}
-\caption{Processes Created Via \tco{fork()} Do Not Share Memory}
+\caption{通过 \tco{fork()} 创建的进程不共享内存}
 \label{lst:toolsoftrade:Processes Created Via fork() Do Not Share Memory}
 \end{listing}
 
 \begin{fcvref}[ln:toolsoftrade:forkjoinvar:main]
+至关重要的一点是，父进程和子进程并\emph{不}共享内存。
+这可以通过
+\cref{lst:toolsoftrade:Processes Created Via fork() Do Not Share Memory}
+(\path{forkjoinvar.c})所示的程序来说明，
+其中子进程在\clnref{setx}将全局变量 \co{x} 设置为 1，
+在\clnref{print:c}打印一条消息，并在\clnref{exit:s}退出。
+父进程继续执行到\clnref{waitall}，在那里等待子进程，
+然后在\clnref{print:p}发现它自己的变量 \co{x} 副本仍然为零。
+因此输出如下：
+
 It is critically important to note that the parent and child do \emph{not}
 share memory.
 This is illustrated by the program shown in
@@ -297,11 +470,18 @@ Child process set x=1
 Parent process sees x=0
 \end{VerbatimU}
 
-\QuickQuiz{
-	Isn't there a lot more to \co{fork()} and \co{wait()}
+\QuickQuiz{\co{fork()} 和 \co{wait()} 的内容不是比这里讨论的多得多吗？
+
+Isn't there a lot more to \co{fork()} and \co{wait()}
 	than discussed here?
-}\QuickQuizAnswer{
-	Indeed there is, and
+}\QuickQuizAnswer{确实如此，而且本节很可能在未来的版本中扩展，
+	以包括消息传递功能（如 UNIX 管道、TCP/IP 和
+	共享文件 I/O）以及内存映射（如 \co{mmap()} 和 \co{shmget()}）。
+	在此期间，有许多教科书详细介绍了这些原语，
+	真正有动力的人可以阅读 man 手册页、使用这些原语的现有并行应用程序，
+	以及 Linux 内核实现本身的源代码。
+
+Indeed there is, and
 	it is quite possible that this section will be expanded in
 	future versions to include messaging features (such as UNIX
 	pipes, TCP/IP, and shared file I/O) and memory mapping
@@ -312,7 +492,17 @@ Parent process sees x=0
 	applications using these primitives, as well as the
 	source code of the Linux-kernel implementations themselves.
 
-	It is important to note that the parent process in
+需要注意的是，
+	\cref{lst:toolsoftrade:Processes Created Via fork() Do Not Share Memory}
+	中的父进程会等到子进程终止后才执行 \co{printf()}。
+	从多个进程并发地使用 \co{printf()} 的缓冲 I/O 写入同一文件
+	是非常复杂的，最好避免这样做。
+	如果你确实需要并发缓冲 I/O，请查阅你的操作系统文档。
+	对于 UNIX/Linux 系统，Stewart Weiss 的讲义提供了
+	很好的介绍和有启发性的
+	示例~\cite{StewartWeiss2013UNIX}。
+
+It is important to note that the parent process in
 	\cref{lst:toolsoftrade:Processes Created Via fork() Do Not Share Memory}
 	waits until after the child terminates to do its \co{printf()}.
 	Using \co{printf()}'s buffered I/O concurrently to the same file
@@ -324,16 +514,29 @@ Parent process sees x=0
 	examples~\cite{StewartWeiss2013UNIX}.
 }\QuickQuizEnd
 
+最细粒度的并行化需要共享内存，这将在
+\cref{sec:toolsoftrade:POSIX Thread Creation and Destruction}中介绍。
+也就是说，共享内存式的并行化可要比 fork-join 式的并行化复杂得多。
+
 The finest-grained parallelism requires shared memory, and
 this is covered in
 \cref{sec:toolsoftrade:POSIX Thread Creation and Destruction}.
 That said, shared-memory parallelism can be significantly more complex
 than fork-join parallelism.
 
-\subsection{POSIX Thread Creation and Destruction}
+\subsection{POSIX 线程的创建和销毁}
 \label{sec:toolsoftrade:POSIX Thread Creation and Destruction}
 
 \begin{fcvref}[ln:toolsoftrade:pcreate:mythread]
+在一个已有的进程中创建线程，需要调用
+\apipx{pthread_create()} 原语，例如如
+\cref{lst:toolsoftrade:Threads Created Via pthread-create() Share Memory}
+(\path{pcreate.c})的\clnref{create:a,create:b}所示。
+它的第一个参数是指向 \co{pthread_t} 类型的指针，用于存储待创建线程的 ID，
+第二个 \co{NULL} 参数是一个可选的指向 \co{pthread_attr_t} 结构的指针，
+第三个参数是新线程将要调用的函数（在本例中为 \co{mythread()}），
+最后一个 \co{NULL} 参数是传递给 \co{mythread()} 的参数。
+
 To create a thread within an existing process, invoke the
 \apipx{pthread_create()} primitive, for example, as shown on
 \clnref{create:a,create:b} of
@@ -349,19 +552,32 @@ is the argument that will be passed to \co{mythread()}.
 
 \begin{listing}
 \input{CodeSamples/toolsoftrade/pcreate@mythread.fcv}
-\caption{Threads Created Via \tco{pthread_create()} Share Memory}
+\caption{通过 \tco{pthread_create()} 创建的线程共享内存}
 \label{lst:toolsoftrade:Threads Created Via pthread-create() Share Memory}
 \end{listing}
+
+在本例中，\co{mythread()} 直接就返回了，但它也可以选择调用
+\apipx{pthread_exit()} 结束。
 
 In this example, \co{mythread()} simply returns, but it could instead
 call \apipx{pthread_exit()}.
 
-\QuickQuiz{
-	If the \co{mythread()} function in
+\QuickQuiz{如果
+	\cref{lst:toolsoftrade:Threads Created Via pthread-create() Share Memory}
+	中的 \co{mythread()} 函数可以简单地返回，为什么还要用
+	\co{pthread_exit()}？
+
+If the \co{mythread()} function in
 	\cref{lst:toolsoftrade:Threads Created Via pthread-create() Share Memory}
 	can simply return, why bother with \co{pthread_exit()}?
-}\QuickQuizAnswer{
-	In this simple example, there is no reason whatsoever.
+}\QuickQuizAnswer{在这个简单的例子中，完全没有理由。
+	然而，想象一个更复杂的例子，其中 \co{mythread()} 调用了
+	其他函数，可能是单独编译的。
+	在这种情况下，\co{pthread_exit()} 允许这些其他函数
+	结束线程的执行，而不必将某种错误返回值
+	一路传回到 \co{mythread()}。
+
+In this simple example, there is no reason whatsoever.
 	However, imagine a more complex example, where \co{mythread()}
 	invokes other functions, possibly separately compiled.
 	In such a case, \co{pthread_exit()} allows these other functions
@@ -370,6 +586,15 @@ call \apipx{pthread_exit()}.
 }\QuickQuizEnd
 
 \begin{fcvref}[ln:toolsoftrade:pcreate:mythread]
+\apipx{pthread_join()} 原语（如\clnref{join}所示）是对
+fork-join 中 \apipx{wait()} 的模仿，
+它一直阻塞到 \co{tid} 变量指定的线程返回。线程返回有两种方式，
+要么调用 \apipx{pthread_exit()} 返回，
+要么通过线程的调用函数返回。
+线程的返回值存放在 \co{pthread_join()} 的第二个指针类型参数中。
+线程的返回值要么是传给 \co{pthread_exit()} 的返回值，
+要么是线程调用函数返回的值，这取决于该线程如何退出。
+
 The \apipx{pthread_join()} primitive, shown on \clnref{join},
 is analogous to
 the fork-join \apipx{wait()} primitive.
@@ -383,6 +608,9 @@ or the value returned by the thread's top-level function, depending on
 how the thread in question exits.
 \end{fcvref}
 
+\cref{lst:toolsoftrade:Threads Created Via pthread-create() Share Memory}
+所示程序显示的输出如下，说明了一个事实：线程之间共享内存。
+
 The program shown in
 \cref{lst:toolsoftrade:Threads Created Via pthread-create() Share Memory}
 produces output as follows, demonstrating that memory is in fact
@@ -392,6 +620,14 @@ shared between the two threads:
 Child process set x=1
 Parent process sees x=1
 \end{VerbatimU}
+
+请读者注意，该程序小心地构造出一个场景，确保一次只有一个
+线程向变量 \co{x} 存储值。
+任何一个线程为某变量赋值而另一线程读取该变量值的场景，
+都会产生一种被称为\emph{\IXalt{数据竞争}{data race}}的情况。
+因为出现数据竞争时 C 语言并不保证结果的合理性，
+所以我们需要一些手段来安全地并发访问数据，
+比如下一节将会提到的加锁原语。
 
 Note that this program carefully makes sure that only one of the threads
 stores a value to variable \co{x} at a time.
@@ -403,6 +639,13 @@ will be in any way reasonable, we need some way of safely accessing
 and modifying data concurrently, such as the locking primitives discussed
 in the following section.
 
+你说你的数据竞争是良性的？
+好吧，也许是。
+但请帮所有人（包括你自己）一个大忙，
+认真阅读\cref{sec:toolsoftrade:Shared-Variable Shenanigans}。
+随着编译器的优化越来越激进，
+真正良性的数据竞争越来越少了。
+
 But your data races are benign, you say?
 Well, maybe they are.
 But please do everyone (yourself included) a big favor and read
@@ -411,13 +654,25 @@ very carefully.
 As compilers optimize more and more aggressively, there are fewer and
 fewer truly benign data races.
 
-\QuickQuiz{
-	If the C language makes no guarantees in presence of a data
+\QuickQuiz{如果 C 语言在存在数据竞争时不做任何保证，
+	那为什么 Linux 内核有这么多数据竞争？
+	你是想告诉我 Linux 内核完全是坏的吗？？？
+
+If the C language makes no guarantees in presence of a data
 	race, then why does the Linux kernel have so many data races?
 	Are you trying to tell me that the Linux kernel is completely
 	broken???
-}\QuickQuizAnswer{
-	Ah, but the Linux kernel is written in a carefully selected
+}\QuickQuizAnswer{啊，但 Linux 内核是用 C 语言的一个精心选择的超集编写的，
+	其中包含特殊的 GNU 扩展（如 asm），
+	这些扩展即使在存在数据竞争的情况下也允许安全执行。
+	此外，Linux 内核不在一些数据竞争特别成问题的
+	平台上运行。
+	例如，考虑具有 32 位指针和 16 位总线的嵌入式系统。
+	在这样的系统上，涉及对给定指针的存储和加载的数据竞争
+	很可能导致加载返回指针旧值的低 16 位
+	与指针新值的高 16 位的拼接。
+
+Ah, but the Linux kernel is written in a carefully selected
 	superset of the C language that includes special GNU
 	extensions, such as asms, that permit safe execution even
 	in presence of data races.
@@ -430,13 +685,26 @@ fewer truly benign data races.
 	low-order 16 bits of the old value of the pointer concatenated
 	with the high-order 16 bits of the new value of the pointer.
 
-	Nevertheless, even in the Linux kernel, data races can be
+尽管如此，即使在 Linux 内核中，数据竞争也可能相当危险，
+	应在可行的情况下
+	避免~\cite{JonCorbet2012ACCESS:ONCE}。
+
+Nevertheless, even in the Linux kernel, data races can be
 	quite dangerous and should be avoided where
 	feasible~\cite{JonCorbet2012ACCESS:ONCE}.
 }\QuickQuizEnd
 
-\subsection{POSIX Locking}
+\subsection{POSIX 锁}
 \label{sec:toolsoftrade:POSIX Locking}
+
+POSIX 标准允许程序员使用"POSIX 加锁"来避免数据竞争。
+POSIX 加锁包含多种原语，其中最基础的是
+\apipx{pthread_mutex_lock()} 和 \apipx{pthread_mutex_unlock()}。
+这些原语操作类型为 \apipx{pthread_mutex_t} 的锁。
+该锁的静态声明和初始化由
+\apipx{PTHREAD_MUTEX_INITIALIZER} 完成，
+或者由 \apipx{pthread_mutex_init()} 原语来动态分配并初始化。
+本节的示例代码将采用前者。
 
 The POSIX standard allows the programmer to avoid data races via
 ``POSIX locking''.
@@ -447,6 +715,16 @@ These locks may be declared statically and initialized with
 \apipx{PTHREAD_MUTEX_INITIALIZER}, or they may be allocated dynamically
 and initialized using the \apipx{pthread_mutex_init()} primitive.
 The demonstration code in this section will take the former course.
+
+\co{pthread_mutex_lock()} 原语"获取"指定的锁，
+\co{pthread_mutex_unlock()} "释放"指定的锁。
+因为这些是互斥的加锁/解锁原语，
+所以一次只能有一个线程在特定时刻"持有"一把特定的锁。
+比如，如果一对线程尝试同时获取同一把锁，那么
+其中一个线程会先"获准"持有该锁，
+另一个线程只能等待第一个线程释放该锁。
+一个简单且相当有用的编程模型允许仅在持有相应锁时才能访问
+给定的数据项~\cite{Hoare74}。
 
 The \co{pthread_mutex_lock()} primitive ``acquires'' the specified lock,
 and the \co{pthread_mutex_unlock()} ``releases'' the specified lock.
@@ -459,11 +737,18 @@ A simple and reasonably useful programming model permits a given data item
 to be accessed only while holding the corresponding
 lock~\cite{Hoare74}.
 
-\QuickQuiz{
-	What if I want several threads to hold the same lock at the
+\QuickQuiz{如果我想让多个线程同时持有同一个锁怎么办？
+
+What if I want several threads to hold the same lock at the
 	same time?
-}\QuickQuizAnswer{
-	The first thing you should do is to ask yourself why you would
+}\QuickQuizAnswer{你首先应该问自己为什么要这样做。
+	如果答案是"因为我有很多数据被许多线程读取，
+	但只是偶尔更新"，那么 POSIX 读者-写者锁
+	可能是你要找的。
+	这些在
+	\cref{sec:toolsoftrade:POSIX Reader-Writer Locking}中介绍。
+
+The first thing you should do is to ask yourself why you would
 	want to do such a thing.
 	If the answer is ``because I have a lot of data that is read
 	by many threads, and only occasionally updated'', then
@@ -471,7 +756,12 @@ lock~\cite{Hoare74}.
 	These are introduced in
 	\cref{sec:toolsoftrade:POSIX Reader-Writer Locking}.
 
-	Another way to get the effect of multiple threads holding
+获得多个线程持有同一个锁效果的另一种方法是，
+	让一个线程获取锁，
+	然后使用 \co{pthread_create()} 创建其他线程。
+	至于为什么这会是一个好主意，留给读者思考。
+
+Another way to get the effect of multiple threads holding
 	the same lock is for one thread to acquire the lock, and
 	then use \co{pthread_create()} to create the other threads.
 	The question of why this would ever be a good idea is left
@@ -482,11 +772,17 @@ lock~\cite{Hoare74}.
 \ebresizeverb{.91}{
 \input{CodeSamples/toolsoftrade/lock@reader_writer.fcv}
 }
-\caption{Demonstration of Exclusive Locks}
+\caption{互斥锁的演示}
 \label{lst:toolsoftrade:Demonstration of Exclusive Locks}
 \end{listing}
 
 \begin{fcvref}[ln:toolsoftrade:lock:reader_writer]
+\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}
+(\path{lock.c})所使用的代码展示了这种互斥加锁/解锁特性。
+\Clnref{lock_a}定义并初始化了一个名为 \co{lock_a} 的 POSIX 锁，
+\clnref{lock_b}又定义了一个类似的锁 \co{lock_b}。
+\Clnref{x}定义并初始化了一个共享变量~\co{x}。
+
 This exclusive-locking property is demonstrated using the code shown in
 \cref{lst:toolsoftrade:Demonstration of Exclusive Locks}
 (\path{lock.c}).
@@ -496,6 +792,12 @@ This exclusive-locking property is demonstrated using the code shown in
 \end{fcvref}
 
 \begin{fcvref}[ln:toolsoftrade:lock:reader_writer:reader]
+\Clnrefrange{b}{e}定义了函数 \co{lock_reader()}，
+在持有 \co{arg} 指定的锁后反复读取共享变量 \co{x} 的值。
+\Clnref{cast}将 \co{arg} 转换成一个指向 \co{pthread_mutex_t} 的指针，
+该指针随后被传给 \co{pthread_mutex_lock()} 和 \co{pthread_mutex_unlock()}
+作为参数。
+
 \Clnrefrange{b}{e} define a function \co{lock_reader()} which repeatedly
 reads the shared variable \co{x} while holding
 the lock specified by \co{arg}.
@@ -505,28 +807,47 @@ primitives.
 \end{fcvref}
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	Why not simply make the argument to \co{lock_reader()}
+\QuickQuizB{为什么不直接让
+	\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}
+	\clnrefr{ln:toolsoftrade:lock:reader_writer:reader:b}上
+	\co{lock_reader()} 的参数是指向 \co{pthread_mutex_t} 的指针？
+
+Why not simply make the argument to \co{lock_reader()}
 	on \clnrefr{ln:toolsoftrade:lock:reader_writer:reader:b} of
 	\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}
 	be a pointer to a \co{pthread_mutex_t}?
-}\QuickQuizAnswerB{
-	Because we will need to pass \co{lock_reader()} to
+}\QuickQuizAnswerB{因为我们需要将 \co{lock_reader()} 传递给
+	\co{pthread_create()}。
+	虽然我们可以在传递给 \co{pthread_create()} 时对函数进行类型转换，
+	但函数类型转换比简单的指针类型转换丑陋得多，
+	也更难正确完成。
+
+Because we will need to pass \co{lock_reader()} to
 	\co{pthread_create()}.
 	Although we could cast the function when passing it to
 	\co{pthread_create()}, function casts are quite a bit
 	uglier and harder to get right than are simple pointer casts.
 }\QuickQuizEndB
 %
-\QuickQuizE{
-	\begin{fcvref}[ln:toolsoftrade:lock:reader_writer]
-	What is the \apik{READ_ONCE()} on
+\QuickQuizE{\begin{fcvref}[ln:toolsoftrade:lock:reader_writer]
+\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}的
+	\clnref{reader:read_x,writer:inc}上的 \apik{READ_ONCE()}
+	和\clnref{writer:inc}上的 \apik{WRITE_ONCE()} 是什么？
+
+What is the \apik{READ_ONCE()} on
 	\clnref{reader:read_x,writer:inc} and the
 	\apik{WRITE_ONCE()} on \clnref{writer:inc} of
 	\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}?
-	\end{fcvref}
-}\QuickQuizAnswerE{
-	These macros constrain the compiler so as to prevent it from
+\end{fcvref}
+}\QuickQuizAnswerE{这些宏约束编译器，以防止它执行对并发访问的
+	共享变量有问题的优化。
+	它们完全不约束 CPU，除了防止对给定单一变量的
+	访问重排序之外。
+	注意，这种单一变量约束确实适用于
+	\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}
+	中所示的代码，因为只访问了变量 \co{x}。
+
+These macros constrain the compiler so as to prevent it from
 	carrying out optimizations that would be problematic for concurrently
 	accessed shared variables.
 	They don't constrain the CPU at all, other than by preventing
@@ -536,7 +857,18 @@ primitives.
 	\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}
 	because only the variable \co{x} is accessed.
 
-	For more information on \co{READ_ONCE()} and \co{WRITE_ONCE()},
+有关 \co{READ_ONCE()} 和 \co{WRITE_ONCE()} 的更多信息，
+	请参阅
+	\cref{sec:toolsoftrade:Atomic Operations (gcc Classic)}。
+	有关多个线程对多个变量的访问排序的更多信息，
+	请参阅
+	\cref{chp:Advanced Synchronization: Memory Ordering}。
+	同时，\co{READ_ONCE(x)} 与 \GCC\ 内置函数
+	\co{__atomic_load_n(&x, __ATOMIC_RELAXED)} 非常相似，
+	\co{WRITE_ONCE(x, v)} 与 \GCC\ 内置函数
+	\co{__atomic_store_n(&x, v, __ATOMIC_RELAXED)} 非常相似。
+
+For more information on \co{READ_ONCE()} and \co{WRITE_ONCE()},
 	please see
 	\cref{sec:toolsoftrade:Atomic Operations (gcc Classic)}.
 	For more information on ordering accesses to multiple variables
@@ -550,6 +882,16 @@ primitives.
 }
 
 \begin{fcvref}[ln:toolsoftrade:lock:reader_writer:reader]
+\Clnrefrange{acq:b}{acq:e}获取指定的
+\co{pthread_mutex_t} 锁，检查错误值，如果有错误则程序退出。
+\Clnrefrange{loop:b}{loop:e}反复检查 \co{x} 的值，
+如果值发生改变就将新值打印出来。
+\Clnref{sleep}休眠一毫秒，让这个示例代码能在单处理器机器上运行良好。
+\Clnrefrange{rel:b}{rel:e}释放 \co{pthread_mutex_t} 锁，
+接着再一次检查错误值，如果有错误则程序退出。
+最后，\clnref{return}返回 \co{NULL}，满足
+\co{pthread_create()} 所要求的返回值类型。
+
 \Clnrefrange{acq:b}{acq:e} acquire the specified
 \co{pthread_mutex_t}, checking
 for errors and exiting the program if any occur.
@@ -565,12 +907,20 @@ Finally, \clnref{return} returns \co{NULL}, again to match the function type
 required by \co{pthread_create()}.
 \end{fcvref}
 
-\QuickQuiz{
-	Writing four lines of code for each acquisition and release
+\QuickQuiz{每次获取和释放 \co{pthread_mutex_t} 都要写四行代码，
+	这看起来很痛苦！
+	有没有更好的方法？
+
+Writing four lines of code for each acquisition and release
 	of a \co{pthread_mutex_t} sure seems painful!
 	Isn't there a better way?
-}\QuickQuizAnswer{
-	Indeed!
+}\QuickQuizAnswer{确实有！
+	因此，\co{pthread_mutex_lock()} 和
+	\co{pthread_mutex_unlock()} 原语通常被封装在执行错误检查的函数中。
+	后面我们将用 Linux 内核的
+	\co{spin_lock()} 和 \co{spin_unlock()} API 来封装它们。
+
+Indeed!
 	And for that reason, the \co{pthread_mutex_lock()} and
 	\co{pthread_mutex_unlock()} primitives are normally wrapped
 	in functions that do this error checking.
@@ -579,6 +929,17 @@ required by \co{pthread_create()}.
 }\QuickQuizEnd
 
 \begin{fcvref}[ln:toolsoftrade:lock:reader_writer:writer]
+\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}的
+\Clnrefrange{b}{e}是 \co{lock_writer()} 函数，
+在持有指定的 \co{pthread_mutex_t} 后周期性地更新共享变量 \co{x} 的值。
+和 \co{lock_reader()} 一样，\clnref{cast}将 \co{arg}
+转换成指向 \co{pthread_mutex_t} 的指针，
+\clnrefrange{acq:b}{acq:e}获取指定的锁，
+\clnrefrange{rel:b}{rel:e}释放这把锁。
+当持有这把锁时，\clnrefrange{loop:b}{loop:e}增加共享变量
+\co{x} 的值，每次增加后都休眠五毫秒。
+最后，\clnrefrange{rel:b}{rel:e}释放这把锁。
+
 \Clnrefrange{b}{e} of
 \cref{lst:toolsoftrade:Demonstration of Exclusive Locks}
 show \co{lock_writer()}, which
@@ -596,11 +957,21 @@ Finally, \clnrefrange{rel:b}{rel:e} release the lock.
 
 \begin{listing}
 \input{CodeSamples/toolsoftrade/lock@same_lock.fcv}
-\caption{Demonstration of Same Exclusive Lock}
+\caption{使用相同互斥锁的演示}
 \label{lst:toolsoftrade:Demonstration of Same Exclusive Lock}
 \end{listing}
 
 \begin{fcvref}[ln:toolsoftrade:lock:same_lock]
+\Cref{lst:toolsoftrade:Demonstration of Same Exclusive Lock}
+展示了一段执行 \co{lock_reader()} 和
+\co{lock_writer()} 的代码片段，两个线程都使用同一把锁，即 \co{lock_a}。
+\Clnrefrange{cr:reader:b}{cr:reader:e}创建一个执行
+\co{lock_reader()} 的线程，
+\clnrefrange{cr:writer:b}{cr:writer:e}创建一个执行
+\co{lock_writer()} 的线程。
+\Clnrefrange{wait:b}{wait:e}等待两个线程返回。
+该代码片段的输出如下：
+
 \Cref{lst:toolsoftrade:Demonstration of Same Exclusive Lock}
 shows a code fragment that runs \co{lock_reader()} and
 \co{lock_writer()} as threads using the same lock, namely, \co{lock_a}.
@@ -617,18 +988,35 @@ Creating two threads using same lock:
 lock_reader(): x = 0
 \end{VerbatimU}
 
+因为两个线程都使用同一把锁，\co{lock_reader()} 线程
+无法看到 \co{lock_writer()} 在持有锁时产生的变量 \co{x} 的
+任何中间值。
+
 Because both threads are using the same lock, the \co{lock_reader()}
 thread cannot see any of the intermediate values of \co{x} produced
 by \co{lock_writer()} while holding the lock.
 
-\QuickQuiz{
-	Is ``x = 0'' the only possible output from the code fragment
+\QuickQuiz{"x = 0"是
+	\cref{lst:toolsoftrade:Demonstration of Same Exclusive Lock}
+	所示代码片段唯一可能的输出吗？
+	如果是，为什么？
+	如果不是，还可能出现什么输出，为什么？
+
+Is ``x = 0'' the only possible output from the code fragment
 	shown in
 	\cref{lst:toolsoftrade:Demonstration of Same Exclusive Lock}?
 	If so, why?
 	If not, what other output could appear, and why?
-}\QuickQuizAnswer{
-	No.
+}\QuickQuizAnswer{不是。
+	输出"x = 0"的原因是 \co{lock_reader()} 先获取了锁。
+	如果 \co{lock_writer()} 先获取了锁，
+	那么输出将是 \mbox{``x = 3''}。
+	然而，因为代码片段先启动了 \co{lock_reader()}，
+	并且此次运行是在多处理器上执行的，
+	通常预期 \co{lock_reader()} 会先获取锁。
+	然而，并没有保证，特别是在繁忙的系统上。
+
+No.
 	The reason that ``x = 0'' was output was that \co{lock_reader()}
 	acquired the lock first.
 	Had \co{lock_writer()} instead acquired the lock first, then
@@ -642,9 +1030,15 @@ by \co{lock_writer()} while holding the lock.
 
 \begin{listing}
 \input{CodeSamples/toolsoftrade/lock@diff_lock.fcv}
-\caption{Demonstration of Different Exclusive Locks}
+\caption{使用不同互斥锁的演示}
 \label{lst:toolsoftrade:Demonstration of Different Exclusive Locks}
 \end{listing}
+
+\Cref{lst:toolsoftrade:Demonstration of Different Exclusive Locks}
+展示了一个类似的代码片段，但这次使用不同的锁：
+\co{lock_reader()} 使用 \co{lock_a}，
+\co{lock_writer()} 使用 \co{lock_b}。
+该代码片段的输出如下：
 
 \Cref{lst:toolsoftrade:Demonstration of Different Exclusive Locks}
 shows a similar code fragment, but this time using different locks:
@@ -660,53 +1054,92 @@ lock_reader(): x = 2
 lock_reader(): x = 3
 \end{VerbatimU}
 
+由于两个线程使用不同的锁，它们并不能互斥，因此可以同时执行。
+\co{lock_reader()} 这下可以看见
+\co{lock_writer()} 存储的共享变量 \co{x} 的中间状态了。
+
 Because the two threads are using different locks, they do not exclude
 each other, and can run concurrently.
 The \co{lock_reader()} function can therefore see the intermediate
 values of \co{x} stored by \co{lock_writer()}.
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	Using different locks could cause quite a bit of confusion,
+\QuickQuizB{使用不同的锁可能会导致相当大的混乱，
+	线程会看到彼此的中间状态。
+	那么良好编写的并行程序是否应该限制自己只使用
+	一个锁来避免这种混乱？
+
+Using different locks could cause quite a bit of confusion,
 	what with threads seeing each others' intermediate states.
 	So should well-written parallel programs restrict themselves
 	to using a single lock in order to avoid this kind of confusion?
-}\QuickQuizAnswerB{
-	Although it is sometimes possible to write a program using a
+}\QuickQuizAnswerB{虽然有时可以使用单个全局锁编写既高性能又可扩展的程序，
+	但这样的程序是例外而非常规。
+	通常需要使用多个锁来获得良好的性能和可扩展性。
+
+Although it is sometimes possible to write a program using a
 	single global lock that both performs and scales well, such
 	programs are exceptions to the rule.
 	You will normally need to use multiple locks to attain good
 	performance and scalability.
 
-	One possible exception to this rule is ``transactional memory'',
+此规则的一个可能例外是"事务内存"，
+	这目前是一个研究课题。
+	事务内存的语义可以粗略地理解为单个全局锁的语义，
+	同时允许优化并增加了回滚功能~\cite{HansJBoehm2009HOTPAR}。
+
+One possible exception to this rule is ``transactional memory'',
 	which is currently a research topic.
 	Transactional\-/memory semantics can be loosely thought of as those
 	of a single global lock with optimizations permitted and
 	with the addition of rollback~\cite{HansJBoehm2009HOTPAR}.
 }\QuickQuizEndB
 %
-\QuickQuizM{
-	In the code shown in
+\QuickQuizM{在
+	\cref{lst:toolsoftrade:Demonstration of Different Exclusive Locks}
+	所示的代码中，\co{lock_reader()} 是否保证能看到
+	\co{lock_writer()} 产生的所有值？
+	为什么？
+
+In the code shown in
 	\cref{lst:toolsoftrade:Demonstration of Different Exclusive Locks},
 	is \co{lock_reader()} guaranteed to see all the values produced
 	by \co{lock_writer()}?
 	Why or why not?
-}\QuickQuizAnswerM{
-	No.
+}\QuickQuizAnswerM{不能。
+	在繁忙的系统上，\co{lock_reader()} 可能在
+	\co{lock_writer()} 的整个执行期间被抢占，
+	在这种情况下，它将\emph{看不到} \co{lock_writer()}
+	对 \co{x} 的任何中间状态。
+
+No.
 	On a busy system, \co{lock_reader()} might be preempted
 	for the entire duration of \co{lock_writer()}'s execution,
 	in which case it would not see \emph{any} of \co{lock_writer()}'s
 	intermediate states for \co{x}.
 }\QuickQuizEndM
 %
-\QuickQuizE{
-	Wait a minute here!!!
+\QuickQuizE{等一下！！！
+	\Cref{lst:toolsoftrade:Demonstration of Same Exclusive Lock}
+	没有初始化共享变量~\co{x}，
+	那为什么在
+	\cref{lst:toolsoftrade:Demonstration of Different Exclusive Locks}
+	中需要初始化它？
+
+Wait a minute here!!!
 	\Cref{lst:toolsoftrade:Demonstration of Same Exclusive Lock}
 	didn't initialize shared variable~\co{x},
 	so why does it need to be initialized in
 	\cref{lst:toolsoftrade:Demonstration of Different Exclusive Locks}?
-}\QuickQuizAnswerE{
-	See \clnrefr{ln:toolsoftrade:lock:reader_writer:x} of
+}\QuickQuizAnswerE{请参阅\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}的
+	\clnrefr{ln:toolsoftrade:lock:reader_writer:x}。
+	因为
+	\cref{lst:toolsoftrade:Demonstration of Same Exclusive Lock}
+	中的代码先运行，它可以依赖于~\co{x} 的编译时初始化。
+	\cref{lst:toolsoftrade:Demonstration of Different Exclusive Locks}
+	中的代码后运行，所以它必须重新初始化~\co{x}。
+
+See \clnrefr{ln:toolsoftrade:lock:reader_writer:x} of
 	\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}.
 	Because the code in
 	\cref{lst:toolsoftrade:Demonstration of Same Exclusive Lock}
@@ -717,13 +1150,31 @@ values of \co{x} stored by \co{lock_writer()}.
 }\QuickQuizEndE
 }
 
+虽然 POSIX 互斥加锁还有很多内容，但本节介绍的这些原语提供了
+一个良好的起点，而且在许多情况下实际上已经足够了。
+下一节将简要介绍 POSIX 读者-写者加锁。
+
 Although there is quite a bit more to POSIX exclusive locking, these
 primitives provide a good start and are in fact sufficient in a great
 many situations.
 The next section takes a brief look at POSIX reader-writer locking.
 
-\subsection{POSIX Reader-Writer Locking}
+\subsection{POSIX 读写锁}
 \label{sec:toolsoftrade:POSIX Reader-Writer Locking}
+
+POSIX API 提供了一种读者-写者锁，
+由 \apipx{pthread_rwlock_t} 表示。
+与 \apipx{pthread_mutex_t} 一样，\co{pthread_rwlock_t} 可以通过
+\apipx{PTHREAD_RWLOCK_INITIALIZER} 静态初始化，
+也可以通过 \apipx{pthread_rwlock_init()} 原语动态初始化。
+\apipx{pthread_rwlock_rdlock()} 原语以读模式获取
+指定的 \apipx{pthread_rwlock_t}，
+\apipx{pthread_rwlock_wrlock()} 原语以写模式获取它，
+\apipx{pthread_rwlock_unlock()} 原语释放它。
+在任何给定时刻，只有一个线程可以以写模式持有给定的
+\apipx{pthread_rwlock_t}，
+但多个线程可以以读模式持有给定的 \apipx{pthread_rwlock_t}，
+至少在当前没有线程以写模式持有它时是这样。
 
 The POSIX API provides a reader-writer lock, which is represented by
 a \apipx{pthread_rwlock_t}.
@@ -739,6 +1190,13 @@ at any given time, but multiple threads may read-hold a given
 \apipx{pthread_rwlock_t}, at least while there is no thread
 currently write-holding it.
 
+正如读者所预期的那样，\IXalth{读写锁}{reader-writer}{lock}是专门为读多写少的场景设计的。
+在这种场景中，读者-写者锁可以提供比\IXalth{互斥锁}{exclusive}{lock}
+大得多的可扩展性，因为互斥锁从定义上已经限制了
+任意时刻只能有一个线程持有锁，
+而读者-写者锁允许任意多数目的读者并发持有锁。
+不过我们需要知道读者-写者锁到底能增加多少可扩展性。
+
 As you might expect, \IXhpl{reader-writer}{lock} are designed for read-mostly
 situations.
 In these situations, a reader-writer lock can provide greater scalability
@@ -751,11 +1209,24 @@ provided by reader-writer locks.
 
 \begin{listing}
 \input{CodeSamples/toolsoftrade/rwlockscale@reader.fcv}
-\caption{Measuring Reader-Writer Lock Scalability}
+\caption{测量读者-写者锁的可扩展性}
 \label{lst:toolsoftrade:Measuring Reader-Writer Lock Scalability}
 \end{listing}
 
 \begin{fcvref}[ln:toolsoftrade:rwlockscale:reader]
+\Cref{lst:toolsoftrade:Measuring Reader-Writer Lock Scalability}
+(\path{rwlockscale.c})
+展示了一种测量读者-写者锁可扩展性的方法。
+\Clnref{rwlock}展示了读者-写者锁的定义和初始化，
+\clnref{holdtm}展示了控制每个线程持有读者-写者锁
+时间的 \co{holdtime} 参数，
+\clnref{thinktm}展示了控制释放读者-写者锁到下一次获取之间
+时间的 \co{thinktime} 参数，
+\clnref{rdcnts}定义了 \co{readcounts} 数组，
+每个读者线程将其获取锁的次数存入其中，
+\clnref{nrdrun}定义了 \co{nreadersrunning} 变量，
+用于确定所有读者线程是否已开始运行。
+
 \Cref{lst:toolsoftrade:Measuring Reader-Writer Lock Scalability}
 (\path{rwlockscale.c})
 shows one way of measuring reader-writer lock scalability.
@@ -769,6 +1240,11 @@ places the number of times it acquired the lock, and
 \clnref{nrdrun} defines the \co{nreadersrunning} variable, which
 determines when all reader threads have started running.
 
+\Clnrefrange{goflag:b}{goflag:e}定义了 \co{goflag}，
+用于同步测试的开始和结束。\co{goflag} 的初始值为 \co{GOFLAG_INIT}，
+当所有读者线程都启动后设置为 \co{GOFLAG_RUN}，
+最后设置为 \co{GOFLAG_STOP} 来终止测试程序运行。
+
 \Clnrefrange{goflag:b}{goflag:e} define \co{goflag},
 which synchronizes the start and the
 end of the test.
@@ -778,6 +1254,13 @@ set to \co{GOFLAG_STOP} to terminate the test run.
 \end{fcvref}
 
 \begin{fcvref}[ln:toolsoftrade:rwlockscale:reader:reader]
+\Clnrefrange{b}{e}定义了 \co{reader()}，也就是读者线程。
+\Clnref{atmc_inc}原子地增加 \co{nreadersrunning} 的值，
+用来表示该线程现在正在运行，
+\clnrefrange{wait:b}{wait:e}等待测试开始。
+\apik{READ_ONCE()} 原语强迫编译器在循环的每次迭代中都去取 \co{goflag}
+的值——否则编译器可能会假定 \co{goflag} 的值没有改变。
+
 \Clnrefrange{b}{e} define \co{reader()}, which is the reader thread.
 \Clnref{atmc_inc} atomically increments the \co{nreadersrunning} variable
 to indicate that this thread is now running, and
@@ -788,13 +1271,26 @@ rights to assume that the value of \co{goflag} would never change.
 \end{fcvref}
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	Instead of using \apik{READ_ONCE()} everywhere, why not just
+\QuickQuizB{与其到处使用 \apik{READ_ONCE()}，为什么不直接在
+	\cref{lst:toolsoftrade:Measuring Reader-Writer Lock Scalability}
+	的\clnrefr{ln:toolsoftrade:rwlockscale:reader:goflag:e}
+	上将 \co{goflag} 声明为 \co{volatile}？
+
+Instead of using \apik{READ_ONCE()} everywhere, why not just
 	declare \co{goflag} as \co{volatile} on
 	\clnrefr{ln:toolsoftrade:rwlockscale:reader:goflag:e} of
 	\cref{lst:toolsoftrade:Measuring Reader-Writer Lock Scalability}?
-}\QuickQuizAnswerB{
-	A \co{volatile} declaration is in fact a reasonable alternative in
+}\QuickQuizAnswerB{在这个特定情况下，\co{volatile} 声明确实是一个合理的替代方案。
+	然而，使用 \apik{READ_ONCE()} 的好处是向读者清楚地标明
+	\co{goflag} 受到并发读写的影响。
+	注意，\apik{READ_ONCE()} 在大多数访问受锁保护
+	（因此\emph{不会}发生变化）但少数访问在锁之外进行的
+	情况下特别有用。
+	在这种情况下使用 \co{volatile} 声明会使读者更难注意到
+	锁之外的特殊访问，
+	也会使编译器更难在锁下生成好的代码。
+
+A \co{volatile} declaration is in fact a reasonable alternative in
 	this particular case.
 	However, use of \apik{READ_ONCE()} has the benefit of clearly
 	flagging to the reader that \co{goflag} is subject to concurrent
@@ -809,26 +1305,44 @@ rights to assume that the value of \co{goflag} would never change.
 	code under the lock.
 }\QuickQuizEndB
 %
-\QuickQuizM{
-	\apik{READ_ONCE()} only affects the compiler, not the CPU\@.
+\QuickQuizM{\apik{READ_ONCE()} 只影响编译器，不影响 CPU。
+	难道我们不需要内存屏障来确保
+	\cref{lst:toolsoftrade:Measuring Reader-Writer Lock Scalability}
+	中 \co{goflag} 值的变化及时传播到 CPU 吗？
+
+\apik{READ_ONCE()} only affects the compiler, not the CPU\@.
 	Don't we also need memory barriers to make sure
 	that the change in \co{goflag}'s value propagates to the
 	CPU in a timely fashion in
 	\cref{lst:toolsoftrade:Measuring Reader-Writer Lock Scalability}?
-}\QuickQuizAnswerM{
-	No, memory barriers are not needed and won't help here.
+}\QuickQuizAnswerM{不需要，内存屏障在这里既不需要也没有帮助。
+	内存屏障只在多个内存引用之间强制排序：
+	它们绝对不保证加速数据从系统的一个部分传播到另一个部分。\footnote{
+		一直有关于某些硬件中内存屏障确实能加速数据传播的
+		传闻，但没有确认的目击报告。\\
+There have been persistent rumors of hardware in which
+		memory barriers actually do expedite propagation of data,
+		but no confirmed sightings.}
+	这引出一条快速经验法则：
+	除非你使用多个变量在多个线程之间通信，
+	否则不需要内存屏障。
+
+No, memory barriers are not needed and won't help here.
 	Memory barriers only enforce ordering among multiple memory
 	references:
 	They absolutely do not guarantee to expedite the propagation
-	of data from one part of the system to another.\footnote{
-		There have been persistent rumors of hardware in which
-		memory barriers actually do expedite propagation of data,
-		but no confirmed sightings.}
+	of data from one part of the system to another.
 	This leads to a quick rule of thumb:
 	You do not need memory barriers unless you are using more
 	than one variable to communicate between multiple threads.
 
-	But what about \co{nreadersrunning}?
+但是 \co{nreadersrunning} 呢？
+	它不是用于通信的第二个变量吗？
+	确实是，而且 \apig{__sync_fetch_and_add()} 中确实隐含了
+	所需的内存屏障指令，
+	确保线程在检查是否应该开始之前先宣告自己的存在。
+
+But what about \co{nreadersrunning}?
 	Isn't that a second variable used for communication?
 	Indeed it is, and there really are the needed memory-barrier
 	instructions buried in \apig{__sync_fetch_and_add()},
@@ -836,19 +1350,36 @@ rights to assume that the value of \co{goflag} would never change.
 	before checking to see if it should start.
 }\QuickQuizEndM
 %
-\QuickQuizE{
-	Would it ever be necessary to use \apik{READ_ONCE()} when accessing
+\QuickQuizE{是否有必要在访问每线程变量时使用 \apik{READ_ONCE()}，
+	例如，使用 \GCC 的 \apig{__thread} 存储类声明的变量？
+
+Would it ever be necessary to use \apik{READ_ONCE()} when accessing
 	a per-thread variable, for example, a variable declared using
 	\GCC's \apig{__thread} storage class?
-}\QuickQuizAnswerE{
-	It depends.
+}\QuickQuizAnswerE{这取决于情况。
+	如果每线程变量仅从其所属线程访问，
+	且从不从信号处理程序访问，那么不需要。
+	否则，很可能需要 \apik{READ_ONCE()}。
+	我们将在
+	\cref{sec:count:Signal-Theft Limit Counter Implementation}
+	中看到这两种情况的例子。
+
+It depends.
 	If the per-thread variable was accessed only from its thread,
 	and never from a signal handler, then no.
 	Otherwise, it is quite possible that \apik{READ_ONCE()} is needed.
 	We will see examples of both situations in
 	\cref{sec:count:Signal-Theft Limit Counter Implementation}.
 
-	This leads to the question of how one thread can gain access to
+这引出了一个问题：一个线程如何能访问另一个线程的
+	\apig{__thread} 变量？答案是第二个线程必须将指向其
+	\apig{__thread} 变量的指针存储在第一个线程可以访问的
+	某个位置。
+	一种常见的方法是维护一个链表，每个线程一个元素，
+	并将每个线程的 \apig{__thread} 变量的地址
+	存储在相应的元素中。
+
+This leads to the question of how one thread can gain access to
 	another thread's \apig{__thread} variable, and the answer is that
 	the second thread must store a pointer to its \apig{__thread}
 	variable somewhere that the first thread has access to.
@@ -859,6 +1390,14 @@ rights to assume that the value of \co{goflag} would never change.
 }
 
 \begin{fcvref}[ln:toolsoftrade:rwlockscale:reader:reader]
+\clnrefrange{loop:b}{loop:e}的循环执行性能测试。
+\Clnrefrange{acq:b}{acq:e}获取锁，
+\clnrefrange{hold:b}{hold:e}在一段指定的时间间隔内持有锁，
+\clnrefrange{rel:b}{rel:e}释放锁，
+\clnrefrange{think:b}{think:e}在重新获取锁前等待
+一段指定的时间间隔。
+\Clnref{count}统计此次锁获取。
+
 The loop spanning \clnrefrange{loop:b}{loop:e} carries out the performance test.
 \Clnrefrange{acq:b}{acq:e} acquire the lock,
 \clnrefrange{hold:b}{hold:e} hold the lock for the specified
@@ -868,6 +1407,9 @@ and \clnrefrange{think:b}{think:e} wait for the specified
 number of microseconds before re-acquiring the lock.
 \Clnref{count} counts this lock acquisition.
 
+\Clnref{mov_cnt}将锁获取次数的统计值放入该线程在
+\co{readcounts[]} 数组中对应的元素，\clnref{return}返回，结束该线程。
+
 \Clnref{mov_cnt} moves the lock-acquisition count to this thread's element of the
 \co{readcounts[]} array, and \clnref{return} returns, terminating this thread.
 \end{fcvref}
@@ -875,9 +1417,17 @@ number of microseconds before re-acquiring the lock.
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{CodeSamples/toolsoftrade/rwlockscale}}
-\caption{Reader-Writer Lock Scalability vs.\@ Microseconds in Critical Section on 8-Socket System With Intel Xeon Platinum 8176 CPUs @ 2.10GHz}
+\caption{在配备 Intel Xeon Platinum 8176 CPUs @ 2.10GHz 的 8 路系统上，读者-写者锁可扩展性与临界区微秒数的关系}
 \label{fig:toolsoftrade:Reader-Writer Lock Scalability vs. Microseconds in Critical Section}
 \end{figure}
+
+\Cref{fig:toolsoftrade:Reader-Writer Lock Scalability vs. Microseconds in Critical Section}
+展示了在一个拥有 224 核的 Xeon 系统上运行此测试的结果，
+该系统每个核有两个硬件线程，共 448 个软件可见的 CPU。
+所有这些测试中 \co{thinktime} 参数为零，
+\co{holdtime} 参数设置为从一微秒（图中的"1us"）到
+10,000\,微秒（图中的"10000us"）的不同值。
+实际绘制的值为：
 
 \Cref{fig:toolsoftrade:Reader-Writer Lock Scalability vs. Microseconds in Critical Section}
 shows the results of running this test on a 224-core Xeon system
@@ -890,12 +1440,30 @@ The actual value plotted is:
 \begin{equation}
 	\frac{L_N}{N L_1}
 \end{equation}
+其中 $N$ 是当前运行中的线程数，
+$L_N$ 是当前运行中所有 $N$ 个线程的锁获取总数，
+$L_1$ 是单线程运行中的锁获取数。
+在理想的硬件和软件可扩展性下，该值将始终为 1.0。
+
 where $N$ is the number of threads in the current run,
 $L_N$ is the total number of lock acquisitions by all $N$ threads in the
 current run, and
 $L_1$ is the number of lock acquisitions in a single-threaded run.
 Given ideal hardware and software scalability, this value will always
 be 1.0.
+
+正如图中所示，读者-写者加锁的可扩展性显然说不上理想，
+\IXalt{临界区}{critical section}较小时尤其如此。
+为什么读锁的获取这么慢呢？这应该是由于所有想获取读锁的线程
+都要更新 \co{pthread_rwlock_t} 的数据结构。
+因此，一旦全部 448 个线程同时尝试以读模式获取读者-写者锁，
+那么这些线程必须一个一个更新底层的 \co{pthread_rwlock_t}。
+最幸运的线程可能几乎立刻就获取读锁了，
+最倒霉的线程则必须等待其他 447 个线程更新后才能获取读锁。
+增加 CPU 数量只能让这种情况变得更糟。
+还要注意 y 轴是对数刻度。
+虽然 10,000\,微秒的曲线看起来相当理想，
+但实际上已经比理想情况退化了约 10\pct。
 
 As can be seen in the figure, reader-writer locking scalability is
 decidedly non-ideal, especially for smaller sizes of \IXpl{critical
@@ -914,28 +1482,47 @@ Even though the 10,000\,microsecond trace appears quite ideal, it has
 in fact degraded by about 10\pct\ from ideal.
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	Isn't comparing against single-CPU throughput a bit harsh?
-}\QuickQuizAnswerB{
-	Not at all.
+\QuickQuizB{与单 CPU 吞吐量比较是不是太苛刻了？
+
+Isn't comparing against single-CPU throughput a bit harsh?
+}\QuickQuizAnswerB{完全不是。
+	事实上，如果有什么区别的话，这个比较其实过于宽松了。
+	更公平的比较应该是与注释掉加锁原语后的
+	单 CPU 吞吐量进行比较。
+
+Not at all.
 	In fact, this comparison was, if anything, overly lenient.
 	A more balanced comparison would be against single-CPU
 	throughput with the locking primitives commented out.
 }\QuickQuizEndB
 %
-\QuickQuizM{
-	But one microsecond is not a particularly small size for
+\QuickQuizM{一微秒对于临界区来说并不是特别小。
+	如果我需要更小的临界区，
+	例如只包含几条指令的临界区，该怎么办？
+
+But one microsecond is not a particularly small size for
 	a critical section.
 	What do I do if I need a much smaller critical section, for
 	example, one containing only a few instructions?
-}\QuickQuizAnswerM{
-	If the data being read \emph{never} changes, then you do not
+}\QuickQuizAnswerM{如果被读取的数据\emph{永远}不会改变，那么你在访问它时
+	不需要持有任何锁。
+	如果数据变化的频率足够低，你可以检查点执行状态，
+	终止所有线程，更改数据，然后从检查点重新启动。
+
+If the data being read \emph{never} changes, then you do not
 	need to hold any locks while accessing it.
 	If the data changes sufficiently infrequently, you might be
 	able to checkpoint execution, terminate all threads, change
 	the data, then restart at the checkpoint.
 
-	Another approach is to keep a single exclusive lock per
+另一种方法是每个线程保持一个互斥锁，
+	这样线程通过获取自己的锁来以读模式获取
+	更大的聚合读者-写者锁，通过获取所有每线程锁
+	来以写模式获取~\cite{WilsonCHsieh92a}。
+	这对读者来说效果很好，但会导致写者随着线程数量
+	的增加承受越来越大的开销。
+
+Another approach is to keep a single exclusive lock per
 	thread, so that a thread read-acquires the larger aggregate
 	reader-writer lock by acquiring its own lock, and write-acquires
 	by acquiring all the per-thread locks~\cite{WilsonCHsieh92a}.
@@ -943,16 +1530,27 @@ in fact degraded by about 10\pct\ from ideal.
 	to incur increasingly large overheads as the number of threads
 	increases.
 
-	Some other ways of efficiently handling very small critical
+\cref{chp:Deferred Processing}中描述了一些其他
+	高效处理非常小的临界区的方法。
+
+Some other ways of efficiently handling very small critical
 	sections are described in \cref{chp:Deferred Processing}.
 }\QuickQuizEndM
 %
-\QuickQuizE{
-	The system used is a few years old, and new hardware should
+\QuickQuizE{所使用的系统已经有几年了，新硬件应该更快。
+	那为什么还要担心读者-写者锁的速度呢？
+
+The system used is a few years old, and new hardware should
 	be faster.
 	So why should anyone worry about reader-writer locks being slow?
-}\QuickQuizAnswerE{
-	In general, newer hardware is improving.
+}\QuickQuizAnswerE{总的来说，较新的硬件确实在改进。
+	然而，它需要改进几个数量级才能让读者-写者锁
+	在 448 个 CPU 上达到理想性能。
+	更糟糕的是，CPU 数量越多，所需的性能改进就越大。
+	因此，读者-写者加锁的性能问题很可能
+	在相当长的时间内伴随着我们。
+
+In general, newer hardware is improving.
 	However, it will need to improve several orders of magnitude
 	to permit reader-writer lock to achieve ideal performance on
 	448 CPUs.
@@ -963,13 +1561,23 @@ in fact degraded by about 10\pct\ from ideal.
 }\QuickQuizEndE
 }
 
+尽管存在这些不足，在很多情况下读者-写者加锁仍然十分有用，
+比如当读者必须执行高延迟的文件或网络 I/O 时。
+还有一些替代方案，其中一些将在
+\cref{chp:Counting,chp:Deferred Processing}中介绍。
+
 Despite these limitations, reader-writer locking is quite useful in many
 cases, for example when the readers must do high-latency file or network I/O\@.
 There are alternatives, some of which will be presented in
 \cref{chp:Counting,chp:Deferred Processing}.
 
-\subsection{Atomic Operations (\GCC\ Classic)}
+\subsection{原子操作（\GCC\ 经典版）}
 \label{sec:toolsoftrade:Atomic Operations (gcc Classic)}
+
+\Cref{fig:toolsoftrade:Reader-Writer Lock Scalability vs. Microseconds in Critical Section}
+表明读者-写者加锁在临界区最小时开销最为严重，
+考虑到这一点，那么最好能有其他手段来保护极其短小的临界区。
+一种这样的手段使用 \IXalt{原子}{atomic} 操作。
 
 \Cref{fig:toolsoftrade:Reader-Writer Lock Scalability vs. Microseconds in Critical Section}
 shows that the overhead of reader-writer locking is most severe for the
@@ -977,6 +1585,14 @@ smallest critical sections, so it would be nice to have some other way
 of protecting tiny critical sections.
 One such way uses \IX{atomic} operations.
 \begin{fcvref}[ln:toolsoftrade:rwlockscale:reader:reader]
+我们已经见过一个原子操作了，即
+\cref{lst:toolsoftrade:Measuring Reader-Writer Lock Scalability}
+\clnref{atmc_inc}上的 \apig{__sync_fetch_and_add()} 原语。
+该原语将它的第二个参数的值原子地加到其第一个参数所引用的值上，
+并返回原值（在本例中被忽略了）。
+如果一对线程并发地对同一个变量执行 \co{__sync_fetch_and_add()}，
+该变量的值将包含两次加法的结果。
+
 We have seen an atomic operation already, namely the
 \apig{__sync_fetch_and_add()} primitive on \clnref{atmc_inc} of
 \cref{lst:toolsoftrade:Measuring Reader-Writer Lock Scalability}.
@@ -987,6 +1603,20 @@ If a pair of threads concurrently execute \co{__sync_fetch_and_add()} on
 the same variable, the resulting value of the variable will include
 the result of both additions.
 \end{fcvref}
+
+\GNUC\ 编译器提供了许多附加的原子操作，
+包括 \apig{__sync_fetch_and_sub()}、
+\apig{__sync_fetch_and_or()}、
+\apig{__sync_fetch_and_and()}、
+\apig{__sync_fetch_and_xor()} 和
+\apig{__sync_fetch_and_nand()} 原语，这些操作都返回参数的原值。
+如果你需要变量的新值，可以改用
+\apig{__sync_add_and_fetch()}、
+\apig{__sync_sub_and_fetch()}、
+\apig{__sync_or_and_fetch()}、
+\apig{__sync_and_and_fetch()}、
+\apig{__sync_xor_and_fetch()} 和
+\apig{__sync_nand_and_fetch()} 原语。
 
 The \GNUC\ compiler offers a number of additional atomic operations,
 including \apig{__sync_fetch_and_sub()},
@@ -1002,10 +1632,15 @@ If you instead need the new value, you can instead use the
 \apig{__sync_xor_and_fetch()}, and
 \apig{__sync_nand_and_fetch()} primitives.
 
-\QuickQuiz{
-	Is it really necessary to have both sets of primitives?
-}\QuickQuizAnswer{
-	Strictly speaking, no.
+\QuickQuiz{真的有必要同时拥有两组原语吗？
+
+Is it really necessary to have both sets of primitives?
+}\QuickQuizAnswer{严格来说，不需要。
+	可以用第一组的对应成员来实现第二组的任何成员。
+	例如，可以用 \apig{__sync_fetch_and_nand()} 来实现
+	\apig{__sync_nand_and_fetch()}，如下所示：
+
+Strictly speaking, no.
 	One could implement any member of the second set using the
 	corresponding member of the first set.
 	For example, one could implement \apig{__sync_nand_and_fetch()}
@@ -1017,13 +1652,33 @@ ret = __sync_fetch_and_nand(p, tmp);
 ret = ~ret & tmp;
 \end{VerbatimU}
 
-	It is similarly possible to implement \apig{__sync_fetch_and_add()},
+类似地，也可以用其后值对应物来实现 \apig{__sync_fetch_and_add()}、
+	\apig{__sync_fetch_and_sub()} 和 \apig{__sync_fetch_and_xor()}。
+
+It is similarly possible to implement \apig{__sync_fetch_and_add()},
 	\apig{__sync_fetch_and_sub()}, and \apig{__sync_fetch_and_xor()}
 	in terms of their post-value counterparts.
 
-	However, the alternative forms can be quite convenient, both
+然而，替代形式对于程序员和编译器/库实现者来说都相当方便。
+
+However, the alternative forms can be quite convenient, both
 	for the programmer and for the compiler/library implementor.
 }\QuickQuizEnd
+
+经典的\IXacrml{cas}操作由一对原语
+\apig{__sync_bool_compare_and_swap()} 和
+\apig{__sync_val_compare_and_swap()} 提供。
+当变量的原值与指定的值相等时，
+这两个原语都会原子地将新值写给指定变量。
+第一个原语在操作成功时返回 1，
+或者在变量原值不等于指定值时操作失败并返回 0。
+第二个原语返回变量的原值，如果等于指定的旧值则表示操作成功。
+任何对单一变量进行操作的原子操作都可以用 \acrml{cas}
+来实现，从这种意义上说这两个 \acrml{cas} 操作都是通用的，
+尽管前面的操作在适用的场景中通常更高效。
+\acrml{cas}操作也能作为其他原子操作的基础，
+不过这些原子操作通常存在复杂性、可扩展性和性能等
+诸方面的问题~\cite{MauriceHerlihy90a}。
 
 The classic \IXacrml{cas} operation is provided by a pair of
 primitives, \apig{__sync_bool_compare_and_swap()} and
@@ -1044,15 +1699,25 @@ for a wider set of atomic operations, though the more elaborate of
 these often suffer from complexity, scalability, and performance
 problems~\cite{MauriceHerlihy90a}.
 
-\QuickQuiz{
-	Given that these atomic operations will often be able to
+\QuickQuiz{鉴于这些原子操作通常能够生成底层指令集直接支持的
+	单条原子指令，它们不应该是完成任务的最快方式吗？
+
+Given that these atomic operations will often be able to
 	generate single atomic instructions that are directly
 	supported by the underlying instruction set, shouldn't
 	they be the fastest possible way to get things done?
-}\QuickQuizAnswer{
-	Unfortunately, no.
+}\QuickQuizAnswer{很遗憾，不是。
+	\cref{chp:Counting}中有一些鲜明的反例。
+
+Unfortunately, no.
 	See \cref{chp:Counting} for some stark counterexamples.
 }\QuickQuizEnd
+
+\apig{__sync_synchronize()} 原语发出一个"\IXalt{内存屏障}{memory barrier}"，
+它限制编译器和 CPU 对指令乱序执行的优化，如
+\cref{chp:Advanced Synchronization: Memory Ordering}中所讨论的。
+在某些情况下，只需限制编译器对指令的优化就足够了，CPU 的优化可以保留，
+此时可以使用 \apik{barrier()} 原语。
 
 The \apig{__sync_synchronize()} primitive issues a ``\IX{memory barrier}'',
 which constrains both the compiler's and the CPU's ability to reorder
@@ -1062,11 +1727,29 @@ In some cases, it is sufficient to constrain the compiler's ability
 to reorder operations, while allowing the CPU free rein, in which
 case the \apik{barrier()} primitive may be used.
 \begin{fcvref}[ln:toolsoftrade:lock:reader_writer:reader]
+在某些情况下，只需确保编译器不会优化掉某个特定的内存读取就行了，
+此时可以使用 \apik{READ_ONCE()} 原语，
+如\cref{lst:toolsoftrade:Demonstration of Exclusive Locks}的
+\clnref{read_x}所示。
+
 In some cases, it is only necessary to ensure that the compiler
 avoids optimizing away a given memory read, in which case the
 \apik{READ_ONCE()} primitive may be used, as it was on \clnref{read_x} of
 \cref{lst:toolsoftrade:Demonstration of Exclusive Locks}.
 \end{fcvref}
+类似地，\apik{WRITE_ONCE()} 原语可用于防止编译器优化掉
+给定的内存写入。
+这最后三个原语不是由 \GCC 直接提供的，
+但可以如\cref{lst:toolsoftrade:Compiler Barrier Primitive (for GCC)}
+所示直接实现，
+并且所有三个都在
+\cref{sec:toolsoftrade:Accessing Shared Variables}中详细讨论。
+另外，\apialtk{READ_ONCE(x)}{READ_ONCE()} 与 \GCC\ 内置函数
+\apialtg{__atomic_load_n(&x, __ATOMIC_RELAXED)}{__atomic_load_n()}
+非常相似，\apik{WRITE_ONCE()} 与 \GCC\ 内置函数
+\apialtg{__atomic_store_n(&x, v, __ATOMIC_RELAXED)}{__atomic_store_n()}
+非常相似。
+
 Similarly, the \apik{WRITE_ONCE()} primitive may be used to prevent the
 compiler from optimizing away a given memory write.
 These last three primitives are not provided directly by \GCC,
@@ -1082,14 +1765,29 @@ intrinsic \apialtg{__atomic_store_n(&x, v, __ATOMIC_RELAXED)}{__atomic_store_n()
 
 \begin{listing}
 \input{CodeSamples/api-pthreads/api-pthreads@compiler_barrier.fcv}
-\caption{Compiler Barrier Primitive (for \GCC)}
+\caption{编译器屏障原语（适用于 \GCC）}
 \label{lst:toolsoftrade:Compiler Barrier Primitive (for GCC)}
 \end{listing}
 
-\QuickQuiz{
-	What happened to \apikh{ACCESS_ONCE()}?
-}\QuickQuizAnswer{
-	In the 2018 v4.15 release, the Linux kernel's \apikh{ACCESS_ONCE()} was
+\QuickQuiz{\apikh{ACCESS_ONCE()} 怎么了？
+
+What happened to \apikh{ACCESS_ONCE()}?
+}\QuickQuizAnswer{在 2018 年的 v4.15 版本中，Linux 内核的 \apikh{ACCESS_ONCE()}
+	被 \apik{READ_ONCE()} 和 \apik{WRITE_ONCE()} 分别取代，
+	用于读和写操作~\cite{JonCorbet2012ACCESS:ONCE,
+	JonathanCorbet2014ACCESS:ONCEcompilerBugs,
+	MarkRutland2017ACCESS:ONCE:remove}。
+	\apikh{ACCESS_ONCE()} 最初是作为 RCU 代码中的辅助函数引入的，
+	但很快被提升为核心 API~\cite{
+	PaulEMcKenney2007ACCESS:ONCE:rcu,
+	LinusTorvalds2008ACCESS:ONCE:move}。
+	Linux 内核的 \apik{READ_ONCE()} 和 \apik{WRITE_ONCE()} 已经
+	演变为与原始 \apikh{ACCESS_ONCE()} 实现外观截然不同的复杂形式，
+	这是因为需要支持大型结构的 access-once 语义，
+	同时如果结构无法用单条机器指令加载和存储，
+	则可能出现加载/存储撕裂。
+
+In the 2018 v4.15 release, the Linux kernel's \apikh{ACCESS_ONCE()} was
 	replaced by \apik{READ_ONCE()} and \apik{WRITE_ONCE()} for reads and
 	writes, respectively~\cite{JonCorbet2012ACCESS:ONCE,
 	JonathanCorbet2014ACCESS:ONCEcompilerBugs,
@@ -1106,8 +1804,37 @@ intrinsic \apialtg{__atomic_store_n(&x, v, __ATOMIC_RELAXED)}{__atomic_store_n()
 	cannot be loaded and stored with a single machine instruction.
 }\QuickQuizEnd
 
-\subsection{Atomic Operations (C11)}
+\subsection{原子操作（C11）}
 \label{sec:toolsoftrade:Atomic Operations (C11)}
+
+C11 标准增加了 \IXalt{原子}{atomic} 操作，
+包括加载（\apic{atomic_load()}）、
+存储（\apic{atomic_store()}）、
+内存屏障（\apic{atomic_thread_fence()} 和
+\apic{atomic_signal_fence()}）以及读-修改-写原子操作。
+读-修改-写原子操作包括
+\apic{atomic_fetch_add()}、
+\apic{atomic_fetch_sub()}、
+\apic{atomic_fetch_and()}、
+\apic{atomic_fetch_xor()}、
+\apic{atomic_exchange()}、
+\apic{atomic_compare_exchange_strong()}
+和
+\apic{atomic_compare_exchange_weak()}。
+它们的操作方式类似于
+\cref{sec:toolsoftrade:Atomic Operations (gcc Classic)}中描述的那些，
+但为所有操作的 \co{_explicit} 变体增加了内存顺序参数。
+在没有内存顺序参数的情况下，所有原子操作都是全序的，
+而参数允许更弱的顺序。
+例如，``\apialtc{atomic_load_explicit(&a, memory_order_relaxed)}
+{atomic_load_explicit()}''
+大致类似于 Linux 内核的 ``\apik{READ_ONCE()}''。\footnote{
+	内存顺序在
+	\cref{chp:Advanced Synchronization: Memory Ordering}和
+	\cref{chp:app:whymb:Why Memory Barriers?}中有更详细的描述。\\
+Memory ordering is described in more detail in
+	\cref{chp:Advanced Synchronization: Memory Ordering} and
+	\cref{chp:app:whymb:Why Memory Barriers?}.}
 
 The C11 standard added \IX{atomic} operations,
 including loads (\apic{atomic_load()}),
@@ -1131,13 +1858,28 @@ Without memory-order arguments, all the atomic operations are
 fully ordered, and the arguments permit weaker orderings.
 For example, ``\apialtc{atomic_load_explicit(&a, memory_order_relaxed)}
 {atomic_load_explicit()}''
-is vaguely similar to the Linux kernel's ``\apik{READ_ONCE()}''.\footnote{
-	Memory ordering is described in more detail in
-	\cref{chp:Advanced Synchronization: Memory Ordering} and
-	\cref{chp:app:whymb:Why Memory Barriers?}.}
+is vaguely similar to the Linux kernel's ``\apik{READ_ONCE()}''.
 
-\subsection{Atomic Operations (Modern \GCC)}
+\subsection{原子操作（现代 \GCC）}
 \label{sec:toolsoftrade:Atomic Operations (Modern gcc)}
+
+C11 原子的一个限制是它们只适用于特殊的原子类型，
+这可能会带来问题。
+因此 \GNUC\ 编译器提供了 \IXalt{原子}{atomic} 内置函数，包括
+\apig{__atomic_load()}、
+\apig{__atomic_load_n()}、
+\apig{__atomic_store()}、
+\apig{__atomic_store_n()}、
+\apig{__atomic_thread_fence()} 等。
+这些内置函数提供与其 C11 对应物相同的语义，
+但可以用于普通的非原子对象。
+其中一些内置函数可以传递如下列表中的内存顺序参数：
+\apig{__ATOMIC_RELAXED}、
+\apig{__ATOMIC_CONSUME}、
+\apig{__ATOMIC_ACQUIRE}、
+\apig{__ATOMIC_RELEASE}、
+\apig{__ATOMIC_ACQ_REL} 和
+\apig{__ATOMIC_SEQ_CST}。
 
 One restriction of the C11 atomics is that they apply only to special
 atomic types, which can be problematic.
@@ -1158,8 +1900,19 @@ this list:
 \apig{__ATOMIC_ACQ_REL}, and
 \apig{__ATOMIC_SEQ_CST}.
 
-\subsection{Per-Thread Variables}
+\subsection{每线程变量}
 \label{sec:toolsoftrade:Per-Thread Variables}
+
+每线程变量，也称为线程特定数据（thread-specific data）、
+线程本地存储（thread-local storage）以及其他不太礼貌的名称，
+在并发代码中被大量使用，这将在
+\cref{chp:Counting,chp:Data Ownership}中探讨。
+POSIX 提供 \apipx{pthread_key_create()} 函数来创建
+每线程变量（并返回相应的键），
+\apipx{pthread_key_delete()} 来删除与键对应的每线程变量，
+\apipx{pthread_setspecific()} 来设置当前线程中
+与指定键对应的变量值，
+\apipx{pthread_getspecific()} 来返回该值。
 
 Per-thread variables, also called thread-specific data, thread-local
 storage, and other less-polite names, are used extremely
@@ -1173,6 +1926,13 @@ to key,
 variable corresponding to the specified key,
 and \apipx{pthread_getspecific()} to return that value.
 
+许多编译器（包括 \GCC）提供了一个 \apig{__thread} 修饰符，
+可以在变量定义中使用，将该变量指定为每线程的。
+然后可以正常使用变量名来访问当前线程的该变量实例的值。
+当然，\apig{__thread} 比 POSIX 线程特定数据更容易使用，
+因此对于仅使用 \GCC 或其他支持 \co{__thread} 的编译器
+构建的代码，通常优先使用 \co{__thread}。
+
 A number of compilers (including \GCC) provide a \apig{__thread} specifier
 that may be used in a variable definition to designate that variable
 as being per-thread.
@@ -1183,17 +1943,34 @@ thread-specific data, and so \co{__thread} is usually preferred for
 code that is to be built only with \GCC\ or other compilers supporting
 \co{__thread}.
 
+幸运的是，C11 标准引入了 \apic{_Thread_local} 关键字，
+可以代替 \apig{__thread} 使用。
+假以时日，这个新关键字应该能将 \co{__thread} 的易用性
+与 POSIX 线程特定数据的可移植性结合起来。
+
 Fortunately, the C11 standard introduced a \apic{_Thread_local} keyword
 that can be used in place of \apig{__thread}.
 In the fullness of time, this new keyword should combine the ease of use
 of \co{__thread} with the portability of POSIX thread-specific data.
 
-\section{Alternatives to POSIX Operations}
+\section{POSIX 操作的替代方案}
 \label{sec:toolsoftrade:Alternatives to POSIX Operations}
 %
-\epigraph{The strategic marketing paradigm of Open Source is a massively
-	  parallel drunkard's walk filtered by a Darwinistic process.}
-	 {Bruce Perens}
+\epigraph{开源的战略营销范式是一种经过达尔文主义过程过滤的
+	  大规模并行的醉汉漫步。\\
+The strategic marketing paradigm of Open Source is a massively
+	  parallel drunkard's walk filtered by a Darwinistic process.}{Bruce Perens}
+
+不幸的是，远在各标准委员会着手处理之前，线程操作、加锁原语和
+原子操作就已经被广泛使用了。
+因此，这些操作有很多种变体。
+用汇编语言实现这些操作也十分常见，
+不仅因为历史原因，还因为可以在某些特定场合获得更好的性能。
+例如，\GCC 的 \co{__sync_} 系列原语都提供完整的内存顺序执行语义，
+这让许多开发者有动力实现自己的函数，来满足许多不需要
+内存顺序执行语义的场景。
+以下各节展示了 Linux 内核的一些替代方案，
+以及本书示例代码使用的一些历史原语。
 
 Unfortunately, threading operations, locking primitives, and atomic
 operations were in reasonably wide use long before the various standards
@@ -1210,15 +1987,27 @@ ordering semantics are not required.
 The following sections show some alternatives from the Linux kernel
 and some historical primitives used by this book's sample code.
 
-\subsection{Organization and Initialization}
+\subsection{组织与初始化}
 \label{sec:toolsoftrade:Organization and Initialization}
+
+虽然许多环境不需要任何特殊的初始化代码，
+但本书中的代码示例以调用 \apipf{smp_init()} 开始，
+它初始化了从 \apipx{pthread_t} 到连续整数的映射。
+用户空间 RCU 库\footnote{
+	有关 RCU 的更多信息，请参阅
+	\cref{sec:defer:Read-Copy Update (RCU)}。\\
+See \cref{sec:defer:Read-Copy Update (RCU)} for more information
+	on RCU\@.}
+同样需要调用 \apiur{rcu_init()}。
+虽然这些调用可以在支持构造函数的环境（如 \GCC）中隐藏，
+但用户空间 RCU 库支持的大多数 RCU 风格还要求每个线程
+在创建时调用 \apiur{rcu_register_thread()}，
+在退出前调用 \apiur{rcu_unregister_thread()}。
 
 Although many environments do not require any special initialization
 code, the code samples in this book start with a call to \apipf{smp_init()},
 which initializes a mapping from \apipx{pthread_t} to consecutive integers.
-The userspace RCU library\footnote{
-	See \cref{sec:defer:Read-Copy Update (RCU)} for more information
-	on RCU\@.}
+The userspace RCU library
 similarly requires a call to \apiur{rcu_init()}.
 Although these calls can be hidden in environments (such as that of
 \GCC) that support constructors,
@@ -1226,39 +2015,71 @@ most of the RCU flavors supported by the userspace RCU library
 also require each thread invoke \apiur{rcu_register_thread()} upon thread
 creation and \apiur{rcu_unregister_thread()} before thread exit.
 
+对于 Linux 内核，关于内核是否不需要调用特殊初始化代码，
+还是内核的启动时代码实际上就是所需的初始化代码，
+这是一个哲学问题。
+
 In the case of the Linux kernel, it is a philosophical question as to
 whether the kernel does not require calls to special initialization
 code or whether the kernel's boot-time code is in fact the required
 initialization code.
 
-\subsection{Thread Creation, Destruction, and Control}
+\subsection{线程创建、销毁与控制}
 \label{sec:toolsoftrade:Thread Creation; Destruction; and Control}
+
+Linux 内核使用
+\apik{struct task_struct} 指针来跟踪 kthread，
+\apik{kthread_create()} 来创建它们，
+\apik{kthread_should_stop()} 来从外部建议它们停止
+（POSIX 没有对应物），\footnote{
+	POSIX 环境可以通过使用适当同步的布尔标志
+	配合 \co{pthread_join()} 来解决缺少
+	\apik{kthread_should_stop()} 的问题。\\
+POSIX environments can work around the lack of
+	\apik{kthread_should_stop()} by using a properly synchronized
+	boolean flag in conjunction with \co{pthread_join()}.}
+\apik{kthread_stop()} 来等待它们停止，
+\apik{schedule_timeout_interruptible()} 用于定时等待。
+还有更多的 kthread 管理 API，但这提供了一个良好的起点，
+以及好的搜索关键词。
 
 The Linux kernel uses
 \apik{struct task_struct} pointers to track kthreads,
 \apik{kthread_create()} to create them,
 \apik{kthread_should_stop()} to externally suggest that they stop
-(which has no POSIX equivalent),\footnote{
-	POSIX environments can work around the lack of
-	\apik{kthread_should_stop()} by using a properly synchronized
-	boolean flag in conjunction with \co{pthread_join()}.}
+(which has no POSIX equivalent),
 \apik{kthread_stop()} to wait for them to stop, and
 \apik{schedule_timeout_interruptible()} for a timed wait.
 There are quite a few additional kthread-management APIs, but this
 provides a good start, as well as good search terms.
 
-The CodeSamples API focuses on ``threads'', which are a locus of
-control.\footnote{
-	There are many other names for similar software constructs, including
+CodeSamples API 关注的是"线程"，即控制流的载体。\footnote{
+	类似的软件构造还有许多其他名称，包括
+	"进程"、"任务"、"纤程"、"事件"、"执行代理"
+	等等。
+	类似的设计原则适用于所有这些构造。\\
+There are many other names for similar software constructs, including
 	``process'', ``task'', ``fiber'', ``event'', ``execution agent'',
 	and so on.
 	Similar design principles apply to all of them.}
+每个这样的线程有一个类型为 \apipf{thread_id_t} 的标识符，
+在任何给定时刻运行的两个线程不会有相同的标识符。
+线程共享除每线程本地状态之外的一切，\footnote{
+	这算不算循环定义？\\
+How is that for a circular definition?}
+包括程序计数器和栈。
+
+The CodeSamples API focuses on ``threads'', which are a locus of
+control.
 Each such thread has an identifier of type \apipf{thread_id_t},
 and no two threads running at a given time will have the same
 identifier.
-Threads share everything except for per-thread local state,\footnote{
-	How is that for a circular definition?}
+Threads share everything except for per-thread local state,
 which includes program counter and stack.
+
+线程 API 如
+\cref{lst:toolsoftrade:Thread API}所示，
+各成员在以下部分描述。
 
 The thread API is shown in
 \cref{lst:toolsoftrade:Thread API}, and members are described in the
@@ -1273,14 +2094,22 @@ for_each_running_thread(t)
 void *wait_thread(thread_id_t tid)
 void wait_all_threads(void)
 \end{VerbatimL}
-\caption{Thread API}
+\caption{线程 API 接口}
 \label{lst:toolsoftrade:Thread API}
 \end{listing}
 
-\subsubsection{API Members}
+\subsubsection{API 成员}
 
 \begin{description}[style=nextline]
 \item[\tco{create_thread()}]
+\apipf{create_thread()} 原语创建一个新线程，
+新线程从 \apipf{create_thread()} 第一个参数指定的
+函数 \co{func} 开始执行，并将 \apipf{create_thread()}
+第二个参数指定的参数传递给它。
+这个新创建的线程将在从 \co{func} 指定的起始函数返回时终止。
+\apipf{create_thread()} 原语返回与新创建的子线程
+对应的 \apipf{thread_id_t}。
+
 The \apipf{create_thread()} primitive creates a new thread,
 starting the new thread's execution
 at the function \co{func} specified by \apipf{create_thread()}'s
@@ -1291,14 +2120,24 @@ starting function specified by \co{func}.
 The \apipf{create_thread()} primitive returns the \apipf{thread_id_t}
 corresponding to the newly created child thread.
 
+如果创建的线程数超过 \apipf{NR_THREADS}（包括运行程序时
+隐式创建的那个），该原语将中止程序。
+\apipf{NR_THREADS} 是一个编译时常量，可以修改，
+不过某些系统可能对允许的线程数量有上限。
+
 This primitive will abort the program if more than \apipf{NR_THREADS}
 threads are created, counting the one implicitly created by running
 the program.
 \apipf{NR_THREADS} is a compile-time constant that may be modified,
 though some systems may have an upper bound for the allowable number
 of threads.
-
 \item[\tco{smp_thread_id()}]
+由于 \apipf{create_thread()} 返回的 \apipf{thread_id_t}
+是系统相关的，\apipf{smp_thread_id()} 原语返回与发出请求的
+线程对应的线程索引。
+该索引保证小于自程序启动以来曾经存在的最大线程数，
+因此适用于位掩码、数组索引等用途。
+
 Because the \apipf{thread_id_t} returned from \apipf{create_thread()} is
 system-dependent, the \apipf{smp_thread_id()} primitive returns a thread
 index corresponding to the thread making the request.
@@ -1306,38 +2145,62 @@ This index is guaranteed to be less than the maximum number of threads
 that have been in existence since the program started,
 and is therefore useful for bitmasks, array indices, and
 the like.
-
 \item[\tco{for_each_thread()}]
+\apipf{for_each_thread()} 宏遍历所有存在的线程，
+包括如果创建\emph{将会}存在的所有线程。
+此宏对于处理
+\cref{sec:toolsoftrade:Per-Thread Variables}中引入的
+每线程变量很有用。
+
 The \apipf{for_each_thread()} macro loops through all threads that exist,
 including all threads that \emph{would} exist if created.
 This macro is useful for handling the per-thread variables
 introduced in \cref{sec:toolsoftrade:Per-Thread Variables}.
-
 \item[\tco{for_each_running_thread()}]
+\apipf{for_each_running_thread()} 宏仅遍历当前存在的线程。
+如果需要，与线程创建和删除的同步是调用者的责任。
+
 The \apipf{for_each_running_thread()}
 macro loops through only those threads that currently exist.
 It is the caller's responsibility to synchronize with thread
 creation and deletion if required.
-
 \item[\tco{wait_thread()}]
+\apipf{wait_thread()} 原语等待传入的 \co{thread_id_t}
+所指定的线程完成。
+这绝不会干扰指定线程的执行；
+它只是等待该线程。
+注意 \apipf{wait_thread()} 返回相应线程的返回值。
+
 The \apipf{wait_thread()} primitive waits for completion of the thread
 specified by the \co{thread_id_t} passed to it.
 This in no way interferes with the execution of the specified thread;
 instead, it merely waits for it.
 Note that \apipf{wait_thread()} returns the value that was returned by
 the corresponding thread.
-
 \item[\tco{wait_all_threads()}]
+\apipf{wait_all_threads()} 原语等待所有当前正在运行的线程完成。
+如果需要，与线程创建和删除的同步是调用者的责任。
+然而，该原语通常用于运行结束时的清理，
+所以通常不需要这样的同步。
+
 The \apipf{wait_all_threads()}
 primitive waits for completion of all currently running threads.
 It is the caller's responsibility to synchronize with thread creation
 and deletion if required.
 However, this primitive is normally used to clean up at the end of
 a run, so such synchronization is normally not needed.
-
 \end{description}
 
-\subsubsection{Example Usage}
+\subsubsection{使用示例}
+
+\Cref{lst:toolsoftrade:Example Child Thread} (\path{threadcreate.c})
+展示了一个类似 hello-world 的子线程示例。
+如前所述，每个线程被分配了自己的栈，因此每个线程
+有自己的私有 \co{arg} 参数和 \co{myarg} 变量。
+每个子线程在退出前简单地打印其参数和 \apipf{smp_thread_id()}。
+注意\clnrefr{ln:intro:threadcreate:thread_test:return}上的
+\co{return} 语句终止该线程，
+将 \co{NULL} 返回给对此线程调用 \apipf{wait_thread()} 的任何人。
 
 \Cref{lst:toolsoftrade:Example Child Thread} (\path{threadcreate.c})
 shows an example hello-world-like child thread.
@@ -1352,11 +2215,20 @@ thread.
 
 \begin{listing}
 \input{CodeSamples/intro/threadcreate@thread_test.fcv}
-\caption{Example Child Thread}
+\caption{子线程示例}
 \label{lst:toolsoftrade:Example Child Thread}
 \end{listing}
 
 \begin{fcvref}[ln:intro:threadcreate:main]
+父程序如\cref{lst:toolsoftrade:Example Parent Thread}所示。
+它在\clnref{smp_init}调用 \co{smp_init()} 初始化线程系统，
+在\clnrefrange{parse:b}{parse:e}解析参数，
+在\clnref{announce}宣告其存在。
+它在\clnrefrange{create:b}{create:e}创建指定数量的子线程，
+并在\clnref{wait}等待它们完成。
+注意 \apipf{wait_all_threads()} 丢弃了线程的返回值，
+因为在本例中它们都是 \co{NULL}，没什么意义。
+
 The parent program is shown in
 \cref{lst:toolsoftrade:Example Parent Thread}.
 It invokes \co{smp_init()} to initialize the threading system on
@@ -1372,22 +2244,31 @@ as in this case they are all \co{NULL}, which is not very interesting.
 
 \begin{listing}
 \input{CodeSamples/intro/threadcreate@main.fcv}
-\caption{Example Parent Thread}
+\caption{父线程示例}
 \label{lst:toolsoftrade:Example Parent Thread}
 \end{listing}
 
-\QuickQuiz{
-	What happened to the Linux-kernel equivalents to \apipx{fork()}
+\QuickQuiz{Linux 内核中与 \apipx{fork()} 和 \apipx{wait()} 等价的东西呢？
+
+What happened to the Linux-kernel equivalents to \apipx{fork()}
 	and \apipx{wait()}?
-}\QuickQuizAnswer{
-	They don't really exist.
+}\QuickQuizAnswer{它们实际上并不存在。
+	在 Linux 内核中执行的所有任务都共享内存，
+	除非你愿意手动做大量的内存映射工作。
+
+They don't really exist.
 	All tasks executing within the Linux kernel share memory,
 	at least unless you want to do a huge amount of memory-mapping
 	work by hand.
 }\QuickQuizEnd
 
-\subsection{Locking}
+\subsection{加锁}
 \label{sec:toolsoftrade:Locking}
+
+Linux 内核加锁 API 的一个良好起始子集如
+\cref{lst:toolsoftrade:Locking API}所示，
+每个 API 元素在以下部分描述。
+本书的 CodeSamples 加锁 API 密切遵循 Linux 内核的实现。
 
 A good starting subset of the Linux kernel's locking API is shown in
 \cref{lst:toolsoftrade:Locking API},
@@ -1401,44 +2282,61 @@ void spin_lock(spinlock_t *sp);
 int spin_trylock(spinlock_t *sp);
 void spin_unlock(spinlock_t *sp);
 \end{VerbatimL}
-\caption{Locking API}
+\caption{锁 API 接口}
 \label{lst:toolsoftrade:Locking API}
 \end{listing}
 
-\subsubsection{API Members}
+\subsubsection{API 成员}
 
 \begin{description}[style=nextline]
 
 \item[\tco{spin_lock_init()}]
+\apik{spin_lock_init()} 原语初始化指定的
+\apik{spinlock_t} 变量，必须在将该变量传递给任何其他
+自旋锁原语之前调用。
+
 The \apik{spin_lock_init()} primitive initializes the specified
 \apik{spinlock_t} variable, and must be invoked before
 this variable is passed to any other spinlock primitive.
-
 \item[\tco{spin_lock()}]
+\apik{spin_lock()} 原语获取指定的自旋锁，
+如有必要，会等待直到自旋锁可用。
+在某些环境中（如 pthreads），这种等待会涉及阻塞，
+而在其他环境中（如 Linux 内核），可能涉及 CPU 忙等待的自旋循环。
+
 The \apik{spin_lock()} primitive acquires the specified spinlock,
 if necessary, waiting until the spinlock becomes available.
 In some environments, such as pthreads, this waiting will involve
 blocking, while in others, such as the Linux kernel, it might involve
 a CPU-bound spin loop.
 
+关键点是在任何给定时刻只有一个线程可以持有一个自旋锁。
+
 The key point is that only one thread may hold a spinlock at any
 given time.
-
 \item[\tco{spin_trylock()}]
+\apik{spin_trylock()} 原语获取指定的自旋锁，
+但仅在它立即可用时才获取。
+如果能够获取自旋锁则返回 \co{true}，否则返回 \co{false}。
+
 The \apik{spin_trylock()} primitive acquires the specified spinlock,
 but only if it is immediately available.
 It returns \co{true} if it was able to acquire the spinlock and
 \co{false} otherwise.
-
 \item[\tco{spin_unlock()}]
+\apik{spin_unlock()} 原语释放指定的自旋锁，
+允许其他线程获取它。
+
 The \apik{spin_unlock()} primitive releases the specified spinlock,
 allowing other threads to acquire it.
-
 \end{description}
 
 % \emph{@@@ likely need to add reader-writer locking.}
 
-\subsubsection{Example Usage}
+\subsubsection{使用示例}
+
+可以使用名为 \co{mutex} 的自旋锁来保护变量
+\co{counter}，如下所示：
 
 A spinlock named \co{mutex} may be used to protect a variable
 \co{counter} as follows:
@@ -1449,11 +2347,15 @@ counter++;
 spin_unlock(&mutex);
 \end{VerbatimU}
 
-\QuickQuiz{
-	What problems could occur if the variable \co{counter} were
+\QuickQuiz{如果变量 \co{counter} 在没有 \co{mutex} 保护的情况下
+	被递增，会出现什么问题？
+
+What problems could occur if the variable \co{counter} were
 	incremented without the protection of \co{mutex}?
-}\QuickQuizAnswer{
-	On CPUs with load-store architectures, incrementing \co{counter}
+}\QuickQuizAnswer{在具有 load-store 架构的 CPU 上，递增 \co{counter}
+	可能编译成如下形式：
+
+On CPUs with load-store architectures, incrementing \co{counter}
 	might compile into something like the following:
 
 \begin{VerbatimU}
@@ -1462,19 +2364,32 @@ INC r0
 STORE r0,counter
 \end{VerbatimU}
 
-	On such machines, two threads might simultaneously load the
+在这样的机器上，两个线程可能同时加载 \co{counter} 的值，
+	各自递增它，然后各自存储结果。
+	那么 \co{counter} 的新值将只比之前大一，
+	尽管两个线程各自都递增了它。
+
+On such machines, two threads might simultaneously load the
 	value of \co{counter}, each increment it, and each store the
 	result.
 	The new value of \co{counter} will then only be one greater
 	than before, despite two threads each incrementing it.
 }\QuickQuizEnd
 
+然而，\apik{spin_lock()} 和 \apik{spin_unlock()} 原语确实有
+性能影响，这将在\cref{chp:Data Structures}中看到。
+
 However, the \apik{spin_lock()} and \apik{spin_unlock()} primitives
 do have performance consequences, as will be seen in
 \cref{chp:Data Structures}.
 
-\subsection{Accessing Shared Variables}
+\subsection{访问共享变量}
 \label{sec:toolsoftrade:Accessing Shared Variables}
+
+直到 2011 年，C 标准才为共享变量的并发读写访问定义了语义。
+然而，并发 C 代码至少在二十五年前就已经在编写了~\cite{Beck85,Inman85}。
+这引出了一个问题：在那个遥远的 C11 之前的时代，前辈们是怎么做的。
+简短的回答是"他们冒着危险生活"。
 
 It was not until 2011 that the C standard defined semantics for concurrent
 read/write access to shared variables.
@@ -1520,9 +2435,13 @@ if (ptr != NULL && ptr < high_address)		\lnlbl[C2]
 \end{VerbatimT}
 \end{fcvlabel}
 \end{adjustwidth}
-\caption{Living Dangerously Early 1990s Style}
+\caption{1990 年代早期的冒险风格}
 \label{lst:toolsoftrade:Living Dangerously Early 1990s Style}
 \end{listing}
+
+至少如果他们使用的是如今的编译器的话，确实会很危险。
+在（比方说）1990 年代早期，编译器做的优化还比较少，
+部分原因是编译器开发者较少，部分原因是那个时代的内存相对较小。
 
 At least they would have been living dangerously had they been using
 present-day compilers.
@@ -1530,6 +2449,19 @@ In (say) the early 1990s, compilers did fewer optimizations, in part
 because there were fewer compiler writers and in part due to the
 relatively small memories of that era.
 \begin{fcvref}[ln:toolsoftrade:Living Dangerously Early 1990s Style]
+\setlnpref{A}
+尽管如此，问题确实出现了，如
+\cref{lst:toolsoftrade:Living Dangerously Early 1990s Style}的
+\clnrefrange{A1}{A3}所示，编译器有权将其变换为
+\setlnpref{B}
+\clnrefrange{B1}{B3}。
+\setlnpref{A}
+如你所见，\clnref{A1}上的临时变量已被优化掉，
+因此 \co{global_ptr} 最多会被加载三次。
+\setlnpref{C}
+如\clnref{C1}所示，使用 \co{READ_ONCE()} 可以防止这种情况；
+\cref{sec:toolsoftrade:A Volatile Solution}中有详细说明。
+
 Nevertheless, problems did arise, as shown in
 \setlnpref{A}
 \clnrefrange{A1}{A3} of
@@ -1546,13 +2478,26 @@ as is explained in detail in
 \cref{sec:toolsoftrade:A Volatile Solution}.
 \end{fcvref}
 
-\QuickQuiz{
-	What is wrong with loading
+\QuickQuiz{将\cref{lst:toolsoftrade:Living Dangerously Early 1990s Style}的
+	\co{global_ptr} 加载最多三次有什么问题？
+
+What is wrong with loading
 	\cref{lst:toolsoftrade:Living Dangerously Early 1990s Style}'s
 	\co{global_ptr} up to three times?
-}\QuickQuizAnswer{
-	\begin{fcvref}[ln:toolsoftrade:Living Dangerously Early 1990s Style]
-	\setlnpref{B}
+}\QuickQuizAnswer{\begin{fcvref}[ln:toolsoftrade:Living Dangerously Early 1990s Style]
+\setlnpref{B}
+	假设 \co{global_ptr} 初始为非 \co{NULL}，
+	但另一个线程将 \co{global_ptr} 设置为 \co{NULL}。
+	进一步假设变换后的代码
+	(\cref{lst:toolsoftrade:Living Dangerously Early 1990s Style})
+	的\clnref{B1}恰好在 \co{global_ptr} 被设为 \co{NULL} 之前执行，
+	\clnref{B2}恰好在之后执行。
+	那么\clnref{B1}会认为 \co{global_ptr} 为非 \co{NULL}，
+	\clnref{B2}会认为它小于 \co{high_address}，
+	于是\clnref{B3}将 \co{NULL} 指针传给 \co{do_low()}，
+	而 \co{do_low()} 可能并未准备好处理这种情况。
+
+\setlnpref{B}
 	Suppose that \co{global_ptr} is initially non-\co{NULL},
 	but that some other thread sets \co{global_ptr} to \co{NULL}.
 	Suppose further that \clnref{B1} of the transformed code
@@ -1564,15 +2509,34 @@ as is explained in detail in
 	\co{high_address},
 	so that \clnref{B3} passes \co{do_low()} a \co{NULL} pointer,
 	which \co{do_low()} just might not be prepared to deal with.
-	\end{fcvref}
+\end{fcvref}
 
-	Your editor made exactly this mistake in the DYNIX/ptx
+本书作者在 1990 年代早期的 DYNIX/ptx 内核内存分配器中
+	正好犯了这个错误。
+	追踪该 bug 不仅耗费了作者一个假期周末，
+	还牵扯了他的几位同事。
+	简而言之，这不是一个新问题，也不太可能自行消失。
+
+Your editor made exactly this mistake in the DYNIX/ptx
 	kernel's memory allocator in the early 1990s.
 	Tracking down the bug consumed a holiday weekend not just
 	for your editor, but also for several of his colleagues.
 	In short, this is not a new problem, nor is it likely to
 	go away on its own.
 }\QuickQuizEnd
+
+\Cref{sec:toolsoftrade:Shared-Variable Shenanigans}
+描述（并给出示例说明）了普通访问导致的其他问题，
+\cref{sec:toolsoftrade:A Volatile Solution,%
+sec:toolsoftrade:Assembling the Rest of a Solution}
+描述了一些 C11 之前的解决方案。
+当然，在实际可行的情况下，应该用
+\cref{sec:toolsoftrade:Atomic Operations (gcc Classic)}
+或（特别是）
+\cref{sec:toolsoftrade:Atomic Operations (C11)}
+中描述的原语来替换直接的 C 语言内存引用。
+使用这些原语来避免\IXalt{数据竞争}{data race}，即确保如果对给定变量
+有多个并发 C 语言访问，则所有这些访问都是加载操作。
 
 \Cref{sec:toolsoftrade:Shared-Variable Shenanigans}
 describes (and provides examples for) additional problems caused by
@@ -1589,42 +2553,58 @@ Use these primitives to avoid \IXpl{data race}, that is, ensure that if
 there are multiple concurrent C-language accesses to a given variable,
 all of those accesses are loads.
 
-\subsubsection{Shared-Variable Shenanigans}
+\subsubsection{共享变量的诡计}
 \label{sec:toolsoftrade:Shared-Variable Shenanigans}
 \OriginallyPublished{sec:toolsoftrade:Shared-Variable Shenanigans}{Shared-Variable Shenanigans}{Linux Weekly News}{JadeAlglave2019WhoAfraidCompiler}
 %
-Given code that does \IXalt{plain loads and stores}{plain access},\footnote{
-	That is, normal loads and stores instead of C11 atomics, inline
-	assembly, or volatile accesses.}
-the compiler is within its rights to assume that any loaded-from variables
-are not concurrently stored to by any other thread and that any stored-to
-variables are neither loaded from nor stored to concurrently by any
-other thread.
-This assumption allows the compiler to carry out a large number of
-transformations, including load tearing, store tearing,
-load fusing, store fusing, code reordering, invented loads,
-invented stores, store-to-load transformations, and dead-code elimination,
-all of which work just fine in single-threaded code.
-But concurrent code can be broken by each of these transformations,
-or shared-variable shenanigans.
-Prevent this by informing the compiler of your intentions, as described
-below.
+给定执行\IXalt{普通加载和存储}{plain access}的代码，\footnote{
+	即普通的加载和存储，而不是 C11 原子、内联汇编
+	或 volatile 访问。}
+编译器有权假设：任何被加载的变量都不会被其他线程并发存储，
+并且任何被存储的变量都不会被其他线程并发加载或存储。
+这一假设允许编译器执行大量变换，
+包括加载撕裂、存储撕裂、
+加载融合、存储融合、代码重排序、凭空加载、
+凭空存储、存储转加载变换和死代码消除，
+所有这些在单线程代码中都工作得很好。
+但并发代码可能被这些变换中的每一种（即共享变量恶作剧）破坏。
+如下文所述，把你的意图告知编译器可以防止这种情况。
 
 \begin{description}[labelsep=.4em]
-\item[Load tearing] occurs when the compiler uses multiple load
+\item[加载撕裂（Load tearing）]
+发生在编译器为单次访问使用多条加载指令时。
+
+occurs when the compiler uses multiple load
 instructions for a single access.
 \begin{fcvref}[ln:toolsoftrade:Living Dangerously Early 1990s Style]
+\setlnpref{A}
+例如，编译器理论上可以将对 \co{global_ptr} 的加载
+（参见\cref{lst:toolsoftrade:Living Dangerously Early 1990s Style}的\clnref{A1}）
+编译为一系列单字节加载。
+
 \setlnpref{A}
 For example, the compiler could in theory compile the load from
 \co{global_ptr} (see \clnref{A1} of
 \cref{lst:toolsoftrade:Living Dangerously Early 1990s Style})
 as a series of one-byte loads.
 \end{fcvref}
+如果另一个线程同时将 \co{global_ptr} 设为 \co{NULL}，
+结果可能是指针除一个字节外全部为零，
+从而形成一个"野指针"。
+使用这样的野指针进行存储可能破坏任意内存区域，
+导致罕见且难以调试的崩溃。
+
 If some other thread was concurrently setting \co{global_ptr} to
 \co{NULL}, the result might have all but one byte of the pointer
 set to zero, thus forming a ``wild pointer''.
 Stores using such a wild pointer could corrupt arbitrary
 regions of memory, resulting in rare and difficult-to-debug crashes.
+
+更糟糕的是，在（比如说）一个具有 16 位指针的 8 位系统上，
+编译器可能别无选择，只能使用一对 8 位指令来访问
+给定的指针。
+因为 C 标准必须支持各种系统，
+标准不能在一般情况下排除加载撕裂。
 
 Worse yet, on (say) an 8-bit system with 16-bit pointers, the compiler
 might have no choice but to use a pair of 8-bit instructions to access
@@ -1634,11 +2614,43 @@ cannot rule out load tearing in the general case.
 
 \begin{fcvref}[ln:toolsoftrade:Living Dangerously Early 1990s Style]
 \setlnpref{C}
+然而，如\clnref{C1}所示添加一个 \co{READ_ONCE()}，
+在大多数情况下可以防止现代系统上的加载撕裂。
+
+\setlnpref{C}
 However, adding a \co{READ_ONCE()} as shown on \clnref{C1} prevents load
 tearing on modern systems in most situations.
 \end{fcvref}
+\item[存储撕裂（Store tearing）]
+发生在编译器为单次访问使用多条存储指令时。
+例如，一个线程可能在同一时间将 \co{0x12345678}
+存储到一个四字节整数变量中，而另一个线程存储了 \co{0xabcdef00}。
+如果编译器对任一访问使用了 16 位存储，
+结果很可能是 \co{0x1234ef00}，
+这对于从该整数加载的代码来说可能是相当意外的。
+这也不是纯理论问题。
+例如，有些 CPU 具有较小的立即数指令字段，
+在这样的 CPU 上，编译器可能将 64 位存储拆分为
+两个 32 位存储，以减少在寄存器中显式构造
+64 位常量的开销，即使是在 64 位 CPU 上也是如此。
+有关于这种情况确实在实际中发生的历史报告
+（例如~\cite{KonstantinKhlebnikov2013gccstoretearing}），
+还有一份近期
+报告~\cite{WillDeacon2019StoreTearingReport}。\footnote{
+	请注意，即使对于正确对齐且机器字大小的访问，
+	这种撕裂也可能发生，而在这种特定情况下，
+	即使对于 volatile 存储也是如此。
+	有些人可能会认为这种行为构成编译器 bug，
+	但无论如何，它说明了从编译器编写者角度来看
+	存储撕裂的感知价值。\\
+Note that this tearing can happen even on properly aligned
+	and machine-word-sized accesses, and in this particular case,
+	even for volatile stores.
+	Some might argue that this behavior constitutes a bug in the
+	compiler, but either way it illustrates the perceived value of
+	store tearing from a compiler-writer viewpoint.}
 
-\item[Store tearing] occurs when the compiler uses multiple store
+occurs when the compiler uses multiple store
 instructions for a single access.
 For example, one thread might store \co{0x12345678} to a four-byte integer
 variable at the same time another thread stored \co{0xabcdef00}.
@@ -1653,14 +2665,12 @@ the 64-bit constant in a register, even on a 64-bit CPU\@.
 There are historical reports of this actually happening in
 the wild (e.g.~\cite{KonstantinKhlebnikov2013gccstoretearing}),
 but there is also a recent
-report~\cite{WillDeacon2019StoreTearingReport}.\footnote{
-	Note that this tearing can happen even on properly aligned
-	and machine-word-sized accesses, and in this particular case,
-	even for volatile stores.
-	Some might argue that this behavior constitutes a bug in the
-	compiler, but either way it illustrates the perceived value of
-	store tearing from a compiler-writer viewpoint.
-}
+report~\cite{WillDeacon2019StoreTearingReport}.
+
+当然，考虑到在 32 位系统上运行使用 64 位整数的代码的可能性，
+编译器在一般情况下简直别无选择只能拆分某些存储。
+但对于正确对齐的机器大小存储，\apik{WRITE_ONCE()} 将
+防止存储撕裂。
 
 Of course, the compiler simply has no choice but to tear some stores
 in the general case, given
@@ -1694,29 +2704,44 @@ while (!READ_ONCE(need_to_stop))	\lnlbl[C1]
 \end{VerbatimT}
 \end{fcvlabel}
 \end{adjustwidth}
-\caption{Infinite Load Fusing}
+\caption{无限加载融合}
 \label{lst:toolsoftrade:Infinite Load Fusing}
 \end{listing}
+\item[加载融合（Load fusing）]
+发生在编译器复用先前从给定变量加载的结果，
+而不重新执行那次加载时。
+这种优化不仅在单线程代码中完全没问题，
+在多线程代码中通常也没问题。
+不幸的是，"通常"这个词隐藏了一些真正恼人的例外。
 
-\item[Load fusing] occurs when the compiler reuses the result of a prior
+occurs when the compiler reuses the result of a prior
 load from a given variable instead of re-executing that load.
 Not only is this sort of optimization just fine in single-threaded
 code, it is often just fine in multithreaded code.
 Unfortunately, the word ``often'' hides some truly annoying exceptions.
 
-\QuickQuiz{
-	How does ``load fusing'' differ from ``load merging''?
-}\QuickQuizAnswer{
-	There is some variation in terminology.
+\QuickQuiz{``加载融合''（load fusing）与``加载合并''（load merging）有什么区别？
+
+How does ``load fusing'' differ from ``load merging''?
+}\QuickQuizAnswer{术语上存在一些差异。
+	例如，有些人把编译器用一条指令加载一对相邻变量称为加载融合，
+	并用加载合并来表示复用先前的加载而不是重新
+	加载~\cite{PaulEMcKenney2026P3692R4/OOTAwithoutTrying}。
+
+There is some variation in terminology.
 	For example, some would say that load fusing is instead when
 	the compiler uses a single instruction to load both of a pair
 	of adjacent variables, and would then use load merging to mean
 	reusing a prior load instead of
 	reloading~\cite{PaulEMcKenney2026P3692R4/OOTAwithoutTrying}.
 
-	But what is in a name?
+但名称又算得了什么呢？
 
-	In this field, sometimes quite a bit of confusion!
+But what is in a name?
+
+在这个领域，有时名称会带来相当大的混淆！
+
+In this field, sometimes quite a bit of confusion!
 }\QuickQuizEnd
 
 For example, suppose that it is necessary to invoke a function
@@ -1724,6 +2749,24 @@ named \co{do_something_quickly()} repeatedly until the variable
 \co{need_to_stop} was set, and that the compiler can see that
 \co{do_something_quickly()} does not store to \co{need_to_stop}.
 \begin{fcvref}[ln:toolsoftrade:Infinite Load Fusing]
+\setlnpref{A}
+例如，假设必须反复调用名为
+\co{do_something_quickly()} 的函数，直到变量
+\co{need_to_stop} 被设置，并且编译器能看到
+\co{do_something_quickly()} 不会存储到 \co{need_to_stop}。
+一种（不安全的）编码方式如
+\cref{lst:toolsoftrade:Infinite Load Fusing}的\clnrefrange{A1}{A2}所示。
+因为\clnref{A1}执行的是普通加载，而且编译器知道
+\co{do_something_quickly()} 不会存储到 \co{need_to_stop}，
+编译器完全可以合理地决定只检查该变量一次，
+\setlnpref{B}
+产生列表中\clnrefrange{B1}{B3}所示的代码。
+一旦进入，\clnrefrange{B2}{B3}上的循环就永远不会退出，
+无论其他线程向 \co{need_to_stop} 存储非零值多少次。
+其结果最好是令人惊慌，很可能还包括严重的物理损害。
+\setlnpref{C}
+如\clnref{C1}所示使用 \co{READ_ONCE()}，可以防止这类灾难。
+
 \setlnpref{A}
 One (unsafe) way to code this is shown on \clnrefrange{A1}{A2} of
 \cref{lst:toolsoftrade:Infinite Load Fusing}.
@@ -1776,9 +2819,13 @@ while (!READ_ONCE(need_to_stop))	\lnlbl[C1]
 \end{VerbatimT}
 \end{fcvlabel}
 \end{adjustwidth}
-\caption{Finite Load Fusing}
+\caption{有限加载融合}
 \label{lst:toolsoftrade:Finite Load Fusing}
 \end{listing}
+
+C++ 或 Rust 原子操作的使用者可能想改用这些语言的非 volatile 原子操作，
+它们通常能在合理的保证与适当的优化之间取得不错的折中。
+当 \co{do_something_quickly()} 是内联函数时，这些优化可能特别有效。
 
 Users of C++ or Rust atomics might be tempted to instead use these
 language's non-volatile atomics, which often provide a nice compromise
@@ -1787,10 +2834,27 @@ These optimizations can be especially effective when
 \co{do_something_quickly()} is an inline function.
 \begin{fcvref}[ln:toolsoftrade:Finite Load Fusing]
 \setlnpref{A}
+由于 C 语言只提供 volatile 原子操作，
+\cref{lst:toolsoftrade:Finite Load Fusing}的\clnref{A1}
+用假想的 \co{nonvolatile_atomic_load()} 操作来表示这一点。
+
+\setlnpref{A}
 Because the C language provides only volatile atomic operations,
 \clnref{A1} of
 \cref{lst:toolsoftrade:Finite Load Fusing}
 indicates this with the mythical \co{nonvolatile_atomic_load()} operation.
+
+\setlnpref{B}
+然而，从事实时代码工作的人必须当心，因为有限加载融合是被允许的，
+它可能导致有限循环展开，例如列表\clnrefrange{B1}{B7}所示的四路展开。
+虽然这种循环展开不会导致功能故障，但展开后的循环可能使
+\co{do_something_quickly()} 函数在其他线程向 \co{need_to_stop}
+存储非零值之后、直到循环退出之前，最多再执行四次。
+这些额外执行可能导致无法满足循环退出延迟约束，
+尤其是考虑到 ``有限'' 的取值可以极大。
+\setlnpref{C}
+如\clnref{C1}所示使用 \co{READ_ONCE()}，
+可以防止这种降低延迟表现的循环展开。
 
 \setlnpref{B}
 However, those working on real-time code must take care because finite
@@ -1809,35 +2873,61 @@ Prevent this latency-degrading unrolling by using \co{READ_ONCE()}
 as shown on \clnref{C1}.
 \end{fcvref}
 
-\QuickQuiz{
-	Why does it matter whether \co{do_something_quickly()} in
+\QuickQuiz{\cref{lst:toolsoftrade:Finite Load Fusing}中的
+	\co{do_something_quickly()} 是否为内联函数为什么很重要？
+
+Why does it matter whether \co{do_something_quickly()} in
 	\cref{lst:toolsoftrade:Finite Load Fusing}
 	is an inline functions?
-}\QuickQuizAnswer{
-	Because if \co{need_to_stop} is non-static and if
+}\QuickQuizAnswer{因为如果 \co{need_to_stop} 不是静态变量，而且
+	\co{do_something_quickly()} 是单独编译的，
+	编译器就必须假设这个函数可能改变 \co{need_to_stop} 的值。
+	或者可能包含排序约束以及与其他共享变量的访问。
+
+Because if \co{need_to_stop} is non-static and if
 	\co{do_something_quickly()} was separately compiled, the compiler
 	would have to assume that this function might change the value
 	of \co{need_to_stop}.  Or that this function might include
 	ordering constraints and accesses to other shared variables.
-	\begin{fcvref}[ln:toolsoftrade:Finite Load Fusing]
-	\setlnpref{A}
+\begin{fcvref}[ln:toolsoftrade:Finite Load Fusing]
+\setlnpref{A}
+	这些可能性会迫使编译器在每次执行\clnrefrange{A1}{A2}的循环时
+	重新加载 \co{need_to_stop}，从而阻止编译器展开循环，
+	或者阻止它在展开循环时省略加载和测试。
+
+\setlnpref{A}
 	These possibilities would force the compiler to reload
 	\co{need_to_stop} on each pass through the loop on \clnrefrange{A1}{A2},
 	thus preventing the compiler from unrolling the loop, or,
 	alternatively, from omitting the load and test when unrolling
 	the loop.
-	\end{fcvref}
-	The compiler's ignorance, coupled with the fact that the compiler
+\end{fcvref}
+编译器的一无所知，再加上编译器明白自己一无所知这一事实，
+	会迫使它在每次迭代时重新加载 \co{need_to_stop}，
+	这又会防止过长的延迟。
+
+The compiler's ignorance, coupled with the fact that the compiler
 	understood that it was ignorant, would force the per-iteration
 	reload from \co{need_to_stop}, which would in turn prevent the
 	excessive latencies.
 
-	So function inlining can be a wonderful optimization, but it
+因此，函数内联可能是一种极好的优化，
+	但也可能给粗心的编码者带来功能和延迟方面的损失。
+
+So function inlining can be a wonderful optimization, but it
 	can also inflict functionality and latency penalties on careless
 	coders.
 }\QuickQuizEnd
+\item[存储融合（Store fusing）]
+当编译器注意到对给定变量的连续两次存储
+之间没有对该变量的加载时，就可能发生。
+在这种情况下，编译器有权省略第一次存储。
+这在单线程代码中永远不是问题，
+实际上在正确编写的并发代码中通常也不是问题。
+毕竟，如果两次存储快速连续执行，
+其他线程几乎没有机会加载到第一次存储的值。
 
-\item[Store fusing] can occur when the compiler notices a pair of successive
+can occur when the compiler notices a pair of successive
 stores to a given variable with no intervening loads from that variable.
 In this case, the compiler is within its rights to omit the first store.
 This is never a problem in single-threaded code, and in fact it is
@@ -1882,18 +2972,36 @@ in_progress = false;		\lnlbl[C6]
 \end{VerbatimT}
 \end{fcvlabel}
 \end{adjustwidth}
-\caption{Fusing Stores}
+\caption{融合存储}
 \label{lst:toolsoftrade:Fusing Stores}
 \end{listing}
+
+然而，也有例外，例如
+\cref{lst:toolsoftrade:Fusing Stores}所示。
 
 However, there are exceptions, for example as shown in
 \cref{lst:toolsoftrade:Fusing Stores}.
 \begin{fcvref}[ln:toolsoftrade:Fusing Stores]
 \setlnpref{A}
+\clnref{A1}的代码把变量 \co{in_progress} 设为值~1，
+表示 \co{do_something()} 正在执行；
+\clnref{A3}把它设为~2，表示 \co{do_something_else()} 正在执行；
+\clnref{A5}把它设为~0，表示两者都没有在执行。
+
+\setlnpref{A}
 The code on \clnref{A1} sets the variable \co{in_progress} to the value~1
 to indicate that \co{do_something()} is executing, \clnref{A3} sets it to~2
 to indicate that \co{do_something_else()} is executing, and \clnref{A5} sets
 it to~0 to indicate that neither is executing.
+
+只是这些都是对普通变量的普通存储，
+使编译器可以假定该变量不受并发加载的影响。
+如上所述，这又意味着\clnref{A1,A3}的存储可能被丢弃，
+\setlnpref{B}
+如\clnrefrange{B1}{B3}所示。
+这又意味着 \co{in_progress} 的值始终为零，
+这可能使期望它的值表示 \co{do_something()} 或
+\co{do_something_else()} 当前是否正在执行的用户感到困惑和沮丧。
 
 Except that these are normal stores to a normal variable, which allows the
 compiler to assume that this variable is not subject to concurrent loads.
@@ -1906,11 +3014,19 @@ whether either of \co{do_something()} or \co{do_something_else()} is
 currently executing.
 
 \setlnpref{C}
+如\clnref{C1,C3,C5}所示，使用 \co{WRITE_ONCE()} 可以避免这个问题。
+这种 \co{WRITE_ONCE()} 的使用告知编译器可能存在并发加载和存储，
+从而阻止编译器丢弃前两次存储。
+
+\setlnpref{C}
 This problem can  be avoided by using \co{WRITE_ONCE()}, as shown
 on \clnref{C1,C3,C5}.
 This use of \co{WRITE_ONCE()} informs the compiler that there might
 be concurrent loads and stores, preventing it from dropping the
 first two stores.
+
+不幸的是，\cref{lst:toolsoftrade:Fusing Stores}中的代码还有其他问题，
+这些问题不能由那些 \co{WRITE_ONCE()} 调用解决，包括代码重排序。
 
 Unfortunately, there are additional problems with the code in
 \cref{lst:toolsoftrade:Fusing Stores},
@@ -1965,20 +3081,41 @@ in_progress = false;			\lnlbl[C11]
 \end{VerbatimT}
 \end{fcvlabel}
 \end{adjustwidth}
-\caption{Reordering Code}
+\caption{重排代码}
 \label{lst:toolsoftrade:Reordering Code}
 \end{listing}
+\item[代码重排序（Code reordering）]
+是一种常见的编译技术，用于
+合并公共子表达式、减少寄存器压力，以及
+提高现代超标量微处理器上众多功能单元的利用率。
 
-\item[Code reordering] is a common compilation technique used to
+is a common compilation technique used to
 combine common subexpressions, reduce register pressure, and
 improve utilization of the many functional units available on
 modern superscalar microprocessors.
 \begin{fcvref}[ln:toolsoftrade:Reordering Code]
 \setlnpref{A}
+它也是\cref{lst:toolsoftrade:Fusing Stores}中的代码存在bug的
+另一个原因，如\cref{lst:toolsoftrade:Reordering Code}的
+\clnrefrange{A1}{A3}所示。
+
+\setlnpref{A}
 It is also another reason why the code in
 \cref{lst:toolsoftrade:Fusing Stores}
 is buggy, as shown on \clnrefrange{A1}{A3} of
 \cref{lst:toolsoftrade:Reordering Code}.
+
+如果 \co{do_something()} 和 \co{do_something_else()} 函数
+不包含 volatile 和原子操作，编译器将假定对这两个函数所访问的
+变量不存在冲突访问。
+这里，对某个变量的冲突访问是指对该变量的一组并发访问，
+其中至少有一次是存储。
+\setlnpref{B}
+确实，\co{WRITE_ONCE()} 调用可以阻止编译器丢弃任何一次存储，
+但编译器没有义务保持其他代码与这些存储之间的顺序，
+如\clnrefrange{B1}{B3}所示。
+由于三次存储接连快速执行，在大多数用途中，
+前两次存储（\clnref{B3,B4}）就相当于被丢弃了一样！
 
 If the functions \co{do_something()} and \co{do_something_else()} are free
 of volatile and atomic operations, the compiler will assume that there
@@ -1992,6 +3129,22 @@ ordering of other code with those stores, as shown on \clnrefrange{B1}{B3}.
 Because the three stores execute in quick succession, for most purposes,
 the first two stores (\clnref{B3,B4}) might as well have been dropped!
 
+在底层硬件可以自由重排序的情况下，
+阻止编译器改变访问顺序似乎毫无意义。
+然而，现代机器具有\emph{精确异常}和\emph{精确中断}，
+意味着任何中断或异常都会表现为发生在指令流中的特定位置。
+这意味着处理程序将看到所有先前指令的效果，
+但不会看到任何后续指令的效果。
+因此 \apik{READ_ONCE()} 和 \apik{WRITE_ONCE()} 可用于
+控制被中断代码和中断处理程序之间的通信，
+独立于底层硬件提供的顺序。\footnote{
+话虽如此，各标准委员会更希望你使用原子操作
+	或 \apic{sig_atomic_t} 类型的变量，
+	而不是 \apik{READ_ONCE()} 和 \apik{WRITE_ONCE()}。\\
+That said, the various standards committees would prefer that
+	you use atomics or variables of type \apic{sig_atomic_t}, instead
+	of \apik{READ_ONCE()} and \apik{WRITE_ONCE()}.}
+
 It might seem futile to prevent the compiler from changing the order of
 accesses in cases where the underlying hardware is free to reorder them.
 However, modern machines have \emph{exact exceptions} and
@@ -2002,10 +3155,13 @@ This means that the handler will see the effect of all prior
 instructions, but won't see the effect of any subsequent instructions.
 \apik{READ_ONCE()} and \apik{WRITE_ONCE()} can therefore be used to
 control communication between interrupted code and interrupt handlers,
-independent of the ordering provided by the underlying hardware.\footnote{
-	That said, the various standards committees would prefer that
-	you use atomics or variables of type \apic{sig_atomic_t}, instead
-	of \apik{READ_ONCE()} and \apik{WRITE_ONCE()}.}
+independent of the ordering provided by the underlying hardware.
+
+\setlnpref{C}
+在\clnref{C2,C4,C6,C8,C10}插入 \co{barrier()} 调用
+可以解决这个问题。
+有关 \co{barrier()} 的更多细节，请参见
+\cref{sec:toolsoftrade:Assembling the Rest of a Solution}。
 
 \setlnpref{C}
 And this problem can be solved by inserting \co{barrier()}
@@ -2015,33 +3171,60 @@ See
 for more detail on \co{barrier()}.
 \end{fcvref}
 
-\QuickQuiz{
-	This is ridiculous!!!
+\QuickQuiz{这太荒唐了！！！
+	\co{barrier()} 原语约束编译器，
+	但对防止底层硬件重排序完全不起作用。
+	在哪个平行宇宙里这会派得上用场？？？
+
+This is ridiculous!!!
 	The \co{barrier()} primitive constrains the compiler, but it
 	does absolutely nothing to prevent reordering by the underlying
 	hardware.
 	In what alternate universe would this be at all useful???
-}\QuickQuizAnswer{
-	One such universe was described a couple of paragraphs ago,
+}\QuickQuizAnswer{几段之前就描述过这样一个宇宙，
+	即使用中断或 POSIX 信号来采样 \co{in_progress} 变量的情形。
+	也许你应该重读那段文字。
+
+One such universe was described a couple of paragraphs ago,
 	namely, where interrupts or POSIX signals are used to sample
 	the \co{in_progress} variable.
 	Perhaps you should re-read that text.
 
-	But it is true that hardware reordering could cause problems if
+但确实，如果 \co{in_progress} 变量由其他线程采样，
+	硬件重排序可能造成问题。
+	在这种情况下，你可以用原子 \co{xchg()} 操作
+	（它是完全有序的）代替 \co{WRITE_ONCE()}。
+	当然，你会忽略 \co{xchg()} 操作的返回值。
+
+But it is true that hardware reordering could cause problems if
 	the \co{in_progress} variable was sampled by some other thread.
 	In that case, you could use an atomic \co{xchg()} operation
 	(which is fully ordered) in place of the \co{WRITE_ONCE()}.
 	You would of course ignore the \co{xchg()} operation's return
 	value.
 
-	Let's see if you can figure out what that other thread should
+看看你能否想明白，那个其他线程为对 \co{in_progress}
+	进行有序读取应该做什么！
+
+Let's see if you can figure out what that other thread should
 	do for its ordered read of \co{in_progress}!
 }\QuickQuizEnd
+\item[凭空加载（Invented load）]
+已在
+\cref{lst:toolsoftrade:Living Dangerously Early 1990s Style}中说明过了，
+编译器优化掉了一个临时变量，
+从而比预期更频繁地从共享变量加载。
 
-\item[Invented loads] were illustrated by the code in
+were illustrated by the code in
 \cref{lst:toolsoftrade:Living Dangerously Early 1990s Style},
 in which the compiler optimized away a temporary variable,
 thus loading from a shared variable more often than intended.
+
+凭空加载可能是性能隐患。
+当"热" cacheline 中的变量加载被提升到
+\co{if} 语句之外时，就可能出现这些隐患。
+这些提升优化并不罕见，可能导致缓存未命中显著增加，
+从而严重降低性能和可扩展性。
 
 Invented loads can be a performance hazard.
 These hazards can occur when a load of variable in a ``hot''
@@ -2049,9 +3232,21 @@ cacheline is hoisted out of an \co{if} statement.
 These hoisting optimizations are not uncommon, and can cause significant
 increases in cache misses, and thus significant degradation of
 both performance and scalability.
+\item[凭空存储（Invented store）]
+可能在多种情况下发生。
 
-\item[Invented stores] can occur in a number of situations.
+can occur in a number of situations.
 \begin{fcvref}[ln:toolsoftrade:Fusing Stores]
+\setlnpref{B}
+例如，编译器在为\cref{lst:toolsoftrade:Fusing Stores}的
+\clnrefrange{B1}{B3}生成代码时可能注意到 \co{in_progress}
+既没有被 \co{do_something()} 访问，也没有被 \co{do_something_else()} 访问，
+并且在\clnref{B3}被存储。
+如果这两个函数中的任何一个是复杂的内联函数，
+可能需要进行寄存器溢出，此时一个有吸引力的
+临时存储位置就是 \co{in_progress}。
+毕竟，没有对它的访问，有什么害处呢？
+
 \setlnpref{B}
 For example, a compiler emitting code for \clnrefrange{B1}{B3} of
 \cref{lst:toolsoftrade:Fusing Stores}
@@ -2061,6 +3256,9 @@ If either function was a complex and inline, it might be
 necessary to do a register spill, in which case one attractive
 place to use for temporary storage is \co{in_progress}.
 After all, there are no accesses to it, so what is the harm?
+
+当然，对该变量存储 0--2 范围之外的任何值，
+都可能使任何自然期望其值保持在该范围内的用户感到困惑和沮丧。
 
 Of course, a store of any value outside the range 0--2 to this variable
 could confuse and frustrate any user who would naturally be expecting
@@ -2101,9 +3299,14 @@ else					\lnlbl[C3]
 \end{VerbatimT}
 \end{fcvlabel}
 \end{adjustwidth}
-\caption{Inventing Stores}
+\caption{发明存储}
 \label{lst:toolsoftrade:Inventing Stores}
 \end{listing}
+
+将被存储的变量用作临时变量似乎很离谱，
+但标准允许这样做。
+然而，读者可能有理由想要一个不那么离谱的例子，
+\cref{lst:toolsoftrade:Inventing Stores}提供了这样的例子。
 
 Using a stored-to variable as a temporary might seem outlandish,
 but it is permitted by the standard.
@@ -2112,6 +3315,19 @@ outlandish example, which is provided by
 \cref{lst:toolsoftrade:Inventing Stores}.
 
 \begin{fcvref}[ln:toolsoftrade:Inventing Stores]
+\setlnpref{A}
+编译器在为\cref{lst:toolsoftrade:Inventing Stores}的
+\clnrefrange{A1}{A4}生成代码时，可能知道 \co{a} 的初始值为零，
+并且知道 \co{do_a_bunch_of_stuff()} 会修改其参数所引用的变量
+（在这里是 \co{a}）。
+\setlnpref{B}
+这样的编译器可能强烈倾向于通过把代码变换为
+\clnrefrange{B1}{B5}所示的形式来优化掉一个分支。
+这里，\clnref{B1}无条件地将 \co{1} 存储到 \co{a}，
+然后如果 \co{condition} 的值为零，
+就在\clnref{B3}将该值重置回零。
+这将 if-then-else 转换为 if-then，节省了一个分支。
+
 \setlnpref{A}
 A compiler emitting code for \clnrefrange{A1}{A4} of
 \cref{lst:toolsoftrade:Inventing Stores}
@@ -2126,12 +3342,24 @@ value back to zero on \clnref{B3} if the value of \co{condition} was zero.
 This transforms the if-then-else into an if-then, saving one branch.
 \end{fcvref}
 
-\QuickQuiz{
-	Ouch!
+\QuickQuiz{哎哟！
+	那编译器不是几乎可以在任何时候对普通变量发明存储吗？
+
+Ouch!
 	So can't the compiler invent a store to a normal variable pretty
 	much any time it likes?
-}\QuickQuizAnswer{
-	Thankfully, the answer is no.
+}\QuickQuizAnswer{谢天谢地，答案是不能。
+	这是因为编译器被禁止引入数据竞争。
+	在普通存储之前发明存储的情况非常特殊：
+	除非代码已经存在数据竞争（即使没有凭空存储），
+	否则任何其他实体——无论是 CPU、线程、
+	信号处理程序还是中断处理程序——都不可能看到
+	被发明的存储。
+	而如果代码已经存在数据竞争，它已经引发了
+	可怕的未定义行为幽灵，允许编译器生成几乎任何它想要的代码，
+	不管开发者的意愿如何。
+
+Thankfully, the answer is no.
 	This is because the compiler is forbidden from introducing data races.
 	The case of inventing a store just before a normal store is
 	quite special:
@@ -2144,7 +3372,14 @@ This transforms the if-then-else into an if-then, saving one branch.
 	compiler to generate pretty much whatever code it wants,
 	regardless of the wishes of the developer.
 
-	But if the original store is volatile, as in \apik{WRITE_ONCE()},
+但如果原始存储是 volatile 的，如 \apik{WRITE_ONCE()} 中那样，
+	就编译器所知，可能有与该存储相关的副作用
+	可以向其他线程发出信号，
+	允许对变量进行无数据竞争的访问。
+	通过发明存储，编译器可能引入数据竞争，
+	而这是不允许的。
+
+But if the original store is volatile, as in \apik{WRITE_ONCE()},
 	for all the compiler knows, there might be a side effect
 	associated with the store that could signal some other thread,
 	allowing data-race-free access to the variable.
@@ -2153,10 +3388,18 @@ This transforms the if-then-else into an if-then, saving one branch.
 
 \begin{fcvref}[ln:toolsoftrade:Inventing Stores]
 \setlnpref{C}
+	此外，在\cref{lst:toolsoftrade:Inventing Stores}的\clnref{C4}，
+	该变量的地址被传递给了 \co{do_a_bunch_of_stuff()}。
+
+\setlnpref{C}
 	Furthermore, on \clnref{C4} of
 	\cref{lst:toolsoftrade:Inventing Stores},
 \end{fcvref}
-	the address of that variable is passed to
+如果编译器可以看到该函数的定义，
+	并注意到 \co{a} 在没有任何同步操作的情况下被无条件存储，
+	那么编译器可以相当确定它在这种情况下没有引入数据竞争。
+
+the address of that variable is passed to
 	\co{do_a_bunch_of_stuff()}.
 	If the compiler can see this function's definition, and
 	notes that \co{a} is unconditionally stored to without
@@ -2164,9 +3407,17 @@ This transforms the if-then-else into an if-then, saving one branch.
 	quite sure that it is not introducing a data race in this
 	case.
 
-	In the case of \co{volatile} and atomic variables, the compiler
+对于 \co{volatile} 和原子变量，
+	编译器被明确禁止发明写入。
+
+In the case of \co{volatile} and atomic variables, the compiler
 	is specifically forbidden from inventing writes.
 }\QuickQuizEnd
+
+最后，C11 之前的编译器可能对恰好与被写入变量相邻的
+不相关变量发明写入~\cite[Section 4.2]{Boehm:2005:TCI:1064978.1065042}。
+这种凭空存储的变体已被禁止编译器优化引入数据竞争的
+规定所取缔。
 
 Finally, pre-C11 compilers could invent writes to unrelated
 variables that happened to be adjacent to written-to
@@ -2215,27 +3466,58 @@ WRITE_ONCE(p, NULL);			\lnlbl[C4]
 \end{VerbatimT}
 \end{fcvlabel}
 \end{adjustwidth}
-\caption{Store-to-Load Conversion}
+\caption{存储转加载转换}
 \label{lst:toolsoftrade:Store-to-Load Conversion}
 \end{listing}
+\item[存储转加载转换（Store-to-load conversion）]
+当编译器注意到普通存储可能实际上
+不会改变内存中的值时就可能发生。
+例如，考虑
+\cref{lst:toolsoftrade:Store-to-Load Conversion}。
 
-\item[Store-to-load transformations] can occur when the compiler notices
+can occur when the compiler notices
 that a plain store might not actually change the value in memory.
 For example, consider
 \cref{lst:toolsoftrade:Store-to-Load Conversion}.
-\begin{fcvref}[ln:toolsoftrade:Store-to-Load Conversion]\setlnpref{A}
-\Clnref{A1} fetches \co{p}, but the \qco{if} statement on
-\clnref{A2} also tells the compiler that the developer thinks that
-\co{p} is usually \co{NULL}.\footnote{
-	The \apik{unlikely()} function provides this hint to the compiler,
+\begin{fcvref}[ln:toolsoftrade:Store-to-Load Conversion]
+\setlnpref{A}
+\Clnref{A1}获取 \co{p}，但\clnref{A2}上的 \qco{if} 语句
+也告诉编译器开发者认为 \co{p} 通常是 \co{NULL}。\footnote{
+	\apik{unlikely()} 函数向编译器提供此提示，
+	不同的编译器提供不同的 \co{unlikely()} 实现方式。\\
+The \apik{unlikely()} function provides this hint to the compiler,
 	and different compilers provide different ways of implementing
 	\co{unlikely()}.}
+\clnref{A4}上的 \apik{barrier()} 语句强制编译器忘记 \co{p} 的值，
+但可以想象一个（可能有 bug 的）编译器选择记住该提示——
+或通过剖析引导优化获得替代提示。
+这样做可能使编译器意识到\clnref{A5}通常是一个
+开销很大的空操作。
+
+\setlnpref{A}
+\Clnref{A1} fetches \co{p}, but the \qco{if} statement on
+\clnref{A2} also tells the compiler that the developer thinks that
+\co{p} is usually \co{NULL}.
 The \apik{barrier()} statement on \clnref{A4} forces the compiler to forget
 the value of \co{p}, but one could imagine a (perhaps buggy) compiler
 choosing to remember the hint---or getting a replacement hint via
 profile-guided optimization.
 Doing so could cause the compiler to realize that \clnref{A5} is often an
 expensive no-op.
+
+\setlnpref{B}
+这样的编译器可能因此用一个检查来保护 \co{NULL} 的存储，
+如\clnrefrange{B5}{B6}所示。
+虽然这种转换通常是可取的，但如果实际存储对于排序是必需的，
+就可能出现问题。
+例如，如果 \co{do_something_with()} 中包含一个写内存屏障
+（Linux 内核的 \apik{smp_wmb()}），它会对存储排序，
+但不会对检查时的加载排序。
+这种情况可能建议使用 \apik{smp_store_release()}
+而非 \apik{smp_wmb()}。
+\setlnpref{C}
+或者，可以使用 \co{READ_ONCE()} 和 \co{WRITE_ONCE()}，
+并结合假定的 \co{smp_wmb()}，如\clnref{C1,C4}所示。
 
 \setlnpref{B}
 Such a compiler might therefore guard the store of \co{NULL}
@@ -2252,22 +3534,36 @@ Or alternatively, use of \co{READ_ONCE()} and \co{WRITE_ONCE()} combined
 with the assumed \co{smp_wmb()}, as shown on \clnref{C1,C4}.
 \end{fcvref}
 
-\QuickQuiz{
-\begin{fcvref}[ln:toolsoftrade:Store-to-Load Conversion]
-	\setlnpref{C}
+\QuickQuiz{\begin{fcvref}[ln:toolsoftrade:Store-to-Load Conversion]
+\setlnpref{C}
+	但\clnref{C2}上的 \co{if} 语句不是提供了一种控制依赖，
+	使 \co{smp_wmb} 变得不必要吗？
+
+\setlnpref{C}
 	But doesn't the \co{if} statement on \clnref{C2} provide a control
 	dependency that makes the \co{smp_wmb} unnecessary?
 \end{fcvref}
-}\QuickQuizAnswer{
-	No, and for two reasons.
+}\QuickQuizAnswer{不，原因有两个。
+
+No, and for two reasons.
 
 \begin{fcvref}[ln:toolsoftrade:Store-to-Load Conversion]
-	\setlnpref{C}
+\setlnpref{C}
+	首先，在 Linux 内核内存模型中，控制依赖不会延伸到
+	\clnref{C3}上 \co{if} 的末尾之外，因此不会延伸到\clnref{C4}的存储。
+
+\setlnpref{C}
 	First, in the Linux-kernel memory model, the control dependency
 	does not extend beyond the end of the \co{if} on \clnref{C3}, and
 	thus does not extend to the store on \clnref{C4}.
 
-	Second, even if the control dependency did somehow extend to
+其次，即使控制依赖以某种方式延伸到了\clnref{C4}
+	（也许是因为\clnref{C4}被移到了 \co{if} 语句的语句体内），
+	该依赖也只会对\clnref{C1}的加载与\clnref{C4}的存储进行排序。
+	它\emph{不会}对假定的 \co{smp_wmb()} 之前、
+	\co{do_something_with()} 中的任何存储进行排序。
+
+Second, even if the control dependency did somehow extend to
 	\clnref{C4} (perhaps due to \clnref{C4} being moved into the body of the
 	\co{if} statement), that dependency would order the load on
 	line~C1 with the store on \clnref{C4}.
@@ -2275,14 +3571,30 @@ with the assumed \co{smp_wmb()}, as shown on \clnref{C1,C4}.
 	\co{smp_wmb()} in \co{do_something_with()}.
 \end{fcvref}
 
-	So there is a control dependency, but it does not extend far
+所以，确实存在控制依赖，但它延伸得不够远，
+	而且它也可能无法对那些本应由 \co{smp_wmb()} 排序的先前写入进行排序。
+
+So there is a control dependency, but it does not extend far
 	enough and it also might not order the prior writes that the
 	\co{smp_wmb()} would order.
 
-	Please be careful out there!!!
-}\QuickQuizEnd
+出门在外请务必小心！！！
 
-\item[Dead-code elimination] can occur when the compiler notices that
+Please be careful out there!!!
+}\QuickQuizEnd
+\item[死代码消除（Dead-code elimination）]
+当编译器注意到来自加载的值
+从未被使用，或一个变量被存储但从未被加载时，就可能发生。
+这当然可能消除对共享变量的访问，
+进而破坏内存排序原语，
+这可能导致你的并发代码以令人惊讶的方式运行。
+迄今为止的经验表明，这些意外中令人愉快的情况相对较少。
+消除只存储的变量在外部代码通过符号表定位变量的情况下
+特别危险：
+编译器必然不知道此类外部代码的访问，
+因此可能消除外部代码依赖的变量。
+
+can occur when the compiler notices that
 the value from a load is never used, or when a variable is stored to,
 but never loaded from.
 This can of course eliminate an access to a shared variable, which
@@ -2294,8 +3606,14 @@ Elimination of store-only variables is especially dangerous in cases
 where external code locates the variable via symbol tables:
 The compiler is necessarily ignorant of such external-code accesses,
 and might thus eliminate a variable that the external code relies upon.
-
 \end{description}
+
+可靠的并发代码显然需要一种方法来使编译器
+保留对共享内存的重要访问的数量、顺序和类型，
+这是
+\cref{sec:toolsoftrade:A Volatile Solution,%
+sec:toolsoftrade:Assembling the Rest of a Solution}
+接下来要讨论的主题。
 
 Reliable concurrent code clearly needs a way to cause the compiler to
 preserve the number, order, and type of important accesses to shared
@@ -2304,18 +3622,34 @@ memory, a topic taken up by
 sec:toolsoftrade:Assembling the Rest of a Solution},
 which are up next.
 
-\subsubsection{A Volatile Solution}
+\subsubsection{一个 Volatile 解决方案}
 \label{sec:toolsoftrade:A Volatile Solution}
+
+虽然现在 \apic{volatile} 关键字名声不好，但在 C11 和
+C++11~\cite{PeteBecker2011N3242}出现之前，
+它是并行程序员工具箱中不可或缺的工具。
+这引出了 \co{volatile} 到底意味着什么的问题，
+即使是更新版本的标准~\cite{RichardSmith2019N4800}也没有
+过于精确地回答这个问题。\footnote{
+	JF Bastien 在
+	C++~\cite{JFBastien2018DeprecatingVolatile}中
+	详尽地记录了 \co{volatile} 关键字的历史和用例。\\
+JF Bastien thoroughly documented the history and use cases
+	for the \co{volatile} keyword in
+	C++~\cite{JFBastien2018DeprecatingVolatile}.}
+该版本保证"通过 \co{volatile} \co{glvalues} 的访问
+严格按照抽象机器的规则求值"，
+\co{volatile} 访问是副作用，
+它们是四个前进保证指标之一，
+而它们的确切语义是实现定义的。
+也许最清晰的指导来自这个非规范性注释：
 
 Although it is now much maligned, before the advent of C11 and
 C++11~\cite{PeteBecker2011N3242}, the \apic{volatile} keyword was an
 indispensable tool in the parallel programmer's toolbox.
 This raises the question of exactly what \co{volatile} means,
 a question that is not answered with excessive precision even
-by more recent versions of this standard~\cite{RichardSmith2019N4800}.\footnote{
-	JF Bastien thoroughly documented the history and use cases
-	for the \co{volatile} keyword in
-	C++~\cite{JFBastien2018DeprecatingVolatile}.}
+by more recent versions of this standard~\cite{RichardSmith2019N4800}.
 This version guarantees that ``Accesses through \co{volatile}
 \co{glvalues} are evaluated strictly according to the rules of the
 abstract machine'',
@@ -2325,7 +3659,16 @@ and that their exact semantics are implementation-defined.
 Perhaps the clearest guidance is provided by this non-normative note:
 
 \begin{quote}
-	\apic{volatile} is a hint to the implementation to avoid
+\apic{volatile} 是对实现的一个提示，
+	要求避免对该对象进行激进的优化，
+	因为该对象的值可能通过实现无法检测的方式被改变。
+	此外，对于某些实现，\apic{volatile} 可能表示
+	需要特殊的硬件指令来访问该对象。
+	有关详细语义，请参阅 6.8.1。
+	一般来说，\apic{volatile} 的语义在 C++ 中
+	与在 C 中的含义相同。
+
+\apic{volatile} is a hint to the implementation to avoid
 	aggressive optimization involving the object because the value
 	of the object might be changed by means undetectable by an
 	implementation.
@@ -2337,6 +3680,14 @@ Perhaps the clearest guidance is provided by this non-normative note:
 	same in C++ as they are in C.
 \end{quote}
 
+对于编写底层代码的人来说，这段措辞可能令人放心，
+但问题是编译器编写者完全可以忽略非规范性注释。
+并行程序员可以改为安慰自己：编译器编写者
+不想破坏设备驱动（虽然可能要经过与设备驱动开发者的
+几次"坦诚而开放的"讨论之后），
+而设备驱动至少施加了以下
+约束~\cite{PaulEMcKenney2016P0124R6-LKMM}：
+
 This wording might be reassuring to those writing low-level code, except
 for the fact that compiler writers are free to completely ignore
 non-normative notes.
@@ -2347,24 +3698,50 @@ developers), and device drivers impose at least the following
 constraints~\cite{PaulEMcKenney2016P0124R6-LKMM}:
 
 \begin{enumerate}
-\item	Implementations are forbidden from tearing an aligned volatile
-	access when machine instructions of that access's size and type
-	are available.\footnote{
-		Note that this leaves unspecified what to do with 128-bit
+\item
+当该访问大小和类型的机器指令可用时，
+	实现被禁止对对齐的 volatile 访问进行撕裂。\footnote{
+		注意，这没有规定对于具有 128 位 CAS 但没有
+		128 位加载和存储的 CPU 上的 128 位加载和存储
+		应该怎么做。\\
+Note that this leaves unspecified what to do with 128-bit
 		loads and stores on CPUs having 128-bit CAS but not
 		128-bit loads and stores.}
+	并发代码依赖此约束来避免不必要的加载和存储撕裂。
+
+Implementations are forbidden from tearing an aligned volatile
+	access when machine instructions of that access's size and type
+	are available.
 	Concurrent code relies on this constraint to avoid unnecessary
 	load and store tearing.
-\item	Implementations must not assume anything about the semantics of
+\item
+实现不得对 volatile 访问的语义做任何假设，
+	对于返回值的 volatile 访问，也不得对可能返回的
+	值集做任何假设。\footnote{
+		这由上面提到的实现定义语义强烈暗示。\\
+This is strongly implied by the implementation-defined
+		semantics called out above.}
+	并发代码依赖此约束来避免在其他处理器可能正在
+	并发访问相关位置时不适用的优化。
+
+Implementations must not assume anything about the semantics of
 	a volatile access, nor, for any volatile access that returns a
 	value, about the possible set of values that might be
-	returned.\footnote{
-		This is strongly implied by the implementation-defined
-		semantics called out above.}
+	returned.
 	Concurrent code relies on this constraint to avoid optimizations
 	that are inapplicable given that other processors might be
 	concurrently accessing the location in question.
-\item	Aligned machine-sized non-mixed-size volatile accesses interact
+\item
+对齐的机器大小的非混合大小 volatile 访问
+	与前后的 volatile 汇编代码序列自然交互。
+	这是必要的，因为某些设备必须使用
+	volatile MMIO 访问和特殊用途汇编语言指令的
+	组合来访问。
+	并发代码依赖此约束，以便从 volatile 访问和
+	\cref{sec:toolsoftrade:Assembling the Rest of a Solution}
+	中讨论的其他手段的组合中获得所需的排序属性。
+
+Aligned machine-sized non-mixed-size volatile accesses interact
 	naturally with volatile assembly-code sequences before and after.
 	This is necessary because some devices must be accessed using
 	a combination of volatile MMIO accesses and special-purpose
@@ -2375,6 +3752,12 @@ constraints~\cite{PaulEMcKenney2016P0124R6-LKMM}:
 	\cref{sec:toolsoftrade:Assembling the Rest of a Solution}.
 \end{enumerate}
 
+并发代码还依赖前两个约束来避免由于数据竞争引起的
+未定义行为，如果对给定对象的任何访问是非原子或
+非 volatile 的话，假设所有访问都是对齐的且为机器大小。
+混合大小访问到相同位置的语义更加复杂，
+暂且搁置不谈。
+
 Concurrent code also relies on the first two constraints to avoid
 undefined behavior that could result due to data races if any of the
 accesses to a given object was either non-atomic or non-volatile,
@@ -2382,9 +3765,17 @@ assuming that all accesses are aligned and machine-sized.
 The semantics of mixed-size accesses to the same locations are more
 complex, and are left aside for the time being.
 
+那么 \apic{volatile} 相对于前面的例子表现如何？
+
 So how does \apic{volatile} stack up against the earlier examples?
 
 \begin{fcvref}[ln:toolsoftrade:Living Dangerously Early 1990s Style]
+\setlnpref{A}
+在\cref{lst:toolsoftrade:Living Dangerously Early 1990s Style}的
+\clnref{A1}上使用 \apik{READ_ONCE()} 可以避免凭空加载，
+\setlnpref{C}
+结果如\clnrefrange{C1}{C3}所示。
+
 \setlnpref{A}
 Using \apik{READ_ONCE()} on \clnref{A1} of
 \cref{lst:toolsoftrade:Living Dangerously Early 1990s Style}
@@ -2400,9 +3791,13 @@ while (!READ_ONCE(need_to_stop))
 	do_something_quickly();
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Preventing Load Fusing}
+\caption{防止加载融合}
 \label{lst:toolsoftrade:Preventing Load Fusing}
 \end{listing}
+
+如\cref{lst:toolsoftrade:Preventing Load Fusing}所示，
+\apik{READ_ONCE()} 也可以防止
+\cref{lst:toolsoftrade:Finite Load Fusing}中的循环展开。
 
 As shown in
 \cref{lst:toolsoftrade:Preventing Load Fusing},
@@ -2431,9 +3826,18 @@ void work_until_shut_down(void)
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Preventing Store Fusing and Invented Stores}
+\caption{防止存储融合和凭空存储}
 \label{lst:toolsoftrade:Preventing Store Fusing and Invented Stores}
 \end{listing}
+
+\apik{READ_ONCE()} 和 \apik{WRITE_ONCE()} 也可以用于防止
+\cref{lst:toolsoftrade:Fusing Stores}中所示的
+存储融合和凭空存储，
+结果如\cref{lst:toolsoftrade:Preventing Store Fusing and Invented Stores}
+所示。
+然而，这并不能防止代码重排序，这需要
+\cref{sec:toolsoftrade:Assembling the Rest of a Solution}
+中教授的一些额外技巧。
 
 \apik{READ_ONCE()} and \apik{WRITE_ONCE()} can also be used to prevent the
 store fusing and invented stores that were shown in
@@ -2453,13 +3857,27 @@ else
 	do_a_bunch_of_stuff();
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Disinviting an Invented Store}
+\caption{取消招致凭空存储}
 \label{lst:toolsoftrade:Disinviting an Invented Store}
 \end{listing}
+
+最后，\apik{WRITE_ONCE()} 可以用于防止
+\cref{lst:toolsoftrade:Inventing Stores}第~C2 行所示的凭空存储。
 
 Finally, \apik{WRITE_ONCE()} can be used to prevent the store invention
 shown on line~C2 of
 \cref{lst:toolsoftrade:Inventing Stores}.
+
+总结一下，\apic{volatile} 关键字可以在加载和存储是
+机器大小且正确对齐的情况下防止加载撕裂和存储撕裂。
+它还可以防止加载融合、存储融合、凭空加载
+和凭空存储。
+然而，虽然它确实阻止编译器相互重排序 \apic{volatile} 访问，
+但它无法阻止 CPU 重排序这些访问。
+此外，它无法阻止编译器或 CPU 相互重排序
+非 \co{volatile} 访问，或将非 \co{volatile} 访问与
+\co{volatile} 访问重排序。
+防止这些类型的重排序需要下一节描述的技术。
 
 To summarize, the \apic{volatile} keyword can prevent load
 tearing and store tearing in cases where the loads and stores are
@@ -2475,8 +3893,14 @@ reordering non-\co{volatile} accesses with each other or with
 Preventing these types of reordering requires the techniques described
 in the next section.
 
-\subsubsection{Assembling the Rest of a Solution}
+\subsubsection{组装解决方案的其余部分}
 \label{sec:toolsoftrade:Assembling the Rest of a Solution}
+
+额外的排序传统上通过使用汇编语言来提供，
+例如 \GCC\ asm 指令。
+奇怪的是，这些指令实际上不需要包含汇编语言，
+正如\cref{lst:toolsoftrade:Compiler Barrier Primitive (for GCC)}
+所示的 \apik{barrier()} 宏所例证的。
 
 Additional ordering has traditionally been provided by recourse to
 assembly language, for example, \GCC\ asm directives.
@@ -2494,9 +3918,24 @@ while (!need_to_stop) {
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Preventing C Compilers From Fusing Loads}
+\caption{防止 C 编译器融合加载}
 \label{lst:toolsoftrade:Preventing C Compilers From Fusing Loads}
 \end{listing}
+
+在 \apik{barrier()} 宏中，\co{__asm__} 引入了 asm 指令，
+\co{__volatile__} 防止编译器将该 asm 优化掉，
+空字符串指定不生成实际指令，
+最后的 \co{"memory"} 告诉编译器这个什么都不做的 asm
+可以任意改变内存。
+作为回应，编译器将避免将任何内存引用移过 \apik{barrier()} 宏。
+这意味着\cref{lst:toolsoftrade:Finite Load Fusing}
+中所示的破坏实时性的循环展开可以通过添加 \apik{barrier()} 调用来防止，
+如\cref{lst:toolsoftrade:Preventing C Compilers From Fusing Loads}的
+\clnrefr{ln:toolsoftrade:Preventing C Compilers From Fusing Loads:b1,%
+ln:toolsoftrade:Preventing C Compilers From Fusing Loads:b2}
+所示。
+这两行代码防止编译器从任一方向将 \co{need_to_stop} 的加载
+推入或推过 \co{do_something_quickly()}。
 
 In the \apik{barrier()} macro, the \co{__asm__} introduces the asm
 directive, the \co{__volatile__} prevents the compiler from optimizing
@@ -2544,9 +3983,19 @@ void work_until_shut_down(void)
 }
 \end{VerbatimL}
 \end{fcvlabel}
-\caption{Preventing Reordering}
+\caption{防止重排序}
 \label{lst:toolsoftrade:Preventing Reordering}
 \end{listing}
+
+然而，这并不能阻止 CPU 对引用进行重排序。
+在许多情况下，这不是问题，因为硬件只能进行一定程度的重排序。
+然而，在某些情况下（如
+\cref{lst:toolsoftrade:Fusing Stores}）
+必须约束硬件。
+\Cref{lst:toolsoftrade:Preventing Store Fusing and Invented Stores}
+防止了存储融合和凭空存储，
+\cref{lst:toolsoftrade:Preventing Reordering}
+通过添加 \apik{smp_mb()} 进一步防止了剩余的重排序，位于
 
 However, this does nothing to prevent the CPU from reordering the
 references.
@@ -2561,20 +4010,37 @@ prevented store fusing and invention, and
 further prevents the remaining reordering by addition of
 \apik{smp_mb()} on
 \begin{fcvref}[ln:toolsoftrade:Preventing Reordering]
+\clnref{mb1,mb2,mb3,mb4,mb5}。
+
 \clnref{mb1,mb2,mb3,mb4,mb5}.
 \end{fcvref}
+\apik{smp_mb()} 宏类似于
+\cref{lst:toolsoftrade:Compiler Barrier Primitive (for GCC)}中所示的
+\apik{barrier()}，但将空字符串替换为包含完整内存屏障
+指令的字符串，例如 x86 上的 \co{"mfence"} 或 PowerPC 上的 \co{"sync"}。
+
 The \apik{smp_mb()} macro is similar to \apik{barrier()} shown in
 \cref{lst:toolsoftrade:Compiler Barrier Primitive (for GCC)},
 but with the empty string replaced by a string containing the
 instruction for a full memory barrier, for example, \co{"mfence"}
 on x86 or \co{"sync"} on PowerPC.
 
-\QuickQuiz{
-	But aren't full memory barriers very heavyweight?
+\QuickQuiz{但完整的内存屏障不是非常重量级吗？
+	有没有更便宜的方法来强制
+	\cref{lst:toolsoftrade:Preventing Reordering}中
+	所需的排序？
+
+But aren't full memory barriers very heavyweight?
 	Isn't there a cheaper way to enforce the ordering needed in
 	\cref{lst:toolsoftrade:Preventing Reordering}?
-}\QuickQuizAnswer{
-	As is often the case, the answer is ``it depends''.
+}\QuickQuizAnswer{正如通常的情况，答案是"视情况而定"。
+	然而，如果只有两个线程访问 \co{status}
+	和 \co{other_task_ready} 变量，那么
+	\cref{sec:toolsoftrade:Atomic Operations}中讨论的
+	\apik{smp_store_release()} 和 \apik{smp_load_acquire()}
+	函数就足够了。
+
+As is often the case, the answer is ``it depends''.
 	However, if only two threads are accessing the \co{status}
 	and \co{other_task_ready} variables, then the
 	\apik{smp_store_release()} and \apik{smp_load_acquire()}
@@ -2582,6 +4048,13 @@ on x86 or \co{"sync"} on PowerPC.
 	\cref{sec:toolsoftrade:Atomic Operations}
 	will suffice.
 }\QuickQuizEnd
+
+排序也由一些读-修改-写原子操作提供，
+其中一些在\cref{sec:toolsoftrade:Atomic Operations}中介绍。
+在一般情况下，内存排序可能非常微妙，如
+\cref{chp:Advanced Synchronization: Memory Ordering}中所讨论的。
+下一节介绍内存排序的一种替代方案，即
+限制甚至完全避免数据竞争。
 
 Ordering is also provided by some read-modify-write atomic
 operations, some of which are presented in
@@ -2592,15 +4065,31 @@ discussed in
 The next section covers an alternative to memory ordering, namely
 limiting or even entirely avoiding data races.
 
-\subsubsection{Avoiding Data Races}
+\subsubsection{避免数据竞争}
 \label{sec:toolsoftrade:Avoiding Data Races}
 
 \begin{quote}
+"医生，我一想到并发访问共享变量就头疼！"
+
 ``Doctor, it hurts my head when I think about concurrently accessing
 shared variables!''
 
+"那就别并发访问共享变量！！！"
+
 ``Then stop concurrently accessing shared variables!!!''
 \end{quote}
+
+医生的建议似乎没什么用，但避免并发访问共享变量的
+一个经过时间考验的方法是仅在持有特定锁时
+访问这些变量，这将在\cref{chp:Locking}中讨论。
+另一种方法是仅从给定 CPU 或线程访问给定的"共享"变量，
+这将在\cref{chp:Data Ownership}中讨论。
+可以将这两种方法结合起来，例如，给定变量可能仅由
+给定 CPU 或线程在持有特定锁时修改，
+并且可能从该同一 CPU 或线程读取，
+或者从其他 CPU 或线程在持有该同一锁时读取。
+在所有这些情况下，对共享变量的所有访问
+都可以是普通的 C 语言访问。
 
 The doctor's advice might seem unhelpful, but
 one time-tested way to avoid concurrently accessing shared variables
@@ -2617,37 +4106,84 @@ same lock on the other.
 In all of these situations, all accesses to the shared variables may
 be plain C-language accesses.
 
+以下是允许对给定变量的某些访问使用普通加载和存储，
+同时要求对该同一变量的其他访问使用标记
+（如 \apik{READ_ONCE()} 和 \apik{WRITE_ONCE()}）的情况列表：
+
 Here is a list of situations
 allowing plain loads and stores for some accesses to a given variable,
 while requiring markings (such as \apik{READ_ONCE()} and \apik{WRITE_ONCE()})
 for other accesses to that same variable:
 
 \begin{enumerate}
-\item	A shared variable is only modified by a given owning CPU or
+\item
+一个共享变量仅由给定的拥有者 CPU 或线程修改，
+	但被其他 CPU 或线程读取。
+	所有存储必须使用 \apik{WRITE_ONCE()}。
+	拥有者 CPU 或线程可以使用普通加载。
+	其他所有加载必须使用 \apik{READ_ONCE()}。
+
+A shared variable is only modified by a given owning CPU or
 	thread, but is read by other CPUs or threads.
 	All stores must use \apik{WRITE_ONCE()}.
 	The owning CPU or thread may use plain loads.
 	Everything else must use \apik{READ_ONCE()} for loads.
-\item	A shared variable is only modified while holding a given
+\item
+一个共享变量仅在持有给定锁时被修改，
+	但被未持有该锁的代码读取。
+	所有存储必须使用 \apik{WRITE_ONCE()}。
+	持有锁的 CPU 或线程可以使用普通加载。
+	其他所有加载必须使用 \apik{READ_ONCE()}。
+
+A shared variable is only modified while holding a given
 	lock, but is read by code not holding that lock.
 	All stores must use \apik{WRITE_ONCE()}.
 	CPUs or threads holding the lock may use plain loads.
 	Everything else must use \apik{READ_ONCE()} for loads.
-\item	A shared variable is only modified while holding a given
+\item
+一个共享变量仅在给定拥有者 CPU 或线程
+	持有给定锁时被修改，
+	但被其他 CPU 或线程或未持有该锁的代码读取。
+	所有存储必须使用 \apik{WRITE_ONCE()}。
+	拥有者 CPU 或线程可以使用普通加载，
+	任何持有该锁的 CPU 或线程也可以。
+	其他所有加载必须使用 \apik{READ_ONCE()}。
+
+A shared variable is only modified while holding a given
 	lock by a given owning CPU or thread, but is read by other
 	CPUs or threads or by code not holding that lock.
 	All stores must use \apik{WRITE_ONCE()}.
 	The owning CPU or thread may use plain loads, as may any
 	CPU or thread holding the lock.
 	Everything else must use \apik{READ_ONCE()} for loads.
-\item	A shared variable is only accessed by a given CPU or thread
+\item
+一个共享变量仅由给定 CPU 或线程
+	以及在该 CPU 或线程上下文中运行的
+	信号或中断处理程序访问。
+	处理程序可以使用普通加载和存储，
+	阻止处理程序被调用的代码也可以，
+	即已阻塞信号和/或中断的代码。
+	所有其他代码必须使用 \apik{READ_ONCE()} 和 \apik{WRITE_ONCE()}。
+
+A shared variable is only accessed by a given CPU or thread
 	and by a signal or interrupt handler running in that CPU's
 	or thread's context.
 	The handler can use plain loads and stores, as can any code
 	that has prevented the handler from being invoked, that is,
 	code that has blocked signals and/or interrupts.
 	All other code must use \apik{READ_ONCE()} and \apik{WRITE_ONCE()}.
-\item	A shared variable is only accessed by a given CPU or thread
+\item
+一个共享变量仅由给定 CPU 或线程
+	以及在该 CPU 或线程上下文中运行的
+	信号或中断处理程序访问，
+	且处理程序在返回前总是恢复其写入的所有变量的值。
+	处理程序可以使用普通加载和存储，
+	阻止处理程序被调用的代码也可以，
+	即已阻塞信号和/或中断的代码。
+	所有其他代码可以使用普通加载，但必须使用 \apik{WRITE_ONCE()}
+	来防止存储撕裂、存储融合和凭空存储。
+
+A shared variable is only accessed by a given CPU or thread
 	and by a signal or interrupt handler running in that CPU's
 	or thread's context, and the handler always restores the values of any
 	variables that it has written before return.
@@ -2658,11 +4194,18 @@ for other accesses to that same variable:
 	to prevent store tearing, store fusing, and invented stores.
 \end{enumerate}
 
-\QuickQuiz{
-	What needs to happen if an interrupt or signal handler
+\QuickQuiz{如果中断或信号处理程序本身可能被中断，会怎样？
+
+What needs to happen if an interrupt or signal handler
 	might itself be interrupted?
-}\QuickQuizAnswer{
-	Then that interrupt handler must follow the same rules that
+}\QuickQuizAnswer{那么该中断处理程序必须遵循其他被中断代码所遵循的相同规则。
+	只有那些不会被自身中断的处理程序，
+	或不访问与中断处理程序共享的变量的处理程序，
+	才可以安全地使用普通访问，
+	而且即便如此，也只有当这些变量不会被其他 CPU 或线程
+	并发访问时才行。
+
+Then that interrupt handler must follow the same rules that
 	are followed by other interrupted code.
 	Only those handlers that cannot be themselves interrupted
 	or that access no variables shared with an interrupting handler
@@ -2670,6 +4213,14 @@ for other accesses to that same variable:
 	variables cannot be concurrently accessed by some other CPU or
 	thread.
 }\QuickQuizEnd
+
+在大多数其他情况下，对共享变量的加载和存储必须
+分别使用 \apik{READ_ONCE()} 和 \apik{WRITE_ONCE()} 或更强的操作。
+但值得重申的是，\apik{READ_ONCE()} 和 \apik{WRITE_ONCE()}
+除了在编译器内部之外不提供任何排序保证。
+有关此类保证的信息，请参阅上面的
+\cref{sec:toolsoftrade:Assembling the Rest of a Solution}或
+\cref{chp:Advanced Synchronization: Memory Ordering}。
 
 In most other cases, loads from and stores to a shared variable must
 use \apik{READ_ONCE()} and \apik{WRITE_ONCE()} or stronger, respectively.
@@ -2680,11 +4231,21 @@ See the above
 \cref{chp:Advanced Synchronization: Memory Ordering}
 for information on such guarantees.
 
+这些数据竞争避免模式的许多例子在
+\cref{chp:Counting}中展示。
+
 Examples of many of these data-race-avoidance patterns are presented in
 \cref{chp:Counting}.
 
-\subsection{Atomic Operations}
+\subsection{原子操作}
 \label{sec:toolsoftrade:Atomic Operations}
+
+Linux 内核提供了多种 \IXalt{原子}{atomic} 操作，
+但定义在 \apik{atomic_t} 类型上的操作提供了一个良好的起点。
+普通的无撕裂读取和存储分别由
+\apik{atomic_read()} 和 \apik{atomic_set()} 提供。
+\IXalt{获取加载}{Acquire load} 由 \apik{smp_load_acquire()} 提供，
+\IXalt{释放存储}{release store} 由 \apik{smp_store_release()} 提供。
 
 The Linux kernel provides a wide variety of \IX{atomic} operations, but
 those defined on type \apik{atomic_t} provide a good start.
@@ -2692,6 +4253,17 @@ Normal non-tearing reads and stores are provided by
 \apik{atomic_read()} and \apik{atomic_set()}, respectively.
 \IX{Acquire load} is provided by \apik{smp_load_acquire()} and
 \IX{release store} by \apik{smp_store_release()}.
+
+不返回值的 fetch-and-add 操作由
+\apik{atomic_add()}、\apik{atomic_sub()}、\apik{atomic_inc()} 和
+\apik{atomic_dec()} 等提供。
+返回是否到达零的指示的原子递减由
+\apik{atomic_dec_and_test()} 和 \apik{atomic_sub_and_test()} 提供。
+返回新值的原子加法由 \apik{atomic_add_return()} 提供。
+\apik{atomic_add_unless()} 和 \apik{atomic_inc_not_zero()} 提供
+条件原子操作，只有当原子变量的原始值与指定值不同时
+才会执行（例如，这些对于管理\IXalt{引用计数器}{reference count}
+非常方便）。
 
 Non-value-returning fetch-and-add operations are provided by
 \apik{atomic_add()}, \apik{atomic_sub()}, \apik{atomic_inc()}, and
@@ -2706,20 +4278,34 @@ original value of the atomic variable is different than the value
 specified (these are very handy for managing
 \IXalt{reference counters}{reference count}, for example).
 
+原子交换操作由 \apik{atomic_xchg()} 提供，
+著名的\acrmf{cas}操作由 \apik{atomic_cmpxchg()} 提供。
+两者都返回旧值。
+Linux 内核中有许多其他原子 RMW 原语可用，
+请参阅 Linux 内核源码树中的
+\path{Documentation/atomic_t.txt} 文件。\footnote{
+	截至 Linux 内核 v5.11。\\
+As of Linux kernel v5.11.}
+
 An atomic exchange operation is provided by \apik{atomic_xchg()}, and
 the celebrated \acrmf{cas} operation is provided by
 \apik{atomic_cmpxchg()}.
 Both of these return the old value.
 Many additional atomic RMW primitives are available in the Linux kernel,
 see the \path{Documentation/atomic_t.txt} file in the Linux-kernel
-source tree.\footnote{
-	As of Linux kernel v5.11.
-}
+source tree.
+
+本书的 CodeSamples API 密切遵循 Linux 内核的实现。
 
 This book's CodeSamples API closely follows that of the Linux kernel.
 
-\subsection{Per-CPU Variables}
+\subsection{Per-CPU 变量}
 \label{sec:toolsoftrade:Per-CPU Variables}
+
+Linux 内核使用 \apik{DEFINE_PER_CPU()} 来定义 per-CPU 变量，
+\apik{this_cpu_ptr()} 来形成对当前 CPU 的给定 per-CPU 变量实例的引用，
+\apik{per_cpu()} 来访问指定 CPU 的给定 per-CPU 变量实例，
+还有许多其他专用的 per-CPU 操作。
 
 The Linux kernel uses \apik{DEFINE_PER_CPU()} to define a per-CPU variable,
 \apik{this_cpu_ptr()} to form a reference to this CPU's instance of a
@@ -2728,11 +4314,19 @@ instance of a given per-CPU variable, along with many other special-purpose
 per-CPU operations.
 
 \Cref{lst:toolsoftrade:Per-Thread-Variable API}
+展示了本书的每线程变量 API，
+它是仿照 Linux 内核的 per-CPU 变量 API 设计的。
+该 API 提供了全局变量的每线程等价物。
+虽然严格来说该 API 不是必需的，\footnote{
+	你可以改用 \apig{__thread} 或 \apic{_Thread_local}。\\
+You could instead use \apig{__thread} or \apic{_Thread_local}.}
+但它可以为 Linux 内核代码提供良好的用户空间类比。
+
+\Cref{lst:toolsoftrade:Per-Thread-Variable API}
 shows this book's per-thread-variable API, which is patterned
 after the Linux kernel's per-CPU-variable API\@.
 This API provides the per-thread equivalent of global variables.
-Although this API is, strictly speaking, not necessary,\footnote{
-	You could instead use \apig{__thread} or \apic{_Thread_local}.}
+Although this API is, strictly speaking, not necessary,
 it can provide a good userspace analogy to Linux kernel code.
 
 \begin{listing}
@@ -2743,21 +4337,35 @@ per_thread(name, thread)
 __get_thread_var(name)
 init_per_thread(name, v)
 \end{VerbatimL}
-\caption{Per-Thread-Variable API}
+\caption{每线程变量 API}
 \label{lst:toolsoftrade:Per-Thread-Variable API}
 \end{listing}
 
-\QuickQuiz{
-	How could you work around the lack of a per-thread-variable
+\QuickQuiz{在不提供每线程变量 API 的系统上，
+	如何解决这个问题？
+
+How could you work around the lack of a per-thread-variable
 	API on systems that do not provide it?
-}\QuickQuizAnswer{
-	One approach would be to create an array indexed by
+}\QuickQuizAnswer{一种方法是创建一个以 \apipf{smp_thread_id()} 为索引的数组，
+	另一种方法是使用哈希表将 \apipf{smp_thread_id()}
+	映射到数组索引——这实际上就是这组 API 在
+	pthread 环境中所做的。
+
+One approach would be to create an array indexed by
 	\apipf{smp_thread_id()}, and another would be to use a hash
 	table to map from \apipf{smp_thread_id()} to an array
 	index---which is in fact what this
 	set of APIs does in pthread environments.
 
-	Another approach would be for the parent to allocate a structure
+另一种方法是父线程分配一个包含每个所需
+	每线程变量字段的结构，然后在创建线程时
+	将其传递给子线程。
+	然而，这种方法在大型系统中可能带来巨大的软件工程成本。
+	要理解这一点，想象一下如果大型系统中的所有全局变量
+	都必须在单个文件中声明，
+	不管它们是否是 C 静态变量！
+
+Another approach would be for the parent to allocate a structure
 	containing fields for each desired per-thread variable, then
 	pass this to the child during thread creation.
 	However, this approach can impose large software-engineering
@@ -2767,39 +4375,57 @@ init_per_thread(name, v)
 	not they were C static variables!
 }\QuickQuizEnd
 
-\subsubsection{API Members}
+\subsubsection{API 成员}
 
 \begin{description}[style=nextline]
 \item[\tco{DEFINE_PER_THREAD()}]
+\apipf{DEFINE_PER_THREAD()} 原语定义一个每线程变量。
+不幸的是，无法像 Linux 内核的 \apik{DEFINE_PER_CPU()} 原语
+那样提供初始化器，
+但有一个 \apipf{init_per_thread()} 原语允许方便的运行时初始化。
 
 The \apipf{DEFINE_PER_THREAD()} primitive defines a per-thread variable.
 Unfortunately, it is not possible to provide an initializer in the way
 permitted by the Linux kernel's \apik{DEFINE_PER_CPU()} primitive,
 but there is an \apipf{init_per_thread()} primitive that permits easy
 runtime initialization.
-
 \item[\tco{DECLARE_PER_THREAD()}]
+\apipf{DECLARE_PER_THREAD()} 原语是 C 意义上的声明，而非定义。
+因此，\apipf{DECLARE_PER_THREAD()} 原语可以用于访问
+在其他文件中定义的每线程变量。
+
 The \apipf{DECLARE_PER_THREAD()} primitive is a declaration in the C sense,
 as opposed to a definition.
 Thus, a \apipf{DECLARE_PER_THREAD()} primitive may be used to access
 a per-thread variable defined in some other file.
-
 \item[\tco{per_thread()}]
+\apipf{per_thread()} 原语访问指定线程的变量。
+
 The \apipf{per_thread()} primitive accesses the specified thread's variable.
-
 \item[\tco{__get_thread_var()}]
-The \apipf{__get_thread_var()} primitive accesses the current thread's variable.
+\apipf{__get_thread_var()} 原语访问当前线程的变量。
 
+The \apipf{__get_thread_var()} primitive accesses the current thread's variable.
 \item[\tco{init_per_thread()}]
+\apipf{init_per_thread()} 原语将所有线程的指定变量实例
+设置为指定值。
+Linux 内核通过普通的 C 初始化来完成此操作，
+依赖于巧妙使用链接器脚本和在 CPU 上线过程中执行的代码。
+
 The \apipf{init_per_thread()} primitive sets all threads' instances of
 the specified variable to the specified value.
 The Linux kernel accomplishes this via normal C initialization,
 relying in clever use of linker scripts and code executed during
 the CPU-online process.
-
 \end{description}
 
-\subsubsection{Usage Example}
+\subsubsection{使用示例}
+
+假设我们有一个计数器，它被非常频繁地递增，
+但很少被读取。
+正如\cref{sec:count:Statistical Counters}中将阐明的，
+使用每线程变量来实现这样的计数器是有帮助的。
+这样的变量可以如下定义：
 
 Suppose that we have a counter that is incremented very frequently
 but read out quite rarely.
@@ -2812,11 +4438,15 @@ Such a variable can be defined as follows:
 DEFINE_PER_THREAD(int, counter);
 \end{VerbatimU}
 
+计数器必须如下初始化：
+
 The counter must be initialized as follows:
 
 \begin{VerbatimU}
 init_per_thread(counter, 0);
 \end{VerbatimU}
+
+一个线程可以如下递增其计数器实例：
 
 A thread can increment its instance of this counter as follows:
 
@@ -2824,6 +4454,9 @@ A thread can increment its instance of this counter as follows:
 p_counter = &__get_thread_var(counter);
 WRITE_ONCE(*p_counter, *p_counter + 1);
 \end{VerbatimU}
+
+计数器的值就是其所有实例的总和。
+因此可以如下收集计数器值的快照：
 
 The value of the counter is then the sum of its instances.
 A snapshot of the value of the counter can thus be collected
@@ -2834,16 +4467,36 @@ for_each_thread(t)
   sum += READ_ONCE(per_thread(counter, t));
 \end{VerbatimU}
 
+同样，使用其他机制也可以获得类似的效果，
+但每线程变量兼具便利性和高性能，
+这将在\cref{sec:count:Statistical Counters}中更详细地展示。
+
 Again, it is possible to gain a similar effect using other mechanisms,
 but per-thread variables combine convenience and high performance,
 as will be shown in more detail in
 \cref{sec:count:Statistical Counters}.
 
-\QuickQuiz{
-	What do you do if you need a per-thread (not per-CPU!) variable
+\QuickQuiz{如果你需要在 Linux 内核中使用每线程（不是 per-CPU！）
+	变量，该怎么办？
+
+What do you do if you need a per-thread (not per-CPU!) variable
 	in the Linux kernel?
-}\QuickQuizAnswer{
-	First, needing a per-thread variable is less likely than
+}\QuickQuizAnswer{首先，需要每线程变量的可能性比你想象的要小。
+	Per-CPU 变量通常可以完成每线程变量的工作。
+	例如，如果你只需要做加法、按位 AND、按位 OR、交换
+	或比较并交换，那么
+	\co{this_cpu_add()}、
+	\co{this_cpu_add_return()}、
+	\co{this_cpu_and()}、
+	\co{this_cpu_or()}、
+	\co{this_cpu_xchg()}、
+	\co{this_cpu_cmpxchg()} 和
+	\co{this_cpu_cmpxchg_double()}
+	操作将以低开销的方式完成任务，并且相对于上下文切换、
+	中断处理程序和 softirq 处理程序是原子的，
+	但相对于不可屏蔽中断\emph{不是}。
+
+First, needing a per-thread variable is less likely than
 	you might think.
 	Per-CPU variables can often do a per-thread variable's job.
 	For example, if you only need to do addition, bitwise AND,
@@ -2859,7 +4512,16 @@ as will be shown in more detail in
 	with respect to context switches, interrupt handlers, and softirq
 	handlers, but \emph{not} non-maskable interrupts.
 
-	Second, within a preemption-disabled region of code, for
+其次，在禁止抢占的代码区域内（例如，由
+	\co{preempt_disable()} 和 \co{preempt_enable()} 宏包围的区域），
+	当前任务保证继续在当前 CPU 上执行。
+	因此，在这样的区域内，对 per-CPU 变量的任何系列访问
+	相对于上下文切换是原子的，
+	但相对于中断处理程序、softirq 处理程序和不可屏蔽中断不是。
+	但请注意，运行超过几微秒的禁止抢占代码区域
+	不会受到试图构建实时系统的人的欢迎。
+
+Second, within a preemption-disabled region of code, for
 	example, one surrounded by the \co{preempt_disable()} and
 	\co{preempt_enable()} macros, the current task is guaranteed to
 	remain executing on the current CPU\@.
@@ -2871,7 +4533,15 @@ as will be shown in more detail in
 	that runs for more than a few microseconds will not be looked upon
 	with favor by people attempting to construct real-time systems.
 
-	Third, a field added to the \co{task_struct} structure acts
+第三，添加到 \co{task_struct} 结构中的字段
+	充当一组 per-task 变量。
+	然而，有人密切关注该结构的大小，
+	这些人可能会对添加任何字段的必要性提出尖锐的问题。
+	因此，如果你的字段是为仅在某些内核中构建的功能添加的，
+	你绝对应该将新的 \co{task_struct} 字段
+	放在适当的 \co{#ifdef} 下。
+
+Third, a field added to the \co{task_struct} structure acts
 	as set of per-task variables.
 	However, there are those who keep a close eye on the size of
 	this structure, and these people are likely to ask hard
@@ -2881,7 +4551,13 @@ as will be shown in more detail in
 	place your new \co{task_struct} fields under an appropriate
 	\co{#ifdef}.
 
-	Fourth and finally, your per-task variable might instead
+第四，也是最后，你的 per-task 变量可能
+	位于其他结构中，并由已在使用的某种同步机制保护。
+	例如，如果你的代码必须持有给定锁，
+	那么对该存储的访问是否可以由该锁保护？
+	尽管这在列表的末尾，你应该首先而不是最后考虑这种可能性！
+
+Fourth and finally, your per-task variable might instead
 	be located in some other structure and protected by some
 	synchronization mechanism that is already in use.
 	For example, if your code must hold a given lock, can accesses
@@ -2890,12 +4566,32 @@ as will be shown in more detail in
 	you should look into this possibility first, not last!
 }\QuickQuizEnd
 
-\section{The Right Tool for the Job:
-					How to Choose?}
+\section{选择合适的工具}
 \label{sec:toolsoftrade:The Right Tool for the Job: How to Choose?}
 %
-\epigraph{If you get stuck, change your tools; it may free your thinking.}
-	 {Paul Arden, abbreviated}
+\epigraph{如果你陷入困境，换换工具；这可能解放你的思维。\\
+If you get stuck, change your tools; it may free your thinking.}{Paul Arden，缩略版\\
+Paul Arden, abbreviated}
+
+根据经验法则，应该在能胜任的工具中选择最简单的一个。
+如果可以，尽量使用串行编程。
+如果达不到要求，那么使用 shell 脚本来实现并行化。
+如果 shell 脚本的 \co{fork()}/\co{exec()} 开销
+（在 Intel Core Duo 笔记本上最简单的 C 程序大约需要 480 微秒）
+太大，那么使用 C 语言的 \apipx{fork()} 和 \apipx{wait()} 原语。
+如果这些原语的开销（最小的子进程也需要大约 80 微秒）仍然太大，
+那么你可能需要使用 POSIX threading 原语，
+选择合适的加锁和/或原子操作原语。
+如果 POSIX threading 原语的开销（一般低于微秒级）
+仍然太大，那么就需要
+\cref{chp:Deferred Processing}中引入的原语了。
+当然，实际的开销并不只取决于你的硬件，
+更重要的是取决于如何使用这些原语。
+此外，请一定记住，在考虑共享内存多线程执行方案时
+不要忘了进程间通信和消息传递这个选项，
+特别是当你的代码充分利用了
+\cref{chp:Partitioning and Synchronization Design}中
+提出的设计原则时。
 
 As a rough rule of thumb, use the simplest tool that will get the job done.
 If you can, simply program sequentially.
@@ -2919,16 +4615,41 @@ execution, especially when your code makes good use of the design
 principles called out in
 \cref{chp:Partitioning and Synchronization Design}.
 
-\QuickQuiz{
-	Wouldn't the shell normally use \apipx{vfork()} rather than
+\QuickQuiz{shell 通常不是使用 \apipx{vfork()} 而不是 \apipx{fork()} 吗？
+
+Wouldn't the shell normally use \apipx{vfork()} rather than
 	\apipx{fork()}?
-}\QuickQuizAnswer{
-	It might well do that, however, checking is left as an exercise
+}\QuickQuizAnswer{很可能是这样，不过，验证留给读者作为练习。
+	但同时，我希望我们可以同意 \apipx{vfork()}
+	是 \apipx{fork()} 的一个变体，
+	这样我们可以使用 \apipx{fork()} 作为涵盖两者的通用术语。
+
+It might well do that, however, checking is left as an exercise
 	for the reader.
 	But in the meantime, I hope that we can agree that \apipx{vfork()}
 	is a variant of \apipx{fork()}, so that we can use \apipx{fork()}
 	as a generic term covering both.
 }\QuickQuizEnd
+
+由于并发支持是在 C 语言首次用于构建并发系统几十年之后
+才被添加到 C 标准中的，因此有多种方式并发访问共享变量。
+在其他条件相同的情况下，
+\cref{sec:toolsoftrade:Atomic Operations (C11)}中描述的
+C11 标准操作应该是你的首选。
+如果你需要对给定共享变量同时使用\IXalt{普通访问}{plain accesses}和
+原子方式访问，那么
+\cref{sec:toolsoftrade:Atomic Operations (Modern gcc)}中描述的
+现代 \GCC\ 原子可能很适合你。
+如果你在使用经典 \GCC\ \co{__sync} API 的旧代码库上工作，
+那么你应该查看
+\cref{sec:toolsoftrade:Atomic Operations (gcc Classic)}
+以及相关的 \GCC\ 文档。
+如果你在 Linux 内核或类似的代码库上工作，
+该代码库将 \apic{volatile} 关键字与内联汇编结合使用，
+或者如果你需要依赖关系来提供排序，请查看
+\cref{sec:toolsoftrade:Accessing Shared Variables}
+以及\cref{chp:Advanced Synchronization: Memory Ordering}
+中的材料。
 
 Because concurrency was added to the C standard several decades after
 the C language was first used to build concurrent systems, there are
@@ -2950,6 +4671,16 @@ or if you need dependencies to provide ordering, look at the material
 presented in \cref{sec:toolsoftrade:Accessing Shared Variables}
 as well as that in
 \cref{chp:Advanced Synchronization: Memory Ordering}.
+
+无论你采用哪种方法，请记住随意修改多线程代码
+是一个极其糟糕的主意，尤其是共享内存并行系统
+会利用你自己的傲慢和自以为是的聪明来对付你：
+你越傲慢、越觉得自己聪明，
+就越会在意识到自己陷入麻烦之前给自己挖一个越深的
+坑~\cite{DeadlockEmpire2016}。
+因此，明智的开发者会以深深的谦虚态度来对待底层并发。
+做正确的设计和选择正确的原语同样非常重要，
+后续章节将详细讨论这些问题。
 
 Whatever approach you take, please keep in mind that randomly hacking
 multi-threaded code is a spectacularly bad idea, especially given that

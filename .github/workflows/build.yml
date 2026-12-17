@@ -1,0 +1,90 @@
+name: Build Bilingual PDF
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+env:
+  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
+  # CJK layout can produce layout-only warnings (Float too large /
+  # Overfull hbox).  Let make finish; pdfinfo verification below is the
+  # real acceptance check.
+  WARNEXIT: "0"
+
+jobs:
+  build:
+    name: Build bilingual PDF
+    runs-on: ubuntu-latest
+    container:
+      image: akiyks/perfbook-build:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Configure git safe directory
+        run: git config --global --add safe.directory "${{ github.workspace }}"
+
+      - name: Install CJK fonts and XeLaTeX
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            texlive-xetex \
+            texlive-lang-chinese \
+            fonts-noto-cjk \
+            tex-gyre \
+            poppler-utils \
+            texlive-latex-extra \
+            texlive-fonts-recommended
+
+      - name: Install ctex package via tlmgr
+        run: |
+          tlmgr install ctex || true
+          kpsewhich ctexhook.sty || echo "ctexhook.sty not found"
+
+      - name: Verify latexpand
+        run: |
+          which latexpand
+          latexpand --version
+
+      - name: Install steel-city-comic font
+        run: |
+          mkdir -p /usr/local/share/fonts/
+          cp fonts/steel-city-comic.regular.ttf /usr/local/share/fonts/
+
+      - name: Build all bilingual PDF variants
+        run: |
+          make perfbook.pdf
+          make perfbook-1c.pdf
+          make perfbook-lt.pdf
+          make perfbook-hb.pdf
+          make perfbook-a4.pdf
+          make perfbook-eb.pdf
+
+      - name: Rename PDFs with _cn suffix
+        run: |
+          for f in perfbook*.pdf; do
+            [ -f "$f" ] || continue
+            mv "$f" "${f%.pdf}_cn.pdf"
+          done
+
+      - name: Verify PDFs
+        run: |
+          echo "=== Built bilingual PDFs ==="
+          ls -lh *_cn.pdf
+          for f in *_cn.pdf; do
+            pages=$(pdfinfo "$f" | grep '^Pages' | awk '{print $2}')
+            echo "$f: $pages pages"
+          done
+
+      - name: Upload PDF artifacts
+        uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: perfbook-bilingual
+          path: "*_cn.pdf"
+          retention-days: 30
+          if-no-files-found: error

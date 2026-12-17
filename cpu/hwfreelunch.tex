@@ -2,14 +2,24 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\section{Hardware Free Lunch?}
+\section{硬件的免费午餐？}
 \label{sec:cpu:Hardware Free Lunch?}
 %
-\epigraph{The great trouble today is that there are too many people looking
+\epigraph{当今最大的问题是有太多人在寻找别人来为自己做些什么。
+	  大多数问题的解决之道在于每个人为自己做些什么。\\
+The great trouble today is that there are too many people looking
 	  for someone else to do something for them.
 	  The solution to most of our troubles is to be found in everyone
-	  doing something for themselves.}
-	 {Henry Ford, updated}
+	  doing something for themselves.}{Henry Ford，改编\\
+Henry Ford, updated}
+
+过去几十年间，并发性受到如此多关注的主要原因是
+\IXaltr{Moore's-Law}{Moore's Law}驱动的单线程性能每\emph{周}提升8\pct
+的时代已经结束（即``免费午餐''~\cite{HerbSutter2008EffectiveConcurrency}已经结束），
+如\cref{fig:intro:Clock-Frequency Trend for Intel CPUs}
+（第~\cpageref{fig:intro:Clock-Frequency Trend for Intel CPUs}页）所示。
+本节简要介绍硬件设计师可能采用的一些办法，
+这些办法可以带来某种形式上的``免费午餐''。
 
 The major reason that concurrency has been receiving so much focus
 over the past couple of decades is the end of 8\pct-per-\emph{week}
@@ -21,6 +31,14 @@ as shown in
 This section briefly surveys a few ways that hardware designers
 might bring back the ``free lunch''.
 
+然而，前一节展示了利用并发性所面临的一些重大硬件障碍。
+其中对硬件设计师来说最严重的一个限制莫过于有限的光速，
+它被限制在每纳秒约30厘米。
+令人难忘的\ppl{Grace}{Hopper}的粉丝可能更喜欢
+粗略而实用的``每纳秒一英尺''说法，
+而熟悉纸张尺寸的人则可能主张
+每纳秒一张A4纸或一张8~1/2x11纸的高度。
+
 However, the preceding section presented some substantial hardware
 obstacles to exploiting concurrency.
 One severe physical limitation that hardware designers face is the finite
@@ -29,6 +47,16 @@ Fans of the inimitable \ppl{Grace}{Hopper} might prefer a rough and
 ready one foot per nanosecond, while those well-versed in paper sizes
 might advocate for the height of either an A4 or an 8~1/2x11 sheet of
 paper per nanosecond.
+
+更糟糕的是，如\cref{fig:cpu:System Hardware Architecture}
+（第~\cpageref{fig:cpu:System Hardware Architecture}页）所述，
+计算机系统使用请求-响应交互，因此其速度不是受光速限制，
+而是受光速的一半限制。
+此外，CPU时钟频率通常远高于1\,GHz，
+这意味着这些时钟的周期比一纳秒短不少。
+例如，在1.8\,GHz的时钟周期内，光只能完成约8厘米的往返。
+在5\,GHz时钟下，这个距离降至约3厘米。
+这两个距离对于一个现代计算机系统的尺寸来说，还是太小了点。
 
 Worse yet, as noted in
 \cref{fig:cpu:System Hardware Architecture} on
@@ -43,6 +71,21 @@ during the duration of a 1.8\,GHz clock period.
 This distance drops to about 3~centimeters given a 5\,GHz clock.
 Both of these distances are relatively small compared to the size
 of modern computer systems.
+
+更糟糕的是，计算机系统并非通过真空中的光通信，
+而是通过固体中的电波通信。
+电波在铜中的传播速度约为真空中光速的30\pct，
+在硅晶体管中约为真空中光速的3\pct。
+此外，常见的时钟逻辑结构运行得更慢。例如，
+一次内存引用可能需要等待本地缓存查找完成后才能将请求传递给系统的其余部分。
+此外，系统具有多个时钟域，其中CPU的运行速度比内存系统快得多，
+而要把信号从一个时钟域可靠地传到另一个时钟域，
+需要慢时钟域的三个时钟周期。
+此外，将电信号从一个硅裸片传输到另一个
+（例如，在一对CPU插槽之间，或在给定CPU与主存之间通信）
+需要相对低速且高功耗的驱动器。
+最后，正如在\cref{sec:count:Why Isn't Concurrent Counting Trivial?}中
+将看到的那样，如果通信涉及的不止一对CPU，则还需要额外的往返。
 
 To make matters even worse, computer systems communicate not via light
 in a vacuum, but rather via electric waves through solids.
@@ -65,15 +108,28 @@ Finally, as will be see in
 if the communication involves more than just one pair of
 CPUs, additional trips are required.
 
-\QuickQuiz{
-	But individual electrons don't move anywhere near that fast,
+\QuickQuiz{但单个电子的移动速度远没有那么快，即使在导体中也是如此！
+	在半导体电压水平下，导体中电子的漂移速度仅为每秒
+	约一\emph{毫米}。
+	这是怎么回事？
+
+But individual electrons don't move anywhere near that fast,
 	even in conductors!!!
 	The electron drift velocity in a conductor under semiconductor
 	voltage levels is on the order of only one \emph{millimeter}
 	per second.
 	What gives???
-}\QuickQuizAnswer{
-	Electron drift velocity tracks the long-term movement of individual
+}\QuickQuizAnswer{电子漂移速度追踪的是单个电子的长期运动。
+	事实上，单个电子的运动相当随机，
+	因此它们的瞬时速度很高，
+	但从长期来看，它们并没有移动多远。
+	在这一点上，电子类似于长途通勤者，
+	他们可能大部分时间以全高速公路速度行驶，
+	但从长期来看却哪里也没去。
+	这些通勤者的速度可能是每小时70英里（每小时113公里），
+	但他们相对于地球表面的长期漂移速度是零。
+
+Electron drift velocity tracks the long-term movement of individual
 	electrons.
 	It turns out that individual electrons bounce around quite
 	randomly, so that their instantaneous speed is very high, but
@@ -85,7 +141,13 @@ CPUs, additional trips are required.
 	(113 kilometers per hour), but their long-term drift velocity
 	relative to the planet's surface is zero.
 
-	Therefore, we should pay attention not to the electrons'
+因此，我们应该关注的不是电子的漂移速度，
+	而是它们的瞬时速度。
+	然而，即使是它们的瞬时速度也远不及光速的很大一部分。
+	尽管如此，导体中电波的实测速度\emph{确实}是光速的相当大一部分，
+	所以我们手头仍有一个谜。
+
+Therefore, we should pay attention not to the electrons'
 	drift velocity, but to their instantaneous velocities.
 	However, even their instantaneous velocities are nowhere near
 	a significant fraction of the speed of light.
@@ -93,7 +155,14 @@ CPUs, additional trips are required.
 	in conductors \emph{is} a substantial fraction of the
 	speed of light, so we still have a mystery on our hands.
 
-	The other trick is that electrons interact with each other at
+另一个诀窍是，电子之间在相当大的距离上
+	（至少从原子的角度来看）相互作用，
+	这要归功于它们的负电荷。
+	这种相互作用由光子承载，而光子\emph{确实}以光速运动。
+	所以即使在电学中的电子那里，
+	大部分高速工作也是由光子完成的。
+
+The other trick is that electrons interact with each other at
 	significant distances (from an atomic perspective, anyway),
 	courtesy of their negative charge.
 	This interaction is carried out by photons, which \emph{do}
@@ -101,23 +170,47 @@ CPUs, additional trips are required.
 	So even with electricity's electrons, it is photons
 	doing most of the fast footwork.
 
-	Extending the commuter analogy, a driver might use a smartphone
+推广通勤者的类比，一个司机可能使用智能手机
+	通知其他司机有关事故或拥堵的情况，
+	从而使交通流量的变化传播速度远快于
+	单个汽车的瞬时速度。
+	总结电学与交通流的类比：
+
+Extending the commuter analogy, a driver might use a smartphone
 	to inform other drivers of an accident or congestion, thus
 	allowing a change in traffic flow to propagate much faster
 	than the instantaneous velocity of the individual cars.
 	Summarizing the analogy between electricity and traffic flow:
 
-	\begin{enumerate}
-	\item	The (very low) drift velocity of an electron is similar
+\begin{enumerate}
+	\item
+电子的（非常低的）漂移速度类似于通勤者的长期速度，
+		两者都非常接近于零。
+
+The (very low) drift velocity of an electron is similar
 		to the long-term velocity of a commuter, both being
 		very nearly zero.
-	\item	The (still rather low) instantaneous velocity of
+\item
+电子的（仍然相当低的）瞬时速度类似于
+		交通中汽车的瞬时速度。
+		两者都远高于漂移速度，
+		但与变化传播速度相比仍然很小。
+
+The (still rather low) instantaneous velocity of
 		an electron is similar to the instantaneous velocity
 		of a car in traffic.
 		Both are much higher than the drift velocity, but
 		quite small compared to the rate at which changes
 		propagate.
-	\item	The (much higher) propagation velocity of an electric
+\item
+电波的（高得多的）传播速度主要是由于光子
+		在电子之间传递电磁力。
+		同样，由于司机之间的通信，
+		交通模式可以相当快地改变。
+		当然，这对已经堵在路上的司机不一定有多大帮助，
+		就像对已经聚集在某个电容器中的电子一样。
+
+The (much higher) propagation velocity of an electric
 		wave is primarily due to photons transmitting
 		electromagnetic force among the electrons.
 		Similarly, traffic patterns can change quite quickly
@@ -125,18 +218,42 @@ CPUs, additional trips are required.
 		Not that this is necessarily of much help to the
 		drivers already stuck in traffic, any more than it
 		is to the electrons already pooled in a given capacitor.
-	\end{enumerate}
+\end{enumerate}
 
-	To fully understand this topic, study electrodynamics.
+要完全理解这个主题，请学习电动力学。
+
+To fully understand this topic, study electrodynamics.
 }\QuickQuizEnd
+
+事实上，据说Stephen Hawking曾声称
+半导体制造商只有两个基本问题~\cite{BryanGardiner2007}：
 
 In fact, Stephen Hawking is said to have claimed that semiconductor
 manufacturers have but two fundamental problems~\cite{BryanGardiner2007}:
 \begin{enumerate*}[(1)]
-\item The finite speed of light~\cite{OleRoemer1671SpeedOfLight} and
-\item The atomic nature of matter~\cite{JeanBaptistePerrin1923AtomSize}.
+\item 有限的光速~\cite{OleRoemer1671SpeedOfLight}，以及\quad The finite speed of light~\cite{OleRoemer1671SpeedOfLight} and
+\item 物质的原子性质~\cite{JeanBaptistePerrin1923AtomSize}。\quad The atomic nature of matter~\cite{JeanBaptistePerrin1923AtomSize}.
 \end{enumerate*}
+没错，光太慢而原子太大！
+
 That is right, light is too slow and atoms are too big!!!
+
+硬件设计者还对单线程代码的执行进行了大量优化，
+如\cref{sec:memorder:Why Hardware Misordering?}所述，
+尤其如\cref{fig:memorder:Intel Core 2 Architecture}所示。
+然而，这些优化并非没有代价。
+事实上，许多此类优化增加了中断开销，
+如\cref{sec:cpu:Interrupts}所述，
+同时还增加了上下文切换和特权切换开销，
+例如，由于在用户和内核特权级别之间切换而导致的系统调用开销。\footnote{
+	这就是为什么一些实时和安全关键应用使用简单而缓慢的未优化硬件：
+	这样做可以减少中断、上下文切换和特权切换开销，
+	而且减少的幅度足以抵消未优化硬件本身的劣势。\\
+Which is why some real-time and safety-critical applications
+	use simple and slow unoptimized hardware:
+	Doing so can reduce interrupt, context-switch, and
+	privilege-switch overheads by more than enough to offset the
+	otherwise unoptimized hardware.}
 
 Hardware designers have also heavily optimized execution of
 single-threaded code, as discussed in
@@ -150,34 +267,60 @@ described in
 and also increase context-switch and privilege-switch overheads, for
 example, system-call overhead due to switching between user and kernel
 privilege
-levels.\footnote{
-	Which is why some real-time and safety-critical applications
-	use simple and slow unoptimized hardware:
-	Doing so can reduce interrupt, context-switch, and
-	privilege-switch overheads by more than enough to offset the
-	otherwise unoptimized hardware.}
+levels.
+
+尽管如此，仍有一些技术（包括硬件和软件）可能有助于改善现状：
 
 There are nevertheless some technologies (both hardware and software)
 that might help improve matters:
 
 \begin{enumerate}
-\item	Novel materials and processes,
-\item	Substituting light for electricity,
-\item	3D integration,
-\item	Special-purpose accelerators, and
-\item	Existing parallel software.
+\item
+新型材料和工艺，
+
+Novel materials and processes,
+\item
+用光代替电，
+
+Substituting light for electricity,
+\item
+3D集成，
+
+3D integration,
+\item
+专用加速器，以及
+
+Special-purpose accelerators, and
+\item
+现有的并行软件。
+
+Existing parallel software.
 \end{enumerate}
+
+以下各节分别介绍上述每一项。
 
 Each of these is described in one of the following sections.
 
-\subsection{Novel Materials and Processes}
+\subsection{新型材料和工艺}
 \label{sec:cpu:Novel Materials and Processes}
+
+半导体制造商很有可能已经逼近了有限光速和
+非零原子尺寸所隐含的极限。
+然而，仍有一些研究和开发方向致力于绕过这些基本物理定律。
 
 It is possible that Stephen Hawking is right, and that semiconductor
 manufacturers are approaching the limits implied by the finite speed of
 light and the non-zero sizes of atoms.
 However, there are a few avenues of research and development focused on
 working around these fundamental laws of physics.
+
+其中一个规避物质原子性质的办法是一种称为``高K介电''的材料，
+这种材料允许较大的器件模拟不可行的微小器件的电学特性。
+这些材料存在一些严峻的制造困难，
+但仍然可能有助于将前沿推得更远一些。
+另一种比较奇特的变通方法是在单个电子中存储多个比特，
+利用给定电子可以存在于多个能量级别的事实。
+这种特定方法能否在量产半导体器件中稳定工作还有待观察。
 
 One workaround for the atomic nature of matter are so-called
 ``high-K dielectric'' materials, which allow larger devices to mimic the
@@ -189,6 +332,16 @@ relying on the fact that a given electron can exist at a number of
 energy levels.
 It remains to be seen if this particular approach can be made to work
 reliably in production semiconductor devices.
+
+另一种提出的变通方法是``量子点''方法，
+它允许更小的器件尺寸，但仍处于研究阶段。
+还有一种提出的变通方法是用真空代替传统晶体管底部的原子，
+从而得到真空间隙晶体管~\cite{JinWooHan2014VacuumGapTransistor}。
+好消息是，在这些晶体管的尺度上，地球大气层实际上就是真空。
+此外，对于我们这些还记得电子管曾是最主要的有源电子器件的人来说，
+这些器件还具有很大的怀旧价值。
+然而，更糟糕的消息是，这些器件目前可靠性和寿命较低，
+因为其极其强烈的电场会降解电极。
 
 Another proposed workaround is the ``quantum dot'' approach that
 allows much smaller device sizes, but which is still in the research
@@ -205,6 +358,12 @@ However, the much-less-good news is that these devices currently have low
 reliability and short lifetime because their extremely intense electric
 fields degrade their electrodes.
 
+一个挑战是，许多最近的硬件器件级突破
+需要非常精确地控制哪个原子放在
+哪里~\cite{MichaelJKelly2017DeviceLevel}。
+因此，找到在芯片上数十亿个器件中逐个放置原子的好方法的人，
+即使别无所获，至少也能获得最出色的吹牛资本！
+
 One challenge of hardware-device-level breakthroughs is their need for
 very tight control of which atoms are placed
 where~\cite{MichaelJKelly2017DeviceLevel}.
@@ -212,8 +371,18 @@ It therefore seems likely that whoever finds a good way to hand-place
 atoms on each of the billions of devices on a chip will have most
 excellent bragging rights, if nothing else!
 
-\subsection{Light, Not Electrons}
+\subsection{光，而非电子}
 \label{sec:cpu:Light; Not Electrons}
+
+虽然真空中的光速会是一个很难逾越的限制，但事实是，
+半导体器件实际上受限于固体中慢得多的电波。
+电波在铜中的传播速度比在硅中大约快一个数量级，
+因此在硅器件上增加铜连接的使用可以提高性能，
+而且很有可能进一步的进展将让电传播速度更加接近真空中的实际光速。
+此外，已经有一些实验使用微型光纤作为芯片内部和芯片之间的传输通道，
+因为在玻璃中光速能达到真空光速的60\pct 甚至更多。
+这种方法存在的一个问题是电波与光之间相互转换的效率低下，
+会产生功耗和散热问题。
 
 Although the speed of light in a vacuum would be a hard limit, the fact
 is that semiconductor devices are instead limited by the much slower
@@ -230,12 +399,19 @@ One obstacle to such optical fibers is inefficiencies in converting
 between electric waves and light and vice versa, resulting in both
 power-consumption and heat-dissipation problems.
 
+不仅如此，在物理学领域没有突破性进展的情况下，
+数据流传输速度的任何指数增长都将受到真空光速的严格限制。
+
 That said, absent some fundamental advances in the field of physics,
 any exponential increases in the speed of data flow
 will be sharply limited by the actual speed of light in a vacuum.
 
-\subsection{3D Integration}
+\subsection{3D集成}
 \label{sec:cpu:3D Integration}
+
+三维集成（3DI）是将非常薄的硅芯片垂直堆叠粘合在一起的工艺。
+这项工艺带来了一些潜在的好处，但也带来了
+重大的制造挑战~\cite{JohnKnickerbocker2008:3DI}。
 
 3-dimensional integration (3DI) is the practice of bonding
 very thin silicon dies to each other in a vertical stack.
@@ -245,9 +421,17 @@ significant fabrication challenges~\cite{JohnKnickerbocker2008:3DI}.
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{cpu/3DI}}
-\caption{Latency Benefit of 3D Integration}
+\caption{3D集成的延迟优势}
 \label{fig:cpu:Latency Benefit of 3D Integration}
 \end{figure}
+
+也许3DI所带来的最大好处是降低了系统的路径长度，
+如\cref{fig:cpu:Latency Benefit of 3D Integration}所示。
+一个3厘米的硅芯片可以被四块重叠的1.5厘米芯片替代，
+要知道每一层都非常薄。
+不仅如此，如果能小心地设计和加工，
+长的水平方向电连接（既慢又耗电）可以被短的垂直方向电连接所取代，
+后者既更快又更节能。
 
 Perhaps the most important benefit of 3DI is decreased path length through
 the system, as shown in
@@ -260,7 +444,20 @@ long horizontal electrical connections (which are both slow and
 power hungry) can be replaced by short vertical electrical connections,
 which are both faster and more power efficient.
 
+如果你不能让光跑得更快，就把你的器件做得更小！
+
 If you cannot make light go faster, make your devices smaller!
+
+不过，时钟逻辑结构级别造成的延迟是无法通过3D集成来降低的，
+并且诸如生产、测试、供电和散热等3D集成中的重大问题
+必须得到解决才有望产品化。
+散热问题可能需要用基于金刚石的半导体来解决，
+金刚石是热的良好导体，但却是电的绝缘体。
+据说生长大尺寸的单晶金刚石仍然很困难，
+更别说将金刚石切割成晶圆了。
+不仅如此，上述这些技术看起来不大可能像某些人习惯的那样让性能出现指数级增长。
+不过，它们可能是通往已故Jim Gray所说的
+``冒烟的毛茸茸的高尔夫球''~\cite{JimGray2002SmokingHairyGolfBalls}道路上的必要步骤。
 
 However, delays due to levels of clocked logic will not be decreased
 by 3D integration, and significant manufacturing, testing, power-supply,
@@ -279,19 +476,35 @@ That said, they may be necessary steps on the path to the late Jim Gray's
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{cpu/High_Bandwidth_Memory_schematic}}
-\caption{Example 3D Integration}
+\caption{3D集成示例}
 \ContributedBy{fig:cpu:Example 3D Integration}{Shmuel Csaba Otto Traian, CCSA4.0}
 \end{figure}
 
-In the meantime, ca.\@ 2020 advances in chiplet\footnote{
+与此同时，大约2020年，chiplet\footnote{
 	\url{https://en.wikipedia.org/wiki/Chiplet}}
+技术的进步在这个方向上取得了重大进展，
+如\cref{fig:cpu:Example 3D Integration}所示。
+一些研究人员正在更进一步，在单个芯片内堆叠
+晶体管~\cite{SamuelKMoore2020StackedCMOS,MarkoRadosavljevic2022StackedCMOS}。
+
+In the meantime, ca.\@ 2020 advances in chiplet
 technology have made serious progress in this direction, as depicted in
 \cref{fig:cpu:Example 3D Integration}.
 Some researchers are taking this further, stacking transistors within
 a single chip~\cite{SamuelKMoore2020StackedCMOS,MarkoRadosavljevic2022StackedCMOS}.
 
-\subsection{Special-Purpose Accelerators}
+\subsection{专用加速器}
 \label{sec:cpu:Special-Purpose Accelerators}
+
+用通用CPU来处理某个专门问题，通常会将大量的时间和能源消耗
+在和问题无关的地方。
+例如，当对一对向量进行点积操作时，通用CPU一般会使用一个循环
+（通常已展开）和一个循环计数器。
+对指令解码、递增循环计数器、测试计数器以及跳转回循环顶部，
+从某种意义上来说都是无用功：
+真正的目标是计算两个向量对应元素的乘积。
+因此，在硬件上设计一个专用于向量乘法的部件
+可以让这项工作完成得既快速又节能。
 
 A general-purpose CPU working on a specialized problem is often spending
 significant time and energy doing work that is only tangentially related
@@ -308,11 +521,30 @@ Therefore, a specialized piece of hardware designed specifically to
 multiply vectors could get the job done more quickly and with less
 energy consumed.
 
+这就是在许多商用微处理器上出现向量指令的原因。
+这些指令可以同时操作多个数据，
+能让点积计算减少指令解码和循环开销的消耗。
+
 This is in fact the motivation for the vector instructions present in
 many commodity microprocessors.
 Because these instructions operate on multiple data items simultaneously,
 they would permit a dot product to be computed with less instruction-decode
 and loop overhead.
+
+类似地，专用硬件可以更有效地进行加密/解密、
+压缩/解压缩、编码/解码等许多任务。
+不过不幸的是，这种效率提升并非免费的。
+包含专用硬件的计算机系统将需要更多的晶体管，
+即使在不用时也会带来能源消耗。
+软件也必须进行修改以利用专用硬件的长处，
+同时这种专用硬件又必须有足够广泛的通用性，
+这样高昂的前期设计费用才能摊到足够多的用户身上，
+让专用硬件的价格变得可以承受。
+部分由于以上经济考虑因素，专用硬件迄今只出现在少数
+应用领域，包括图形处理（GPU）、向量处理器（MMX、SSE
+和VMX指令），以及在较小程度上的加密和压缩。
+即使在这些领域，实现预期的性能提升也并非总是容易的，
+例如，由于热节流~\cite{VladKrasnov2017SIMDfreqscale,DanielLemire2018SIMDfreqscale,TravisDowns2020SIMDfreqscale}。
 
 Similarly, specialized hardware can more efficiently encrypt and decrypt,
 compress and decompress, encode and decode, and many other tasks besides.
@@ -332,6 +564,16 @@ And even in these areas, it is not always easy to realize the expected
 performance gains, for example, due to thermal
 throttling~\cite{VladKrasnov2017SIMDfreqscale,DanielLemire2018SIMDfreqscale,TravisDowns2020SIMDfreqscale}.
 
+与服务器和PC领域不同，智能手机长期以来使用了
+各种各样的硬件加速器。
+这些硬件加速器通常用于媒体解码，
+以至于一个高端MP3播放器可能能够播放数分钟的音频——
+其CPU在整个过程中完全断电。
+这些加速器的目的是提高能源效率从而延长电池寿命：
+专用硬件通常可以比通用CPU更高效地进行计算。
+这是\cref{sec:intro:Generality}中指出的原则的又一个例子：
+\IXalt{通用性}{Generality}几乎从来都不是免费的。
+
 Unlike the server and PC arena, smartphones have long used a wide
 variety of hardware accelerators.
 These hardware accelerators are often used for media decoding,
@@ -345,14 +587,28 @@ This is another example of the principle called out in
 \cref{sec:intro:Generality}:
 \IX{Generality} is almost never free.
 
+尽管如此，鉴于\IXaltr{Moore's-Law}{Moore's Law}驱动的
+单线程性能提升的终结，可以安全地假设将会出现越来越多种类的专用硬件。
+例如，在2020年代中期，许多人押注于专用于人工智能和
+机器学习工作负载的加速器。
+
 Nevertheless, given the end of \IXaltr{Moore's-Law}{Moore's Law}-induced
 single-threaded performance increases, it seems safe to assume that
 increasing varieties of special-purpose hardware will appear.
 For example, in the mid-2020s, many are betting on special-purpose
 accelerators for artificial-intelligence and machine-learning workloads.
 
-\subsection{Existing Parallel Software}
+\subsection{现有的并行软件}
 \label{sec:cpu:Existing Parallel Software}
+
+虽然多核CPU曾经让计算行业惊讶了一把，
+但事实上基于共享内存的并行计算机至少从1980年代起
+就已经随时可用（尽管价格不菲）。
+这段时间足以让一些重要的并行软件登上舞台，
+事实也确实如此。
+并行操作系统已经非常常见，并行线程库、
+并行关系数据库管理系统和并行数值软件也是如此。
+这些现有的并行软件在解决我们可能遇到的并行难题上已经走了很长一段路。
 
 Although multicore CPUs seem to have taken the computing industry by
 surprise, the fact remains that shared-memory parallel computer systems
@@ -364,6 +620,12 @@ threading libraries, parallel relational database management systems,
 and parallel numerical software.
 Use of existing parallel software can go a long ways towards solving any
 parallel-software crisis we might encounter.
+
+也许最常见的例子是并行关系数据库管理系统。
+与单线程程序不同，并行关系数据库管理系统一般用高级脚本语言书写，
+并发地访问位于中心的关系数据库。
+在这种高度并行化的系统中，只有数据库本身需要直接处理并行性。
+当这种方式奏效时，真是一个非常好的技巧！
 
 Perhaps the most common example is the parallel relational database
 management system.

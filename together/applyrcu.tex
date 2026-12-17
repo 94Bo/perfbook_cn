@@ -2,36 +2,64 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\section{RCU Rescues}
+\section{RCU 救援}
 \label{sec:together:RCU Rescues}
 %
-\epigraph{With great doubts comes great understanding, with little doubts
-	  comes little understanding.}
-	 {Chinese proverb}
+\epigraph{大疑则大悟，小疑则小悟。\\
+With great doubts comes great understanding, with little doubts
+	  comes little understanding.}{中国谚语\\
+Chinese proverb}
+
+本节展示如何将 RCU 应用于本书前面讨论的一些示例。
+某些情况下，RCU 提供更简洁的代码；
+另一些情况下，提供更好的性能和可扩展性；
+还有一些情况下，同时提供两者的优势。
 
 This section shows how to apply RCU to some examples discussed earlier
 in this book.
 In some cases, RCU provides simpler code, in other cases better
 performance and scalability, and in still other cases, both.
 
-\subsection{RCU Conversion Guide}
+\subsection{RCU转换指南}
 \label{sec:together:RCU Conversion Guide}
+
+将代码从读写锁转换为RCU取决于具体的使用场景，
+但通常需要以下步骤：
 
 Converting code from reader-writer locking to RCU depends on the use
 case, but generally requires the following steps:
 
 \begin{enumerate}
-\item	Apply \tco{rcu_dereference()} to pointer traversals and
+\item
+对指针遍历应用\tco{rcu_dereference()}，
+	对指针更新应用\tco{rcu_assign_pointer()}（或使用更高层的列表API），
+
+Apply \tco{rcu_dereference()} to pointer traversals and
 	\tco{rcu_assign_pointer()} to pointer updates (or use higher-level
 	list APIs),
-\item	Once you have removed a node from its data structure,
+\item
+一旦从数据结构中移除某个节点，就将其退役，
+	例如把它传给\tco{call_rcu()}或调用\co{synchronize_rcu()}，
+
+Once you have removed a node from its data structure,
 	retire it, for example, pass it to \tco{call_rcu()} or invoke
 	\co{synchronize_rcu()},
-\item	If the node is passed to \co{call_rcu()}, add a \tco{rcu_head}
+\item
+如果该节点被传给\co{call_rcu()}，
+	就在节点中添加一个\tco{rcu_head}结构，以及
+
+If the node is passed to \co{call_rcu()}, add a \tco{rcu_head}
 	structure to the node, and
-\item	Review your code carefully to spot any reliance on mutual
+\item
+仔细审查代码，找出任何依赖互斥的地方。
+
+Review your code carefully to spot any reliance on mutual
 	exclusion.
 \end{enumerate}
+
+能够容忍完整grace period延迟的使用场景，
+可以很好地采用\crefrange{lst:defer:Converting Reader-Writer Locking to RCU: Data}{lst:defer:Converting Reader-Writer Locking to RCU: Deletion}
+中所示的示例；该示例从第~\cpageref{lst:defer:Converting Reader-Writer Locking to RCU: Data}页开始。
 
 Use cases that can tolerate the latency of a full grace period are
 well-served by the example shown
@@ -39,9 +67,19 @@ in~\crefrange{lst:defer:Converting Reader-Writer Locking to RCU: Data}{lst:defer
 starting on
 \cpageref{lst:defer:Converting Reader-Writer Locking to RCU: Data}.
 
-
-\subsection{RCU and Per-Thread-Variable-Based Statistical Counters}
+\subsection{RCU 与基于每线程变量的统计计数器}
 \label{sec:together:RCU and Per-Thread-Variable-Based Statistical Counters}
+
+\Cref{sec:count:Per-Thread-Variable-Based Implementation}
+描述了一种统计计数器的实现，它提供了良好的
+性能，大致等同于简单递增（如 C 语言的 \co{++}
+运算符），以及线性可扩展性——但仅限于通过
+\co{inc_count()} 进行递增。
+不幸的是，需要通过 \co{read_count()} 读取值的线程
+必须获取全局锁，因此招致高开销，且可扩展性不佳。
+基于锁的实现代码如
+\cref{lst:count:Per-Thread Statistical Counters}
+（\cpageref{lst:count:Per-Thread Statistical Counters}）所示。
 
 \Cref{sec:count:Per-Thread-Variable-Based Implementation}
 described an implementation of statistical counters that provided
@@ -56,10 +94,16 @@ The code for the lock-based implementation is shown in
 \cref{lst:count:Per-Thread Statistical Counters} on
 \cpageref{lst:count:Per-Thread Statistical Counters}.
 
-\QuickQuiz{
-	Why on earth did we need that global lock in the first place?
-}\QuickQuizAnswer{
-	A given thread's \co{__thread} variables vanish when that
+\QuickQuiz{我们到底为什么首先需要那个全局锁？
+
+Why on earth did we need that global lock in the first place?
+}\QuickQuizAnswer{给定线程的 \co{__thread} 变量在该线程退出时消失。
+	因此，需要将访问其他线程 \co{__thread} 变量的任何操作
+	与线程退出同步。
+	如果没有这种同步，访问刚退出线程的 \co{__thread} 变量
+	将导致段错误。
+
+A given thread's \co{__thread} variables vanish when that
 	thread exits.
 	It is therefore necessary to synchronize any operation that
 	accesses other threads' \co{__thread} variables with
@@ -68,7 +112,20 @@ The code for the lock-based implementation is shown in
 	of a just-exited thread will result in segmentation faults.
 }\QuickQuizEnd
 
-\subsubsection{Design}
+\subsubsection{设计}
+
+设计目的是使用 RCU 而非 \co{final_mutex} 来保护
+\co{read_count()} 中的线程遍历，
+以获得良好的性能和可扩展性，而不仅仅是保护
+\co{inc_count()}。
+但是，我们并不希望放弃求和计算的精确性。
+特别是，当给定线程退出时，
+我们绝不能丢失退出线程的计数，
+也不能重复对它进行计数。
+这样的错误将导致不精确的结果等于完全精确的结果，
+换句话说，这样的错误将使得结果完全无用。
+并且事实上，\co{final_mutex} 的一个目的是，
+确保线程不会在 \co{read_count()} 运行过程中进入并退出。
 
 The hope is to use RCU rather than \co{final_mutex} to protect the
 thread traversal in \co{read_count()} in order to obtain excellent
@@ -84,6 +141,13 @@ And in fact, one of the purposes of \co{final_mutex} is to
 ensure that threads do not come and go in the middle of \co{read_count()}
 execution.
 
+因此，如果我们不用 \co{final_mutex}，就必须拿出其他
+确保一致性的方法。
+其中一种方法是将所有已经退出线程的计数和，
+以及指向每线程计数器的指针放到一个单一数据结构中。
+这样的数据结构一旦对 \co{read_count()} 可用，
+就保持不变，以确保 \co{read_count()} 看到一致性的数据。
+
 Therefore, if we are to dispense with \co{final_mutex}, we will need
 to come up with some other method for ensuring consistency.
 One approach is to place the total count for all previously exited
@@ -92,9 +156,18 @@ structure.
 Such a structure, once made available to \co{read_count()}, is
 held constant, ensuring that \co{read_count()} sees consistent data.
 
-\subsubsection{Implementation}
+\subsubsection{实现}
 
 \begin{fcvref}[ln:count:count_end_rcu:whole]
+\cref{lst:together:RCU and Per-Thread Statistical Counters}
+的 \clnrefrange{struct:b}{struct:e}
+展示了 \co{countarray} 结构，它包含一个
+\co{->total} 字段用于对之前已经退出线程的计数，
+以及一个 \co{counterp[]} 指针数组指向每个当前正在
+运行的每线程 \co{counter}。
+此结构允许 \co{read_count()} 的给定执行过程
+看到一致的计数总和以及运行线程的集合。
+
 \Clnrefrange{struct:b}{struct:e} of
 \cref{lst:together:RCU and Per-Thread Statistical Counters}
 show the \co{countarray} structure, which contains a
@@ -107,9 +180,14 @@ threads.
 
 \begin{listing}
 \ebresizeverb{.71}{\input{CodeSamples/count/count_end_rcu@whole.fcv}}
-\caption{RCU and Per-Thread Statistical Counters}
+\caption{RCU 与每线程统计计数器}
 \label{lst:together:RCU and Per-Thread Statistical Counters}
 \end{listing}
+
+\Clnrefrange{perthread:b}{perthread:e}
+包含每线程 \co{counter} 变量的定义、
+引用当前 \co{countarray} 结构的全局指针 \co{countarrayp}，
+以及 \co{final_mutex} 自旋锁（spinlock）。
 
 \Clnrefrange{perthread:b}{perthread:e}
 contain the definition of the per-thread \co{counter}
@@ -117,11 +195,28 @@ variable, the global pointer \co{countarrayp} referencing
 the current \co{countarray} structure, and
 the \co{final_mutex} spinlock.
 
+\Clnrefrange{inc:b}{inc:e} 展示了 \co{inc_count()}，
+它与 \cref{lst:count:Per-Thread Statistical Counters} 中的相同。
+
 \Clnrefrange{inc:b}{inc:e} show \co{inc_count()}, which is unchanged from
 \cref{lst:count:Per-Thread Statistical Counters}.
 \end{fcvref}
 
 \begin{fcvref}[ln:count:count_end_rcu:whole:read]
+\Clnrefrange{b}{e} 展示了 \co{read_count()}，它发生了显著变化。
+\Clnref{rrl,rru} 用 \co{rcu_read_lock()} 和
+\co{rcu_read_unlock()} 替代了 \co{final_mutex} 的获取和释放。
+\Clnref{deref} 使用 \co{rcu_dereference()} 将当前
+\co{countarray} 结构快照到局部变量 \co{cap} 中。
+正确使用 RCU 将保证此 \co{countarray} 结构
+至少在 \clnref{rru} 处当前 RCU 读侧临界区（critical section）结束之前
+不会被释放。
+\Clnref{init} 将 \co{sum} 初始化为 \co{cap->total}，
+即之前已经退出的线程的计数值之和。
+\Clnrefrange{add:b}{add:e} 将当前正在运行的线程对应的
+每线程计数值添加到 \co{sum} 中，
+最后，\clnref{ret} 返回 \co{sum}。
+
 \Clnrefrange{b}{e} show \co{read_count()}, which has changed significantly.
 \Clnref{rrl,rru} substitute \co{rcu_read_lock()} and
 \co{rcu_read_unlock()} for acquisition and release of \co{final_mutex}.
@@ -138,6 +233,12 @@ running threads, and, finally, \clnref{ret} returns the sum.
 \end{fcvref}
 
 \begin{fcvref}[ln:count:count_end_rcu:whole:init]
+\co{countarrayp} 的初始值由
+\clnrefrange{b}{e} 的 \co{count_init()} 提供。
+此函数在第一个线程创建之前运行，
+其任务是分配并清零初始结构，
+然后将其赋值给 \co{countarrayp}。
+
 The initial value for \co{countarrayp} is
 provided by \co{count_init()} on \clnrefrange{b}{e}.
 This function runs before the first thread is created, and its job
@@ -146,6 +247,13 @@ and zero the initial structure, and then assign it to \co{countarrayp}.
 \end{fcvref}
 
 \begin{fcvref}[ln:count:count_end_rcu:whole:reg]
+\Clnrefrange{b}{e} 展示了 \co{count_register_thread()} 函数，
+它由每个新创建的线程调用。
+\Clnref{idx} 获取当前线程的索引，
+\clnref{acq} 获取 \co{final_mutex}，
+\clnref{set} 安装指向此线程 \co{counter} 的指针，
+\clnref{rel} 释放 \co{final_mutex}。
+
 \Clnrefrange{b}{e} show the \co{count_register_thread()} function, which
 is invoked by each newly created thread.
 \Clnref{idx} picks up the current thread's index, \clnref{acq} acquires
@@ -153,22 +261,38 @@ is invoked by each newly created thread.
 \co{counter}, and \clnref{rel} releases \co{final_mutex}.
 \end{fcvref}
 
-\QuickQuiz{
-	\begin{fcvref}[ln:count:count_end_rcu:whole:reg]
-	Hey!!!
+\QuickQuiz{\begin{fcvref}[ln:count:count_end_rcu:whole:reg]
+嘿！！！
+	\cref{lst:together:RCU and Per-Thread Statistical Counters}
+	的 \clnref{set} 修改了一个已有 \co{countarray} 结构中的值！
+	你不是说这个结构一旦对 \co{read_count()} 可用就保持不变吗？？？
+
+Hey!!!
 	\Clnref{set} of
 	\cref{lst:together:RCU and Per-Thread Statistical Counters}
 	modifies a value in a pre-existing \co{countarray} structure!
 	Didn't you say that this structure, once made available to
 	\co{read_count()}, remained constant???
-	\end{fcvref}
-}\QuickQuizAnswer{
-	Indeed I did say that.
+\end{fcvref}
+}\QuickQuizAnswer{我确实是这样说的。
+	而且让 \co{count_register_thread()} 分配一个新结构
+	是可能的，就像 \co{count_unregister_thread()} 当前所做的那样。
+
+Indeed I did say that.
 	And it would be possible to make \co{count_register_thread()}
 	allocate a new structure, much as \co{count_unregister_thread()}
 	currently does.
 
-	But this is unnecessary.
+但这是不必要的。
+	回想一下基于内存快照的 \co{read_count()} 误差界限推导。
+	因为新线程以初始 \co{counter} 值零开始，
+	即使我们在 \co{read_count()} 执行过程中
+	添加新线程，推导仍然成立。
+	因此，有趣的是，在添加新线程时，
+	此实现获得了分配新结构的效果，
+	但实际上不必进行分配。
+
+But this is unnecessary.
 	Recall the derivation of the error bounds of \co{read_count()}
 	that was based on the snapshots of memory.
 	Because new threads start with initial \co{counter} values of
@@ -180,6 +304,21 @@ is invoked by each newly created thread.
 }\QuickQuizEnd
 
 \begin{fcvref}[ln:count:count_end_rcu:whole:unreg]
+\Clnrefrange{b}{e} 展示了 \co{count_unregister_thread()}，
+它由每个线程在退出前调用。
+\Clnrefrange{alloc:b}{alloc:e} 分配一个新的 \co{countarray} 结构，
+\clnref{acq} 获取 \co{final_mutex}，\clnref{rel} 释放它。
+\Clnref{copy} 将当前 \co{countarray} 的内容复制到新分配的版本中，
+\clnref{add} 将退出线程的 \co{counter} 添加到新结构的 \co{->total}，
+\clnref{null} 将退出线程的 \co{counterp[]} 数组元素置为 \co{NULL}。
+\Clnref{retain} 保留指向当前（即将变为旧的）\co{countarray} 结构的指针，
+\clnref{assign} 使用 \co{rcu_assign_pointer()} 安装新版本的 \co{countarray} 结构。
+\Clnref{sync} 等待一个grace period过去，
+这样任何可能正在 \co{read_count()} 中并发执行、
+并且可能持有对旧 \co{countarray} 结构引用的线程，
+都能退出其 RCU 读侧临界区，从而放弃对该结构的引用。
+\Clnref{free} 然后可以安全地释放旧的 \co{countarray} 结构。
+
 \Clnrefrange{b}{e} show \co{count_unregister_thread()}, which is invoked
 by each thread just before it exits.
 \Clnrefrange{alloc:b}{alloc:e} allocate a new \co{countarray} structure,
@@ -199,11 +338,17 @@ references.
 \Clnref{free} can then safely free the old \co{countarray} structure.
 \end{fcvref}
 
-\QuickQuiz{
-	Given the fixed-size \co{counterp} array, exactly how does this
+\QuickQuiz{鉴于固定大小的 \co{counterp} 数组，
+	这段代码究竟如何避免对线程数量的固定上限？？？
+
+Given the fixed-size \co{counterp} array, exactly how does this
 	code avoid a fixed upper bound on the number of threads???
-}\QuickQuizAnswer{
-	You are quite right, that array does in fact reimpose the fixed
+}\QuickQuizAnswer{你说得完全正确，该数组确实重新施加了固定上限。
+	可以通过使用链表来跟踪线程来避免此限制，
+	就像用户空间 RCU 中所做的那样~\cite{MathieuDesnoyers2012URCU}。
+	为此代码做类似的事情留给读者作为练习。
+
+You are quite right, that array does in fact reimpose the fixed
 	upper limit.
 	This limit may be avoided by tracking threads with a linked list,
 	as is done in userspace RCU~\cite{MathieuDesnoyers2012URCU}.
@@ -211,16 +356,30 @@ references.
 	the reader.
 }\QuickQuizEnd
 
-\subsubsection{Discussion}
+\subsubsection{讨论}
 
-\EQuickQuiz{
-	Wow!
+\EQuickQuiz{哇！
+	\Cref{lst:together:RCU and Per-Thread Statistical Counters}
+	包含 70 行代码，而
+	\cref{lst:count:Per-Thread Statistical Counters}
+	只有 42 行。
+	这种额外的复杂性真的值得吗？
+
+Wow!
 	\Cref{lst:together:RCU and Per-Thread Statistical Counters}
 	contains 70 lines of code, compared to only 42 in
 	\cref{lst:count:Per-Thread Statistical Counters}.
 	Is this extra complexity really worth it?
-}\EQuickQuizAnswer{
-	This of course needs to be decided on a case-by-case basis.
+}\EQuickQuizAnswer{这当然需要根据具体情况来决定。
+	如果你需要一个线性可扩展的 \co{read_count()} 实现，
+	那么 \cref{lst:count:Per-Thread Statistical Counters}
+	中展示的基于锁的实现根本不适合你。
+	另一方面，如果对 \co{read_count()} 的调用足够少，
+	那么基于锁的版本更简单，因此可能更好，
+	尽管大部分大小差异来自结构定义、
+	内存分配和 \co{NULL} 返回检查。
+
+This of course needs to be decided on a case-by-case basis.
 	If you need an implementation of \co{read_count()} that
 	scales linearly, then the lock-based implementation shown in
 	\cref{lst:count:Per-Thread Statistical Counters}
@@ -231,7 +390,17 @@ references.
 	to the structure definition, memory allocation, and \co{NULL}
 	return checking.
 
-	Of course, a better question is ``Why doesn't the language
+当然，更好的问题是``为什么语言不实现
+	对 \co{__thread} 变量的跨线程访问？''
+	毕竟，这样的实现将使锁和 RCU 的使用都不必要。
+	这将反过来实现一个比
+	\cref{lst:count:Per-Thread Statistical Counters}
+	中展示的更简单的实现，
+	同时具有
+	\cref{lst:together:RCU and Per-Thread Statistical Counters}
+	中展示的实现的所有可扩展性和性能优势！
+
+Of course, a better question is ``Why doesn't the language
 	implement cross-thread access to \co{__thread} variables?''
 	After all, such an implementation would make both the locking
 	and the use of RCU unnecessary.
@@ -242,6 +411,18 @@ references.
 	implementation shown in
 	\cref{lst:together:RCU and Per-Thread Statistical Counters}!
 }\EQuickQuizEnd
+
+对 RCU 的使用，使得正在退出的线程能够等待，
+直到其他线程保证已经结束了对退出线程的
+\co{__thread} 变量的使用。
+这允许 \co{read_count()} 函数免于使用锁，
+从而为 \co{inc_count()} 和 \co{read_count()} 函数
+提供了优良的性能和可扩展性。
+但是，这些性能和可扩展性来自于代码复杂性的增加。
+希望编译器和库的编写者使用用户级
+RCU~\cite{MathieuDesnoyers2009URCU}
+来提供对 \co{__thread} 变量的安全跨线程访问，
+大大降低 \co{__thread} 变量用户所看到的复杂性。
 
 Use of RCU enables exiting threads to wait until other threads are
 guaranteed to be done using the exiting threads' \co{__thread} variables.
@@ -256,8 +437,14 @@ RCU~\cite{MathieuDesnoyers2009URCU} to provide safe cross-thread
 access to \co{__thread} variables, greatly reducing the
 complexity seen by users of \co{__thread} variables.
 
-\subsection{RCU and Counters for Removable I/O Devices}
+\subsection{RCU 与可移除 I/O 设备的计数器}
 \label{sec:together:RCU and Counters for Removable I/O Devices}
+
+\Cref{sec:count:Applying Exact Limit Counters}
+展示了一对用于处理可移除设备 I/O 访问计数的
+虚构代码片段。
+由于需要获取读写锁，这些代码片段在快速路径
+（启动 I/O）上招致了过高的负载。
 
 \Cref{sec:count:Applying Exact Limit Counters}
 showed a fanciful pair of code fragments for dealing with counting
@@ -266,7 +453,13 @@ These code fragments suffered from high overhead on the fastpath
 (starting an I/O) due to the need to acquire a reader-writer
 lock.
 
+本节展示如何使用 RCU 来避免此开销。
+
 This section shows how RCU may be used to avoid this overhead.
+
+执行 I/O 的代码与原来的版本非常相似，
+它使用 RCU 读侧临界区替代了原来版本中的
+读写锁读侧临界区：
 
 The code for performing an I/O is quite similar to the original, with
 an RCU read-side critical section being substituted for the reader-writer
@@ -286,8 +479,12 @@ if (removing) {
 \end{VerbatimN}
 \vspace{5pt}
 
+RCU 读侧原语拥有极小的开销，因此提升了快速路径的速度。
+
 The RCU read-side primitives have minimal overhead, thus speeding up
 the fastpath, as desired.
+
+移除设备的新代码片段如下：
 
 The updated code fragment removing a device is as follows:
 
@@ -306,6 +503,12 @@ remove_device();
 \end{fcvlabel}
 
 \begin{fcvref}[ln:together:applyrcu:Removing Device]
+这里我们将读写锁替换为排他自旋锁，
+并添加 \co{synchronize_rcu()} 来等待所有 RCU 读侧临界区完成。
+由于 \co{synchronize_rcu()} 的缘故，
+一旦到达 \clnref{nextofsync}，
+我们就能够知道所有剩余的 I/O 已经被识别到了。
+
 Here we replace the reader-writer lock with an exclusive spinlock and
 add a \co{synchronize_rcu()} to wait for all of the RCU read-side
 critical sections to complete.
@@ -313,20 +516,38 @@ Because of the \co{synchronize_rcu()},
 once we reach \clnref{nextofsync},
 we know that all remaining I/Os have been accounted for.
 
+当然，\co{synchronize_rcu()} 的开销可能比较大，
+但鉴于移除设备这种情况比较少，这通常是一个不错的权衡。
+
 Of course, the overhead of \co{synchronize_rcu()} can be large,
 but given that device removal is quite rare, this is usually a good
 tradeoff.
 \end{fcvref}
 
 \FloatBarrier
-\subsection{Fresh and Consistent Data}
+\subsection{新鲜且一致的数据}
 \label{sec:together:Fresh and Consistent Data}
+
+如\cref{sec:defer:RCU Usage Summary}所述，
+RCU读者访问的数据可能是过时或不一致的。
+然而，新鲜度和一致性常常可以在事后恢复。
 
 As noted in
 \cref{sec:defer:RCU Usage Summary},
 the data accessed by an RCU reader might be stale or inconsistent.
 However, freshness and consistency can often be restored after the
 fact.
+
+例如，考虑\cref{sec:defer:RCU for Pre-BSD Routing}中介绍的
+受RCU保护的Pre-BSD路由结构。
+可以通过给每个对象添加一个初始化为\co{false}的\co{->removed}标志
+和一个自旋锁来恢复新鲜度和一致性。
+在插入期间，就在对象对RCU读者可见之前，
+\co{->removed}标志被初始化为零，自旋锁也照常初始化。
+删除对象时，在持有其锁的情况下把它的\co{->removed}标志设为一。
+搜索找到对象时，会获取该对象的锁。
+如果\co{->removed}标志已设置，搜索只需释放锁，
+然后像搜索失败一样继续执行。
 
 For example, consider the RCU-protected pre-BSD routing structure
 presented in
@@ -344,11 +565,17 @@ and then proceeds as if the search had failed.
 
 \begin{listing}
 \input{CodeSamples/defer/route_cacm@data.fcv}
-\caption{RCU Fresh-Data Routing Table Data Structures}
+\caption{RCU新鲜数据路由表的数据结构}
 \label{lst:defer:RCU Fresh-Data Routing Table Data Structures}
 \end{listing}
 
 \begin{fcvref}[ln:defer:route_cacm:data]
+例如，\cref{lst:defer:RCU Fresh-Data Routing Table Data Structures}中的
+\co{route_entry}结构可以按如下方式修改，以提供新鲜且一致的数据：
+\clnref{re_removed}处为\co{->removed}字段，
+\clnref{re_lock}处为\co{->route_entry_lock}字段，
+二者都位于\co{#ifdef FRESH}之下。
+
 For example, the \co{route_entry} structure in
 \cref{lst:defer:RCU Fresh-Data Routing Table Data Structures}
 can be modified to provide fresh and consistent data as shown by the
@@ -358,11 +585,20 @@ field on \clnref{re_lock}, both under \co{#ifdef FRESH}.
 
 \begin{listing}
 \input{CodeSamples/defer/route_cacm@lookup.fcv}
-\caption{RCU Fresh-Data Routing Table Lookup}
+\caption{RCU新鲜数据路由表的查找}
 \label{lst:defer:RCU Fresh-Data Routing Table Lookup}
 \end{listing}
 
 \begin{fcvref}[ln:defer:route_cacm:lookup]
+\cref{lst:defer:RCU Fresh-Data Routing Table Lookup}中的
+\co{route_lookup()}函数也可以按\co{#ifdef FRESH}下的代码所示进行修改，
+以提供新鲜且一致的数据。
+\Clnref{call_check}调用定义在\clnrefrange{rlc:b}{rlc:e}上的
+新函数\co{route_lookup_check}，向它传入指向当前\co{route_entry}结构的指针
+以及当前返回值。
+该函数的返回值用于更新局部变量\co{ret}，
+从而使\co{route_lookup()}函数能够改变返回值。
+
 The \co{route_lookup()} function in
 \cref{lst:defer:RCU Fresh-Data Routing Table Lookup}
 can also be modified to provide fresh and consistent data as shown by
@@ -372,6 +608,17 @@ defined on \clnrefrange{rlc:b}{rlc:e}, passing it a pointer to the
 current \co{route_entry} structure and also the current return value.
 The return value from this function is used to update the \co{ret}
 local variable, thus allowing this function to change the return value.
+
+\co{route_lookup_check()}函数在\clnref{rlc:acq}处获取自旋锁；
+如果\clnref{rlc:ckrem}判断该元素已被删除，
+\clnref{rlc:retfail}就把局部变量\co{ret1}的值设为\co{ULONG_MAX}，
+以表示查找失败。
+当然，\clnref{rlc:rel}一旦释放锁，其他线程就可能调用
+\co{route_del()}删除同一个对象，从而使返回值变得过时。
+因此，任何需要新鲜且一致数据的代码都应放在
+\clnref{rlc:dsw}处调用的\co{do_something_with()}函数中；
+在该函数中，对象的\co{->route_entry_lock}会排除这种删除。
+无论哪种情况，\clnref{rlc:ret}都会返回传入的接口值或失败指示。
 
 The \co{route_lookup_check()} function acquires the spinlock on
 \clnref{rlc:acq}, and if \clnref{rlc:ckrem} determines that this element
@@ -387,6 +634,12 @@ such removal.
 Either way, \clnref{rlc:ret} returns either the passed-in interface or
 the failure indication.
 
+本列表的代码结构是为了便于与
+\cref{lst:defer:RCU Pre-BSD Routing Table Lookup}比较而设计的。
+细心的读者会注意到，这种结构在模块化、抽象和信息隐藏方面并不特别好。
+建议这些读者考虑其他API，例如向\co{route_lookup()}传入一个函数，
+或者在返回时仍持有\co{->route_entry_lock}。
+
 This listing's code structure was designed for ease of comparison with
 \cref{lst:defer:RCU Pre-BSD Routing Table Lookup}.
 Alert readers will note that this structure is not particularly good
@@ -398,11 +651,21 @@ with the \co{->route_entry_lock} held.
 
 \begin{listing}
 \input{CodeSamples/defer/route_cacm@add_del.fcv}
-\caption{RCU Fresh-Data Routing Table Data Update}
+\caption{RCU新鲜数据路由表的数据更新}
 \label{lst:defer:RCU Fresh-Data Routing Table Data Update}
 \end{listing}
 
 \begin{fcvref}[ln:defer:route_cacm:add_del]
+至于\cref{lst:defer:RCU Fresh-Data Routing Table Data Update}中所示的
+\co{route_add()}和\co{route_del()}函数，
+也可以按\co{#ifdef FRESH}下的代码所示轻松地修改，
+以提供新鲜且一致的数据。
+在\co{route_add()}中，\clnref{ra:irem}将新的\co{->removed}字段初始化为零，
+\clnref{ra:isl}初始化新的每元素自旋锁。
+在\co{route_del()}中，\clnref{rd:acq}获取互斥锁，
+\clnref{rd:rem}将\co{->removed}字段设为值一，
+\clnref{rd:rel}释放互斥锁。
+
 For their part, the \co{route_add()} and \co{route_del()} functions
 shown in
 \cref{lst:defer:RCU Fresh-Data Routing Table Data Update}
@@ -415,6 +678,14 @@ sets the \co{->removed} field to the value one, and \clnref{rd:rel}
 releases the mutex.
 \end{fcvref}
 
+Linux内核使用了这种技术~\cite{Arcangeli03}，但极易过度使用。
+永远不要忘记，尽管持有\co{->route_entry_lock}
+可以防止内存中的路由项发生变化，
+但它完全无法阻止外部网络配置的变化。
+例如，如果一艘船的锚割断了一条海底光纤电缆，
+那么无论有多少系统持有保护受影响路由数据的互斥锁，
+数据都需要重新路由。
+
 This technique is used in the Linux kernel~\cite{Arcangeli03}, but it
 is all to easy to overuse it.
 Never forget that although holding the \co{->route_entry_lock} can
@@ -423,6 +694,13 @@ nothing to prevent changes in the external network configuration.
 For example, if a ship's anchor severs an undersea fiber-optic cable,
 re-routing of data will be required no matter how many systems hold
 mutexes protecting the affected routing data.
+
+因此，这种技术往往不用于网络路由，
+而用于对目标对象的操作需要加锁的情形。
+例子包括内核对POSIX文件描述符和System-V信号量的操作。
+在这种情况下，RCU提供对搜索结构快速且可扩展的遍历，
+而每对象（而非全局）锁提供所需的互斥，
+同时避免不必要的锁竞争引起的性能损失。
 
 Therefore, this technique tends not to be used in network routing, but
 to instead in situations where the operations on the destination object
@@ -434,8 +712,14 @@ search structure, and the per-object (as opposed to global) lock
 provides the needed mutual exclusion, while also avoiding unnecessary
 lock-contention-induced performance loss.
 
-\subsection{Array and Length}
+\subsection{数组和长度}
 \label{sec:together:Array and Length}
+
+假设我们有一个 RCU 保护的可变长度数组，
+如 \cref{lst:together:RCU-Protected Variable-Length Array} 所示。
+数组 \co{->a[]} 的长度可以动态变化，
+在任意时刻，其长度由字段 \co{->length} 表示。
+当然，这带来了以下竞态条件（\IX{race condition}）：
 
 Suppose we have an RCU-protected variable-length array, as shown in
 \cref{lst:together:RCU-Protected Variable-Length Array}.
@@ -450,23 +734,46 @@ struct foo {
 	char *a;
 };
 \end{VerbatimL}
-\caption{RCU-Protected Variable-Length Array}
+\caption{RCU 保护的可变长度数组}
 \label{lst:together:RCU-Protected Variable-Length Array}
 \end{listing}
 
 \begin{enumerate}
-\item	The array is initially 16 characters long, and thus \co{->length}
+\item
+数组最初为 16 个字符长，因此 \co{->length} 等于 16。
+
+The array is initially 16 characters long, and thus \co{->length}
 	is equal to 16.
-\item	CPU~0 loads the value of \co{->length}, obtaining the value 16.
-\item	CPU~1 shrinks the array to be of length 8, and assigns a pointer
+\item
+CPU~0 加载 \co{->length} 的值，获得值 16。
+
+CPU~0 loads the value of \co{->length}, obtaining the value 16.
+\item
+CPU~1 将数组缩小到长度 8，
+	并将指向新的 8 字符内存块的指针赋给 \co{->a[]}。
+
+CPU~1 shrinks the array to be of length 8, and assigns a pointer
 	to a new 8-character block of memory into \co{->a[]}.
-\item	CPU~0 picks up the new pointer from \co{->a[]}, and stores a
+\item
+CPU~0 从 \co{->a[]} 获取新指针，
+	并在第 12 个元素中存储新值。
+	因为数组只有 8 个字符，这导致
+	SEGV 或（更糟的是）内存损坏。
+
+CPU~0 picks up the new pointer from \co{->a[]}, and stores a
 	new value into element 12.
 	Because the array has only 8 characters, this results in
 	a SEGV or (worse yet) memory corruption.
 \end{enumerate}
 
+我们有什么办法防止这种情况？
+
 How can we prevent this?
+
+一种方法是小心使用内存屏障（memory barrier），
+内存屏障的内容在 \cref{chp:Advanced Synchronization: Memory Ordering} 中介绍。
+这个方法可行，但是带来了读侧开销，
+也许更糟糕的是需要显式使用内存屏障。
 
 One approach is to make careful use of memory barriers, which are
 covered in \cref{chp:Advanced Synchronization: Memory Ordering}.
@@ -484,9 +791,17 @@ struct foo {
 	struct foo_a *fa;
 };
 \end{VerbatimL}
-\caption{Improved RCU-Protected Variable-Length Array}
+\caption{改进的 RCU 保护的可变长度数组}
 \label{lst:together:Improved RCU-Protected Variable-Length Array}
 \end{listing}
+
+一个更好的方法是将值和数组放入同一结构中，
+如 \cref{lst:together:Improved RCU-Protected Variable-Length Array}~\cite{Arcangeli03}
+所示。
+分配一个新数组（\co{foo_a} 结构），就自动为数组长度
+提供了一个新的存储空间。
+这意味着如果某个 CPU 获取了 \co{->fa} 的引用，
+就能够确保 \co{->length} 与 \co{->a[]} 的长度相匹配。
 
 A better approach is to put the value and the array into the same structure,
 as shown in
@@ -497,28 +812,79 @@ This means that if any CPU picks up a reference to \co{->fa}, it is
 guaranteed that the \co{->length} will match the \co{->a[]}.
 
 \begin{enumerate}
-\item	The array is initially 16 characters long, and thus \co{->length}
+\item
+数组最初为 16 个字符长，因此 \co{->length} 等于 16。
+
+The array is initially 16 characters long, and thus \co{->length}
 	is equal to 16.
-\item	CPU~0 loads the value of \co{->fa}, obtaining a pointer to
+\item
+CPU~0 加载 \co{->fa} 的值，
+	获得指向包含值 16 和 16 字节数组的结构的指针。
+
+CPU~0 loads the value of \co{->fa}, obtaining a pointer to
 	the structure containing the value 16 and the 16-byte array.
-\item	CPU~0 loads the value of \co{->fa->length}, obtaining the value 16.
-\item	CPU~1 shrinks the array to be of length 8, and assigns a pointer
+\item
+CPU~0 加载 \co{->fa->length} 的值，获得值 16。
+
+CPU~0 loads the value of \co{->fa->length}, obtaining the value 16.
+\item
+CPU~1 将数组缩小到长度 8，
+	并将指向包含 8 字符内存块的新 \co{foo_a} 结构的指针
+	赋给 \co{->fa}。
+
+CPU~1 shrinks the array to be of length 8, and assigns a pointer
 	to a new \co{foo_a} structure containing an 8-character block
 	of memory into \co{->fa}.
-\item	CPU~0 picks up the new pointer from \co{->a[]}, and stores a
+\item
+CPU~0 从 \co{->a[]} 获取新指针，
+	并在第 12 个元素中存储新值。
+	但因为 CPU~0 仍然引用旧的 \co{foo_a} 结构，
+	该结构包含 16 字节的数组，一切正常。
+
+CPU~0 picks up the new pointer from \co{->a[]}, and stores a
 	new value into element 12.
 	But because CPU~0 is still referencing the old \co{foo_a}
 	structure that contains the 16-byte array, all is well.
 \end{enumerate}
 
+当然，在所有情况下，CPU~1 都必须在释放旧数组之前
+等待一个grace period。
+
 Of course, in both cases, CPU~1 must wait for a grace period before
 freeing the old array.
 
+这种方法更通用的版本将在下一节中介绍。
+
 A more general version of this approach is presented in the next section.
 
-\subsection{Correlated Fields}
+\subsection{关联字段}
 \label{sec:together:Correlated Fields}
 \OriginallyPublished{sec:together:Correlated Fields}{Correlated Fields}{Oregon Graduate Institute}{PaulEdwardMcKenneyPhD}
+
+假设 Sch\"odinger 的每只动物用
+\cref{lst:together:Uncorrelated Measurement Fields}
+中所示的数据元素表示。
+\co{meas_1}、\co{meas_2} 和 \co{meas_3} 字段是
+一组关联的测量值，它们被频繁更新。
+读者从单次完整更新的角度看到这三个值，
+这一点至关重要：
+如果读者看到 \co{meas_1} 的旧值，
+而看到 \co{meas_2} 和 \co{meas_3} 的新值，
+读者将会变得非常迷惑。
+我们怎么才能确保读者看到这三个值的协调集合？\footnote{
+	这种情况类似于
+	\cref{sec:together:Correlated Data Elements}
+	中描述的情况，
+	不同之处在于这里读者只需要看到给定单个数据元素的
+	一致视图，而不是前面
+	\lcnamecref{sec:together:Correlated Data Elements}
+	中所需的一组数据元素的一致视图。\\
+This situation is similar to that described in
+	\cref{sec:together:Correlated Data Elements},
+	except that here readers need only see a consistent view of a
+	given single data element, not the consistent view of a
+	group of data elements that was required in that earlier
+	\lcnamecref{sec:together:Correlated Data Elements}.}
 
 Suppose that each of Sch\"odinger's animals is represented by the
 data element shown in
@@ -530,13 +896,7 @@ a single measurement update:
 If a reader sees an old value of \co{meas_1} but new values of
 \co{meas_2} and \co{meas_3}, that reader will become fatally confused.
 How can we guarantee that readers will see coordinated sets of these
-three values?\footnote{
-	This situation is similar to that described in
-	\cref{sec:together:Correlated Data Elements},
-	except that here readers need only see a consistent view of a
-	given single data element, not the consistent view of a
-	group of data elements that was required in that earlier
-	\lcnamecref{sec:together:Correlated Data Elements}.}
+three values?
 
 \begin{listing}
 \begin{VerbatimL}[tabsize=8]
@@ -549,9 +909,17 @@ struct animal {
 	char photo[0]; /* large bitmap. */
 };
 \end{VerbatimL}
-\caption{Uncorrelated Measurement Fields}
+\caption{非关联的测量字段}
 \label{lst:together:Uncorrelated Measurement Fields}
 \end{listing}
+
+一种方法是分配一个新的 \co{animal} 结构，
+将旧结构复制到新结构中，
+更新新结构的 \co{meas_1}、\co{meas_2} 和 \co{meas_3} 字段，
+然后通过更新指针的方式，用新结构替换旧结构。
+这确实保证所有读者看到测量值的一致集合，
+但由于 \co{->photo[]} 字段的原因，需要复制一个大型结构。
+这样的复制可能带来不可接受的高开销。
 
 One approach would be to allocate a new \co{animal} structure,
 copy the old structure into the new structure, update the new
@@ -578,9 +946,19 @@ struct animal {
 	char photo[0]; /* large bitmap. */
 };
 \end{VerbatimL}
-\caption{Correlated Measurement Fields}
+\caption{关联的测量字段}
 \label{lst:together:Correlated Measurement Fields}
 \end{listing}
+
+另一种方法是如
+\cref{lst:together:Correlated Measurement Fields}~\cite[Section 5.3.4]{PaulEdwardMcKenneyPhD}
+所示，插入一个间接层。
+当进行新的测量时，分配一个新的 \co{measurement} 结构，
+将测量值填充到该结构中，
+并使用 \co{rcu_assign_pointer()}
+更新 \co{animal} 结构的 \co{->mp} 字段使其指向这个新的
+\co{measurement} 结构。
+在一个grace period过去后，旧的 \co{measurement} 结构可以被释放。
 
 Another approach is to impose a level of indirection, as shown in
 \cref{lst:together:Correlated Measurement Fields}~\cite[Section 5.3.4]{PaulEdwardMcKenneyPhD}.
@@ -591,13 +969,17 @@ structure's \co{->mp} field is updated to point to this new
 After a grace period elapses, the old \co{measurement} structure
 can be freed.
 
-\QuickQuiz{
-	But cant't the approach shown in
+\QuickQuiz{但 \cref{lst:together:Correlated Measurement Fields}
+	中展示的方法不会导致额外的缓存未命中，
+	从而产生额外的读侧开销吗？
+
+But cant't the approach shown in
 	\cref{lst:together:Correlated Measurement Fields}
 	result in extra cache misses, in turn resulting in additional
 	read-side overhead?
-}\QuickQuizAnswer{
-	Indeed it can.
+}\QuickQuizAnswer{确实可能。
+
+Indeed it can.
 
 \begin{listing}
 \begin{VerbatimL}[tabsize=8]
@@ -615,39 +997,79 @@ struct animal {
 	char photo[0]; /* large bitmap. */
 };
 \end{VerbatimL}
-\caption{Localized Correlated Measurement Fields}
+\caption{本地化的关联测量字段}
 \label{lst:together:Localized Correlated Measurement Fields}
 \end{listing}
 
-	One way to avoid this cache-miss overhead is shown in
+避免此缓存未命中开销的一种方法如
+	\cref{lst:together:Localized Correlated Measurement Fields} 所示：
+	只需在 \co{animal} 结构中嵌入一个名为 \co{meas} 的
+	\co{measurement} 结构实例，
+	并将 \co{->mp} 字段指向此 \co{->meas} 字段。
+
+One way to avoid this cache-miss overhead is shown in
 	\cref{lst:together:Localized Correlated Measurement Fields}:
 	Simply embed an instance of a \co{measurement} structure
 	named \co{meas}
 	into the \co{animal} structure, and point the \co{->mp}
 	field at this \co{->meas} field.
 
-	Measurement updates can then be carried out as follows:
+然后可以按以下步骤进行测量更新：
 
-	\begin{enumerate}
-	\item	Allocate a new \co{measurement} structure and place
+Measurement updates can then be carried out as follows:
+
+\begin{enumerate}
+	\item
+分配一个新的 \co{measurement} 结构，
+		并将新的测量值放入其中。
+
+Allocate a new \co{measurement} structure and place
 		the new measurements into it.
-	\item	Use \co{rcu_assign_pointer()} to point \co{->mp} to
-		this new structure.
-	\item	Wait for a grace period to elapse, for example using
-		either \co{synchronize_rcu()} or \co{call_rcu()}.
-	\item	Copy the measurements from the new \co{measurement}
-		structure into the embedded \co{->meas} field.
-	\item	Use \co{rcu_assign_pointer()} to point \co{->mp}
-		back to the old embedded \co{->meas} field.
-	\item	After another grace period elapses, free up the
-		new \co{measurement} structure.
-	\end{enumerate}
+\item
+使用 \co{rcu_assign_pointer()} 将 \co{->mp}
+		指向此新结构。
 
-	This approach uses a heavier weight update procedure to eliminate
+Use \co{rcu_assign_pointer()} to point \co{->mp} to
+		this new structure.
+\item
+等待grace period过去，例如使用
+		\co{synchronize_rcu()} 或 \co{call_rcu()}。
+
+Wait for a grace period to elapse, for example using
+		either \co{synchronize_rcu()} or \co{call_rcu()}.
+\item
+将新 \co{measurement} 结构中的测量值
+		复制到嵌入的 \co{->meas} 字段中。
+
+Copy the measurements from the new \co{measurement}
+		structure into the embedded \co{->meas} field.
+\item
+使用 \co{rcu_assign_pointer()} 将 \co{->mp}
+		指回旧的嵌入 \co{->meas} 字段。
+
+Use \co{rcu_assign_pointer()} to point \co{->mp}
+		back to the old embedded \co{->meas} field.
+\item
+在另一个grace period过去后，
+		释放新的 \co{measurement} 结构。
+
+After another grace period elapses, free up the
+		new \co{measurement} structure.
+\end{enumerate}
+
+这种方法使用较重的更新过程来消除
+	常见情况下的额外缓存未命中。
+	额外的缓存未命中仅在更新实际进行中时才会发生。
+
+This approach uses a heavier weight update procedure to eliminate
 	the extra cache miss in the common case.
 	The extra cache miss will be incurred only while an update is
 	actually in progress.
 }\QuickQuizEnd
+
+这种方法允许读者以最小的开销，看到选定字段的关联值。
+在读者仅查看单个数据元素的常见情况下，
+这种每数据元素的一致性就已足够。
 
 This approach enables readers to see correlated values for selected
 fields, but while incurring minimal read-side overhead.
@@ -658,20 +1080,37 @@ a reader looks only at a single data element.
 % @@@ Issaquah Challenge.
 % @@@ RLU & MV-RLU (Eventually the corresponding patents.)
 
-\subsection{Update-Friendly Traversal}
+\subsection{更新友好型遍历}
 \label{sec:together:Update-Friendly Traversal}
+
+假设需要对哈希表中所有元素进行统计扫描。
+例如，Schr\"odinger 可能希望计算其所有动物的
+平均体长体重比。\footnote{
+	为什么这样的量会有用？
+	我也不知道！
+	但分组统计通常是有用的。\\
+Why would such a quantity be useful?
+	Beats me!
+	But group statistics are often useful.}
+进一步假设 Schr\"odinger 愿意忽略
+由于在统计扫描进行期间，动物被添加到
+哈希表或从中删除而引起的轻微误差。
+Schr\"odinger 应当怎么来控制并发性？
 
 Suppose that a statistical scan of all elements in a hash table is
 required.
 For example, Schr\"odinger might wish to compute the average
-length-to-weight ratio over all of his animals.\footnote{
-	Why would such a quantity be useful?
-	Beats me!
-	But group statistics are often useful.}
+length-to-weight ratio over all of his animals.
 Suppose further that Schr\"odinger is willing to ignore slight
 errors due to animals being added to and removed from the hash
 table while this statistical scan is being carried out.
 What should Schr\"odinger do to control concurrency?
+
+一种方法是将统计扫描置于 RCU 读侧临界区之内。
+这允许更新并发地进行，而不影响扫描过程。
+特别是，扫描过程不会阻塞更新，反之亦然，
+这允许即使面对高频率的更新，
+也能对包含大量数据元素的哈希表进行优雅的扫描。
 
 One approach is to enclose the statistical scan in an RCU read-side
 critical section.
@@ -682,13 +1121,23 @@ which allows scan of hash tables containing very large numbers of
 elements to be supported gracefully, even in the face of very high
 update rates.
 
-\QuickQuiz{
-	But how does this scan work while a resizable hash table
+\QuickQuiz{但在调整哈希表大小时，此扫描如何工作？
+	在那种情况下，旧的和新的哈希表
+	都不能保证包含哈希表中的所有元素！
+
+But how does this scan work while a resizable hash table
 	is being resized?
 	In that case, neither the old nor the new hash table is
 	guaranteed to contain all the elements in the hash table!
-}\QuickQuizAnswer{
-	True, resizable hash tables as described in
+}\QuickQuizAnswer{确实，如
+	\cref{sec:datastruct:Non-Partitionable Data Structures}
+	中描述的可调整大小的哈希表
+	在调整大小期间不能被完全扫描。
+	一个简单的解决方法是在扫描时获取
+	\co{hashtab} 结构的 \co{->ht_lock}，
+	但这会阻止多个扫描同时进行。
+
+True, resizable hash tables as described in
 	\cref{sec:datastruct:Non-Partitionable Data Structures}
 	cannot be fully scanned while being resized.
 	One simple way around this is to acquire the
@@ -696,7 +1145,12 @@ update rates.
 	but this prevents more than one scan from proceeding
 	concurrently.
 
-	Another approach is for updates to mutate the old hash
+另一种方法是让更新在调整大小进行中时
+	同时修改旧的和新的哈希表。
+	这将允许扫描在旧哈希表中找到所有元素。
+	实现这一点留给读者作为练习。
+
+Another approach is for updates to mutate the old hash
 	table as well as the new one while resizing is in
 	progress.
 	This would allow scans to find all elements in the old
@@ -704,12 +1158,25 @@ update rates.
 	Implementing this is left as an exercise for the reader.
 }\QuickQuizEnd
 
-\subsection{Scalable Reference Count Two}
+\subsection{可扩展引用计数之二}
 \label{sec:together:Scalable Reference Count Two}
+
+假设\IXalt{引用计数}{reference count}正在成为性能或可扩展性的瓶颈。
+你能做什么？
 
 Suppose a \IX{reference count} is becoming a performance or scalability
 bottleneck.
 What can you do?
+
+一种方法是为每个引用计数使用per-CPU 计数器，
+与 \cref{chp:Counting} 中的算法类似，
+特别是 \cref{sec:count:Exact Limit Counters}
+中描述的精确限制计数器。
+需要在这些计数器的per-CPU 和全局模式之间切换，
+这导致要么递增和递减开销高
+（\cref{sec:count:Atomic Limit Counter Implementation}），
+要么使用 POSIX 信号
+（\cref{sec:count:Signal-Theft Limit Counter Design}）。
 
 One approach is to use per-CPU counters for each reference count,
 somewhat similar to the algorithms in \cref{chp:Counting}, in particular,
@@ -721,6 +1188,14 @@ results either in expensive increments and decrements on the one hand
 or in the use of POSIX signals on the other
 (\cref{sec:count:Signal-Theft Limit Counter Design}).
 
+另一种方法是使用 RCU 来调解per-CPU 和全局计数模式之间的切换。
+每个更新在 RCU 读侧临界区内进行，
+每个更新检查一个标志以确定是更新
+per-CPU 计数器还是全局计数器。
+要切换模式，更新标志，等待grace period，
+然后将任何剩余的计数从per-CPU 计数器
+移到全局计数器，反之亦然。
+
 Another approach is to use RCU to mediate the switch between per-CPU
 and global counting modes.
 Each update is carried out within an RCU read-side critical section,
@@ -729,6 +1204,15 @@ per-CPU counters on the one hand or the global on the other.
 To switch modes, update the flag, wait for a grace period, and then
 move any remaining counts from the per-CPU counters to the global
 counter or vice versa.
+
+Linux 内核在其 \co{percpu_ref} 引用计数器风格中使用了
+这种 RCU 中介的方法。
+使用此引用计数器的代码必须使用 \co{percpu_ref_init()}
+初始化 \co{percpu_ref} 结构，
+该函数接受的参数包括：指向结构的指针、
+引用计数达到零时调用的函数的指针、
+一组模式标志和一组 \co{kmalloc()} \co{GFP_} 标志。
+正常初始化后，结构具有一个引用并处于per-CPU 模式。
 
 The Linux kernel uses this RCU-mediated approach in its \co{percpu_ref}
 style of reference counter.
@@ -740,6 +1224,17 @@ of \co{kmalloc()} \co{GFP_} flags.
 After normal initialization, the structure has one reference and
 is in per-CPU mode.
 
+模式标志通常为零，但如果计数器要从
+慢速非per-CPU（即原子）模式开始，
+可以包含 \co{PERCPU_REF_INIT_ATOMIC} 位。
+还有一个 \co{PERCPU_REF_ALLOW_REINIT} 位，
+允许给定的 \co{percpu_ref} 计数器通过调用
+\co{percpu_ref_reinit()} 来重用，
+而无需释放和重新分配。
+无论 \co{percpu_ref} 结构如何初始化，
+都可以使用 \co{percpu_ref_get()} 获取引用，
+使用 \co{percpu_ref_put()} 释放引用。
+
 The mode flags are usually zero, but can include the
 \co{PERCPU_REF_INIT_ATOMIC} bit if the counter is to start in slow
 non-per-CPU (that is, atomic) mode.
@@ -749,6 +1244,15 @@ a given \co{percpu_ref} counter to be reused via a call to
 Regardless of how the \co{percpu_ref} structure is initialized,
 \co{percpu_ref_get()} may be used to acquire a reference and
 \co{percpu_ref_put()} may be used to release a reference.
+
+在per-CPU 模式下，\co{percpu_ref} 结构
+无法确定其值是否已达到零。
+当需要这样的判断时，可以调用 \co{percpu_ref_kill()}。
+此函数将结构切换到原子模式，
+并删除由 \co{percpu_ref_init()} 调用安装的初始引用。
+当然，在原子模式下，调用 \co{percpu_ref_get()} 和
+\co{percpu_ref_put()} 相当昂贵，
+但 \co{percpu_ref_put()} 可以知道值何时达到零。
 
 When in per-CPU mode, the \co{percpu_ref} structure cannot determine whether
 or not its value has reached zero.
@@ -760,17 +1264,36 @@ Of course, when in atomic mode, calls to \co{percpu_ref_get()} and
 \co{percpu_ref_put()} are quite expensive, but \co{percpu_ref_put()}
 can tell when the value reaches zero.
 
+希望了解更多 \co{percpu_ref} 信息的读者
+请参阅 Linux 内核文档和源代码。
+
 Readers desiring more \co{percpu_ref} information are referred to
 the Linux-kernel documentation and source code.
 
-\subsection{Retriggered Grace Periods}
+\subsection{重触发grace period}
 \label{sec:together:Retriggered Grace Periods}
+
+没有 \co{call_rcu_cancel()}，
+所以一旦 \co{rcu_head} 结构传递给 \co{call_rcu()}，
+就无法收回。
+必须让它保持不变，直到回调被调用。
+在常见情况下，这是应该的，
+因为 \co{rcu_head} 结构正走在通往释放的单行道上。
 
 There is no \co{call_rcu_cancel()}, so once an \co{rcu_head} structure
 is passed to \co{call_rcu()}, there is no calling it back.
 It must be left alone until the callback is invoked.
 In the common case, this is as it should be because the \co{rcu_head}
 structure is on a one-way journey to deallocation.
+
+然而，有些用例将 RCU 与显式的 \co{open()} 和
+\co{close()} 调用结合使用。
+在 \co{close()} 调用之后，读者不应该开始
+对数据结构的新访问，
+但很可能有读者正在完成其遍历。
+这种情况可以用通常的方式处理：
+在 \co{close()} 调用之后等待一个grace period，
+然后再释放数据结构。
 
 However, there are use cases that combine RCU and explicit \co{open()}
 and \co{close()} calls.
@@ -781,21 +1304,40 @@ This situation can be handled in the usual manner:
 Wait for a grace period following the \co{close()} call before freeing
 the data structures.
 
+但如果在grace period结束前调用了 \co{open()} 怎么办？
+
 But what if \co{open()} is called before the grace period ends?
+
+同样，没有 \co{call_rcu_cancel()}，
+所以另一种方法是设置一个由回调函数检查的标志，
+回调函数可以选择不实际释放任何东西。
+问题解决了！
 
 Again, there is no \co{call_rcu_cancel()}, so another approach is to
 set a flag that is checked by the callback function, which can opt out
 of actually freeing anything.
 Problem solved!
 
+但如果在grace period结束前先调用了 \co{open()}
+然后又调用了 \co{close()} 怎么办？
+
 But what if \co{open()} and then another \co{close()} are both called
 before the grace period ends?
+
+一种方法是为标志设置第二个值，
+使回调重新将自身排队。
 
 One approach is to have a second value for the flag that causes the
 callback to requeue itself.
 
+但如果不仅有 \co{open()} 然后 \co{close()}，
+还有在grace period结束前的另一个 \co{open()} 呢？
+
 But what if there is not only a \co{open()} and then another \co{close()},
 but also another \co{open()} before the grace period ends?
+
+在这种情况下，回调需要设置状态来反映
+最后一个 \co{open()} 仍然有效。
 
 In this case, the callback needs to set state to reflect that last
 \co{open()} still being in effect.
@@ -803,15 +1345,34 @@ In this case, the callback needs to set state to reflect that last
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{together/retriggergp}}
-\caption{Retrigger-Grace-Period State Machine}
+\caption{重触发grace period状态机}
 \label{fig:count:Retrigger-Grace-Period State Machine}
 \end{figure}
+
+沿着这条思路继续，我们得到了
+\cref{fig:count:Retrigger-Grace-Period State Machine}
+中所示的状态机。
+初始状态是 CLOSED，运行状态是 OPEN\@。
+菱形箭头表示 \co{call_rcu()} 调用，
+标有 ``CB'' 的箭头表示回调调用。
 
 Continuing this line of thought leads us to the state machine
 shown in \cref{fig:count:Retrigger-Grace-Period State Machine}.
 The initial state is CLOSED and the operational state is OPEN\@.
 The diamond-shaped arrowheads denote \co{call_rcu()} invocation, while
 the arrows labeled ``CB'' denote callback invocation.
+
+通过此状态机的正常路径遍历状态 CLOSED、
+OPEN、CLOSING（调用 \co{call_rcu()}），
+然后在回调被调用后回到 CLOSED。
+如果在grace period完成之前调用了 \co{open()}，
+状态机遍历循环 OPEN、CLOSING（调用
+\co{call_rcu()}）、REOPENING，
+然后在回调被调用后回到 OPEN。
+如果在grace period完成之前调用了 \co{open()} 然后 \co{close()}，
+状态机遍历循环 OPEN、CLOSING（调用
+\co{call_rcu()}）、REOPENING、RECLOSING，
+然后在回调被调用后回到 CLOSING。
 
 The normal path through this state machine traverses the states CLOSED,
 OPEN, CLOSING (with an invocation of \co{call_rcu()}), and back to CLOSED
@@ -825,6 +1386,13 @@ completes, the state machine traverses the cycle OPEN, CLOSING (with
 an invocation of \co{call_rcu()}), REOPENING, RECLOSING, and back to CLOSING once the
 callback has been invoked.
 
+给定一个无限的 \co{close()} 和 \co{open()} 交替调用序列，
+状态机将遍历 OPEN 和 CLOSING（调用 \co{call_rcu()}），
+然后交替停留在 REOPENING 和 RECLOSING 状态。
+一旦grace period结束，状态机将转换到
+CLOSING 或 OPEN 状态，
+取决于回调是在 RECLOSING 还是 REOPENING 状态中被调用。
+
 Given an indefinite alternating sequence of \co{close()} and \co{open()}
 invocations, the state machine would traverse OPEN, and CLOSING (with
 an invocation of \co{call_rcu()}), followed by alternating sojourns in
@@ -835,16 +1403,32 @@ RECLOSING or REOPENING states the callback was invoked in.
 
 \begin{listing}
 \ebresizeverb{.88}{\input{CodeSamples/together/retrigger-gp@whole.fcv}}
-\caption{Retriggering a Grace Period (Pseudocode)}
+\caption{重触发grace period（伪代码）}
 \label{lst:together:Retriggering a Grace Period}
 \end{listing}
+
+此状态机的粗略伪代码如
+\cref{lst:together:Retriggering a Grace Period} 所示。
 
 Rough pseudocode of this state machine is shown in
 \cref{lst:together:Retriggering a Grace Period}.
 \begin{fcvref}[ln:together:retrigger-gp:whole]
+五个状态如 \clnrefrange{states:b}{states:e} 所示，
+当前状态保存在 \clnref{status} 的 \co{rtrg_status} 中，
+由 \clnref{lock} 的锁保护。
+
 The five states are shown on \clnrefrange{states:b}{states:e},
 the current state is held in \co{rtrg_status} on \clnref{status},
 which is protected by the lock on \clnref{lock}.
+
+三个 CB 转换（从状态 CLOSING、REOPENING
+和 RECLOSING 发出）由
+\clnrefrange{close_cb:b}{close_cb:e} 的 \co{close_cb()} 函数实现。
+\Clnref{cleanup} 在转换到 CLOSED 状态时
+调用用户提供的 \co{close_cleanup()}
+来执行任何最终的清理操作，如释放内存。
+\Clnref{call_rcu1} 包含 \co{call_rcu()} 调用，
+它导致稍后转换到 CLOSED 状态。
 
 The three CB transitions (emanating from states CLOSING, REOPENING,
 and RECLOSING) are implemented by the \co{close_cb()} function shown
@@ -855,10 +1439,23 @@ transitioning to the CLOSED state.
 \Clnref{call_rcu1} contains the \co{call_rcu()} invocation that
 causes a later transition to the CLOSED state.
 
+\clnrefrange{open:b}{open:e} 的 \co{open()} 函数实现
+到 OPEN、CLOSING 和 REOPENING 状态的转换，
+\clnref{do_open} 调用 \co{do_open()} 函数来实现
+任何所需数据结构的分配和初始化。
+
 The \co{open()} function on \clnrefrange{open:b}{open:e} implements
 the transitions to the OPEN, CLOSING, and REOPENING states, with
 \clnref{do_open} invoking a \co{do_open()} function to implement
 any allocation and initialization of any needed data structures.
+
+\clnrefrange{close:b}{close:e} 的 \co{close()} 函数
+实现到 CLOSING 和 RECLOSING 状态的转换，
+\clnref{do_close} 调用 \co{do_close()} 函数来执行
+完成此转换可能需要的任何操作，
+例如导致后续的只读遍历返回错误。
+\Clnref{call_rcu2} 包含 \co{call_rcu()} 调用，
+它导致稍后转换到 CLOSED 状态。
 
 The \co{close()} function on \clnrefrange{close:b}{close:e}
 implements the transitions to the CLOSING and RECLOSING states,
@@ -869,17 +1466,33 @@ for example, causing later read-only traversals to return errors.
 causes a later transition to the CLOSED state.
 \end{fcvref}
 
+此状态机和伪代码展示了如何在那些罕见的
+需要此类语义的情况下获得 \co{call_rcu_cancel()} 的效果。
+
 This state machine and pseudocode shows how to get the effect of a
 \co{call_rcu_cancel()} in those rare situations needing such semantics.
 
-\subsection{Long-Duration Accesses Two}
+\subsection{长时间访问之二}
 \label{sec:together:Long-Duration Accesses Two}
+
+假设一个读写锁的读者持有锁的时间太长，
+导致更新被过度延迟。
+进一步假设该读者无法合理地转换为
+使用引用计数
+（否则参见 \cref{sec:together:Long-Duration Accesses}）。
 
 Suppose a reader-writer-locking reader is holding the lock for so
 long that updates are excessively delayed.
 Suppose further that this reader cannot reasonably be converted to
 use reference counting
 (otherwise, see \cref{sec:together:Long-Duration Accesses}).
+
+如果该读者可以合理地转换为使用 RCU，
+这可能解决问题。
+原因是 RCU 读者不会完全阻塞更新，
+而只阻塞那些更新的清理部分（包括内存回收）。
+因此，如果系统有充足的内存，
+将读写锁转换为 RCU 可能就足够了。
 
 If that reader can be reasonably converted to use RCU, that might
 solve the problem.
@@ -889,26 +1502,42 @@ memory reclamation).
 Therefore, if the system has ample memory, converting the reader-writer
 lock to RCU may suffice.
 
+然而，转换为 RCU 并不总是足够的。
+例如，代码可能在单个 RCU 读侧临界区内
+遍历一个极其大的链式数据结构，
+这可能极大地延长 RCU grace period，导致系统内存耗尽。
+这些情况可以用几种不同的方式处理：
+
 However, converting to RCU does not always suffice.
 For example, the code might traverse an extremely large linked data
 structure within a single RCU read-side critical section, which might
 so greatly extend the RCU grace period that the system runs out of memory.
 These situations can be handled in several ways:
 \begin{enumerate*}[(1)]
-\item	Use SRCU instead of RCU,
-\item	Acquire a (possibly per-CPU) reference before exiting the RCU
+\item 使用 SRCU 代替 RCU，\quad Use SRCU instead of RCU,
+\item 在退出 RCU 读者之前获取引用（可能是per-CPU 的），或者\quad Acquire a (possibly per-CPU) reference before exiting the RCU
 	reader, or
-\item	Acquire a hazard pointer before exiting the RCU reader.
+\item 在退出 RCU 读者之前获取风险指针。\quad Acquire a hazard pointer before exiting the RCU reader.
 \end{enumerate*}
 
-\QuickQuiz{
-	But if you are going to use hazard pointers anyway, why not just
+\QuickQuiz{但如果无论如何都要使用风险指针，为什么不直接
+	到处使用它们而完全放弃 RCU 呢？
+
+But if you are going to use hazard pointers anyway, why not just
 	use them everywhere and dispense entirely with RCU?
-}\QuickQuizAnswer{
-	In many cases, switching completely to hazard pointers makes a
+}\QuickQuizAnswer{在许多情况下，完全切换到风险指针是非常合理的。
+
+In many cases, switching completely to hazard pointers makes a
 	great deal of sense.
 
-	However, please keep in mind that hazard pointers cannot
+然而，请记住风险指针不能在所有情况下无条件地
+	遍历受 hazard 保护的指针。
+	在这种情况下，完全放弃 RCU 可能会大大增加
+	遍历需要长期保护的数据元素的链式数据结构的复杂性。
+	最佳策略是使用 RCU 遍历链式数据结构，
+	并使用风险指针保护该遍历末端的数据元素。
+
+However, please keep in mind that hazard pointers cannot
 	unconditionally traverse a hazard-protected pointer in all cases.
 	In such cases, completely dispensing with RCU might greatly
 	complicate the traversal of the linked data structure leading
@@ -917,7 +1546,13 @@ These situations can be handled in several ways:
 	data structure and hazard pointers to protect the data element
 	at the end of this traversal.
 
-	In contrast to other
+与其他工作~\cite{JeehoonKang2020MarryHazptrRCU}不同，
+	这种将风险指针和 RCU 结合的方法利用了
+	两种机制的优势。
+	只是要非常小心地在退出 RCU 读侧临界区 \emph{之前}
+	获取风险指针！
+
+In contrast to other
 	work~\cite{JeehoonKang2020MarryHazptrRCU},
 	this method of marrying hazard pointers and RCU leverages the
 	strengths of both mechanisms.
@@ -925,8 +1560,15 @@ These situations can be handled in several ways:
 	exiting the RCU read-side critical section!
 }\QuickQuizEnd
 
-\subsubsection{Use SRCU}
+\subsubsection{使用 SRCU}
 \label{sec:together:Use SRCU}
+
+在 Linux 内核中，RCU 是全局的。
+换句话说，内核中任何地方的长时间运行的 RCU 读者
+都会延迟当前的 RCU grace period。
+如果长时间运行的 RCU 读者正在遍历一个小数据结构，
+那少量的数据就延迟了所有其他数据结构的释放，
+这可能导致内存耗尽。
 
 In the Linux kernel, RCU is global.
 In other words, any long-running RCU reader anywhere in the kernel will
@@ -935,12 +1577,32 @@ If the long-running RCU reader is traversing a small data structure,
 that small amount of data is delaying freeing of all other data structures,
 which can result in memory exhaustion.
 
+避免此问题的一种方法是对该长时间运行的
+RCU 读者的数据结构使用 SRCU，
+使用其自己的 \co{srcu_struct} 结构。
+由此产生的长时间运行的 SRCU 读者
+将仅延迟该 \co{srcu_struct} 结构的grace period，
+而不延迟 RCU 的grace period，
+从而避免内存耗尽。
+更多详情请参见 \cref{sec:defer:RCU Linux-Kernel API} 中的 SRCU API。
+
 One way to avoid this problem is to use SRCU for that long-running RCU
 reader's data structure, with its own \co{srcu_struct} structure.
 The resulting long-running SRCU readers will then delay only that
 \co{srcu_struct} structure's grace periods, and not those of RCU,
 thus avoiding memory exhaustion.
 For more details, see the SRCU API in \cref{sec:defer:RCU Linux-Kernel API}.
+
+不幸的是，这种方法确实有一些缺点。
+首先，SRCU 读者不受优先级提升的约束，
+这可能导致繁忙系统上低优先级 SRCU 读者的额外延迟。
+更糟的是，定义单独的 \co{srcu_struct} 结构
+减少了 RCU 更新者的数量，
+这反过来增加了每个更新者的grace period开销。
+这意味着为每个当前 Linux 内核 RCU 用例
+都提供其自己的 \co{srcu_struct} 结构，
+可能会将系统范围的grace period开销
+乘以此类结构的数量。
 
 Unfortunately, this approach does have some drawbacks.
 For one thing, SRCU readers are not subject to priority boosting, which can
@@ -953,23 +1615,47 @@ This means that giving each current Linux-kernel RCU use case its own
 \co{srcu_struct} structure could multiply system-wide grace-period
 overhead by the number of such structures.
 
+因此，通常更好的做法是获取某种非 RCU 引用
+以暂时退出 RCU 读侧临界区，
+如下一节所述。
+
 Therefore, it is often better to acquire some sort of non-RCU reference
 on the needed data to permit a momentary exit from the RCU read-side
 critical section, as described in the next section.
 
-\subsubsection{Acquire a Reference}
+\subsubsection{获取引用}
 \label{sec:together:Acquire a Reference}
 
+如果 RCU 读侧临界区太长，就缩短它！
+
 If the RCU read-side critical section is too long, shorten it!
+
+在某些情况下，这可以轻松完成。
+例如，扫描静态分配的哈希桶数组的所有哈希链的代码
+可以同样轻松地在各自的临界区中扫描每个哈希链。
 
 In some cases, this can be done trivially.
 For example, code that scans all of the hash chains of a statically
 allocated array of hash buckets can just as easily scan each hash chain
 within its own critical section.
 
+这之所以有效，是因为哈希链通常相当短，而且是设计如此。
+当遍历长链式结构时，必须有某种方式
+在中间停下来并在稍后恢复。
+
 This works because hash chains are normally quite short, and by design.
 When traversing long linked structures, it is necessary to have some
 way of stopping in the middle and resuming later.
+
+例如，在 Linux 内核 v5.16 中，
+\co{khugepaged_scan_file()} 函数使用 \co{need_resched()}
+检查其他任务是否需要当前 CPU，
+如果是，则调用 \co{xas_pause()} 适当调整
+遍历的迭代器，然后调用 \co{cond_resched_rcu()}
+让出 CPU\@。
+\co{cond_resched_rcu()} 函数依次调用 \co{rcu_read_unlock()}、
+\co{cond_resched()} 和最后 \co{rcu_read_lock()}，
+以退出 RCU 读侧临界区来让出 CPU。
 
 For example, in Linux kernel v5.16, the \co{khugepaged_scan_file()}
 function checks to see if some other task needs the current CPU
@@ -980,41 +1666,78 @@ In turn, the \co{cond_resched_rcu()} function invokes \co{rcu_read_unlock()},
 \co{cond_resched()}, and finally \co{rcu_read_lock()} to drop out of
 the RCU read-side critical section in order to yield the CPU.
 
+当这种简单的临界区缩短不可行时，
+另一种方法是获取对象的引用，
+然后退出 RCU 读侧临界区。
+v6.17 内核中的 \co{txopt_get()} 函数采用了这种方法，
+使用 \co{refcount_inc_not_zero()} 尝试获取引用。
+
 When this sort of trivial critical-section shortening is infeasible,
 another approach is to acquire a reference to the object, then
 exit the RCU read-side critical section.
 The \co{txopt_get()} function in the v6.17 kernel takes this approach,
 using \co{refcount_inc_not_zero()} to attempt to acquire the reference.
 
-\subsubsection{Acquire a Hazard-Pointer Reference}
+\subsubsection{获取 Hazard-Pointer 引用}
 \label{sec:together:Acquire a Hazard-Pointer Reference}
+
+不过，\co{refcount_inc_not_zero()} 等原子操作有时会导致
+过多的内存竞争。
+在这种情况下，另一种修复方法是使用风险指针
+而非显式引用计数。
 
 Except that atomic operations such as \co{refcount_inc_not_zero()}
 sometimes result in excessive memory contention.
 In this case, one further fix is to use hazard pointers instead of an
 explicit reference count.
 
+当然，在可行的情况下，另一种方法是切换到
+对暂时退出 RCU 读侧临界区更友好的
+数据结构，如哈希表。
+
 Of course, where feasible, another approach would be to switch to a
 data structure such as a hash table that is more friendly to momentarily
 dropping out of an RCU read-side critical section.
 
-\QuickQuiz{
-	But how would this work with a resizable hash table, such
+\QuickQuiz{但这如何与可调整大小的哈希表一起工作，
+	例如
+	\cref{sec:datastruct:Non-Partitionable Data Structures}
+	中描述的那个？
+
+But how would this work with a resizable hash table, such
 	as the one described in
 	\cref{sec:datastruct:Non-Partitionable Data Structures}?
-}\QuickQuizAnswer{
-	In this case, more care is required because the hash table
+}\QuickQuizAnswer{在这种情况下，需要更多的注意，
+	因为在我们暂时退出 RCU 读侧临界区期间，
+	哈希表很可能被调整了大小。
+	更糟的是，调整大小操作可以预期会释放旧的哈希桶，
+	使我们指向空闲列表。
+
+In this case, more care is required because the hash table
 	might well be resized during the time that we momentarily
 	exited the RCU read-side critical section.
 	Worse yet, the resize operation can be expected to free the
 	old hash buckets, leaving us pointing to the freelist.
 
-	But it is not sufficient to prevent the old hash buckets
+但仅仅阻止旧哈希桶被释放是不够的。
+	还必须确保那些桶继续被更新。
+
+But it is not sufficient to prevent the old hash buckets
 	from being freed.
 	It is also necessary to ensure that those buckets continue
 	to be updated.
 
-	One way to handle this is to have a reference count on each
+处理此问题的一种方法是在每组桶上
+	设置一个引用计数，初始值设为 1。
+	全表扫描将在扫描开始时获取一个引用
+	（但仅在引用非零时），
+	并在扫描结束时释放它。
+	调整大小操作将填充新桶、释放引用、
+	等待grace period，然后等待引用变为零。
+	一旦引用为零，调整大小操作可以让更新者
+	忘记旧的哈希桶，然后释放它。
+
+One way to handle this is to have a reference count on each
 	set of buckets, which is initially set to the value one.
 	A full-table scan would acquire a reference at the beginning of
 	the scan (but only if the reference is non-zero) and release it
@@ -1025,12 +1748,22 @@ dropping out of an RCU read-side critical section.
 	Once the reference was zero, the resizing could let updaters
 	forget about the old hash buckets and then free it.
 
-	Actual implementation is left to the interested reader, who will
+实际实现留给有兴趣的读者，
+	他们将从此任务中获得很多见解。
+
+Actual implementation is left to the interested reader, who will
 	gain much insight from this task.
 }\QuickQuizEnd
 
-\subsection{Lockless Configuration Update}
+\subsection{无锁配置更新}
 \label{sec:together:Lockless Configuration Update}
+
+假设你有一个全局指针，
+它要么是 \co{NULL}，
+要么指向一个提供配置信息的单例数据结构，
+类似于
+\cref{sec:defer:Minimal Insertion and Deletion} 中讨论的情况。
+本节增加的变化是允许并发无锁更新。
 
 Suppose that you have a single global pointer that is either \co{NULL}
 or points to a singleton data structure that provides configuration
@@ -1041,9 +1774,15 @@ updates.
 
 \begin{listing}
 \input{CodeSamples/formal/herd/C-MP+o-xchg-rcusync-o+o-xchg-rcusync-o+rl-o-o-rul@whole.fcv}
-\caption{Configuration-Update Example}
+\caption{配置更新示例}
 \label{lst:formal:Configuration-Update Example}
 \end{listing}
+
+乍一看，该节中的更新是无锁的，
+因为它们使用 \co{rcu_assign_pointer()}。
+然而，如果我们有并发的无锁更新，
+一个更新的 \co{rcu_assign_pointer()}
+可能被下一个更新悄悄覆盖，导致内存泄漏。
 
 At first glance, the updates in that section are lockless, given that
 they use \co{rcu_assign_pointer()}.
@@ -1051,6 +1790,16 @@ However, if we have concurrent lockless updates, one update's
 \co{rcu_assign_pointer()} can be silently overwritten by the next update,
 resulting in a memory leak.
 \begin{fcvref}[ln:formal:C-MP+o-xchg-rcusync-o+o-xchg-rcusync-o+rl-o-o-rul:whole]
+避免这种情况的一种方法是使用原子 \co{xchg()} 指令，
+如 \cref{lst:formal:Configuration-Update Example}
+的 \clnref{P0:xchg, P1:xchg} 所示。
+这样，被覆盖的 \co{xchg()} 返回的指针
+由下一个 \co{xchg()} 返回，
+允许调用者在 RCU grace period后释放它
+（\clnref{P0:sync, P1:sync}）。
+因为 Linux 内核内存模型（memory model）不支持动态分配，
+此代码通过存储值零来模拟释放。
+
 One way to avoid this is to use an atomic \co{xchg()} instruction,
 as shown on \clnref{P0:xchg, P1:xchg} of
 \cref{lst:formal:Configuration-Update Example}.
@@ -1062,19 +1811,34 @@ this code emulates freeing by storing the value zero.
 \end{fcvref}
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	Wait!!!
-	\begin{fcvref}[ln:formal:C-MP+o-xchg-rcusync-o+o-xchg-rcusync-o+rl-o-o-rul:whole]
-	Isn't it necessary for \clnref{P0:free, P1:free} of
+\QuickQuizB{等等！！！
+
+Wait!!!
+\begin{fcvref}[ln:formal:C-MP+o-xchg-rcusync-o+o-xchg-rcusync-o+rl-o-o-rul:whole]
+\cref{lst:formal:Configuration-Update Example}
+	的 \clnref{P0:free, P1:free}
+	不需要检查从 \clnref{P0:xchg, P1:xchg} 返回的
+	\co{NULL} 指针吗？
+
+Isn't it necessary for \clnref{P0:free, P1:free} of
 	\cref{lst:formal:Configuration-Update Example}
 	to check for a \co{NULL} pointer returned from
 	\clnref{P0:xchg, P1:xchg}?
-	\end{fcvref}
-}\QuickQuizAnswerB{
-	In this textbook example, no.
+\end{fcvref}
+}\QuickQuizAnswerB{在这个教科书示例中，不需要。
 
-	\begin{fcvref}[ln:formal:C-MP+o-xchg-rcusync-o+o-xchg-rcusync-o+rl-o-o-rul:whole]
-	This is because \clnref{init:p} initialized pointer~\co{p} to point to
+In this textbook example, no.
+
+\begin{fcvref}[ln:formal:C-MP+o-xchg-rcusync-o+o-xchg-rcusync-o+rl-o-o-rul:whole]
+这是因为 \clnref{init:p} 将指针 \co{p} 初始化为
+	指向变量 \co{a}，所以此指针永远不会是 \co{NULL}。
+	然而，这是一个很好的问题，
+	因为在大多数生产级代码中，
+	确实需要 \co{NULL} 检查。
+	此外，本节的第一句话暗示指针实际上可能是 \co{NULL}。
+	添加 NULL 检查留给读者作为练习。
+
+This is because \clnref{init:p} initialized pointer~\co{p} to point to
 	variable~\co{a}, so that this pointer will never be \co{NULL}.
 	However, this is a very good question to ask because in most
 	production-quality code, a \co{NULL} check would indeed be
@@ -1082,31 +1846,56 @@ this code emulates freeing by storing the value zero.
 	On top of that, the first sentence of this section suggested
 	that the pointer might in fact be \co{NULL}.
 	Adding the NULL checks is left as an exercise for the reader.
-	\end{fcvref}
+\end{fcvref}
 }\QuickQuizEndB
 %
-\QuickQuizE{
-	Do we really need \co{xchg()} in
+\QuickQuizE{我们在 \cref{lst:formal:Configuration-Update Example}
+	中真的需要 \co{xchg()} 吗？
+	为什么不用简单的加载后跟简单的存储？
+
+Do we really need \co{xchg()} in
 	\cref{lst:formal:Configuration-Update Example}?
 	Why not a simple load followed by a simple store?
-}\QuickQuizAnswerE{
-	Yes, we really do need that \co{xchg()}.
+}\QuickQuizAnswerE{是的，我们确实需要那个 \co{xchg()}。
+	如果我们使用简单的加载后跟简单的存储，
+	另一个进程可能在加载和存储之间更新指针，
+	导致该进程的元素被覆盖和泄漏。
+
+Yes, we really do need that \co{xchg()}.
 	If we used a simple load followed by a simple store, then another
 	process could update the pointer between that load and that store,
 	resulting in that other process's element being overwritten and
 	leaked.
 
-	But don't take \emph{my} word for it.
+但不要只听\emph{我}的话。
+	用 \co{herd} 试试看！！！
+	(\path{C-MP+o-o-rcusync-o+o-o-rcusync-o+rl-o-o-rul.litmus})
+
+But don't take \emph{my} word for it.
 	Try it with \co{herd}!!!
 	(\path{C-MP+o-o-rcusync-o+o-o-rcusync-o+rl-o-o-rul.litmus})
 }\QuickQuizEndE
 }		% End of \QuickQuizSeries
 
 \begin{fcvref}[ln:formal:C-MP+o-xchg-rcusync-o+o-xchg-rcusync-o+rl-o-o-rul:whole]
+读者然后可以作为直接的 RCU 读者编写
+（\clnrefrange{P2:lock}{P2:unlock}），
+在 \clnref{P2:load} 加载当前指针，
+在 \clnref{P2:deref} 解引用它。
+
 The reader can then be written as a straightforward RCU reader
 (\clnrefrange{P2:lock}{P2:unlock}),
 loading the current pointer on \clnref{P2:load} and
 dereferencing it on \clnref{P2:deref}.
+
+运行此示例
+(\path{CodeSamples/formal/herd/C-MP+o-xchg-rcusync-o+o-xchg-rcusync-o+rl-o-o-rul.litmus})
+通过 \co{herd}
+（参见 \cref{sec:formal:Axiomatic Approaches}）
+验证了此算法避免了释放后使用错误（\clnref{ex:1}），
+并且它模拟了释放对象 \co{a}、\co{b} 和 \co{c}
+中除一个以外的所有对象（\clnref{ex:2}），
+从而也避免了内存泄漏。
 
 Running this example
 (\path{CodeSamples/formal/herd/C-MP+o-xchg-rcusync-o+o-xchg-rcusync-o+rl-o-o-rul.litmus})
@@ -1117,8 +1906,14 @@ emulates freeing of all but one of the objects~\co{a}, \co{b}, and~\co{c}
 (\clnref{ex:2}), thus also avoiding memory leaks.
 \end{fcvref}
 
-\subsection{Lockless Double-Checked Locking}
+\subsection{无锁双重检查锁定}
 \label{sec:together:Lockless Double-Checked Locking}
+
+双重检查锁定是一种众所周知的模式，
+提供共享状态的首次使用初始化。
+但考虑一个极端低延迟环境，
+其中禁止任何和所有锁的使用。
+在这种约束下如何实现首次使用初始化（和后续更新）？
 
 Double-check locking is a well-known pattern that provides first-use
 initialization of shared state.
@@ -1131,17 +1926,24 @@ under such constraints?
 \ebresizeverb{.9}{
 \input{CodeSamples/formal/herd/C-double-check-rcu-2@whole.fcv}
 }
-\caption{Two-Process Double-Check RCU}
+\caption{两进程双重检查 RCU}
 \label{lst:formal:Two-Process Double-Check RCU}
 \end{listing}
 
-One approach is to use RCU to protect the lookup operation, and to use
-an atomic \co{xchg()} operation to carry out the update.
-As on the prior section, an overwritten object is RCU-freed in order to
-avoid disrupting concurrent readers, for example, as shown in
+一种方法是使用 RCU 来保护查找操作，
+并使用原子 \co{xchg()} 操作来执行更新。
+与上一节一样，被覆盖的对象通过 RCU 释放
+以避免干扰并发读者，例如
 \cref{lst:formal:Two-Process Double-Check RCU}
-(\path{C-double-check-rcu-2.litmus}).\footnote{
-	Those unconvinced by a two-process example are invited to look
+(\path{C-double-check-rcu-2.litmus}) 所示。\footnote{
+	对两进程示例不信服的人可以查看
+	三进程示例
+	(\path{C-double-check-rcu-3.litmus})。
+	对三进程示例不信服的人可以构建更大的示例，
+	但请注意在 Paul 的笔记本电脑上，
+	\co{herd} 分析四进程示例大约需要 20 分钟，
+	而三进程示例大约需要 2 秒。\\
+Those unconvinced by a two-process example are invited to look
 	at a three-process example
 	(\path{C-double-check-rcu-3.litmus}).
 	Those unconvinced by a three-process example are invited to
@@ -1149,14 +1951,40 @@ avoid disrupting concurrent readers, for example, as shown in
 	\co{herd} takes about 20~minutes to analyze a four-process
 	example compared to about 2~seconds for a three-process example.}
 
+One approach is to use RCU to protect the lookup operation, and to use
+an atomic \co{xchg()} operation to carry out the update.
+As on the prior section, an overwritten object is RCU-freed in order to
+avoid disrupting concurrent readers, for example, as shown in
+\cref{lst:formal:Two-Process Double-Check RCU}
+(\path{C-double-check-rcu-2.litmus}).
+
+快速路径覆盖了初始化已经完成的常见情况。
+
 The fastpath covers the common case where initialization has already
 completed.
 \begin{fcvref}[ln:formal:C-double-check-rcu-2:whole:P0]
+\Clnref{lock} 开始 RCU 读侧临界区，
+\clnref{load} 获取当前指针。
+如果 \clnref{if} 确定此指针非 \co{NULL}，
+则初始化已完成，
+\clnref{deref} 获取元素的内容，
+\clnref{unl:1} 退出临界区。
+
 \Clnref{lock} begins an RCU read-side critical section, and \clnref{load} fetches
 the current pointer.
 If \clnref{if} determines that this pointer is non-\co{NULL}, then
 initialization is complete, so that \clnref{deref} fetches the element's contents
 and \clnref{unl:1} exits the critical section.
+
+否则，\clnref{if} 将看到初始化前的 \co{NULL} 指针，
+并将控制转移到 \clnref{unl:2}，退出 RCU 读侧临界区。
+\Clnref{init:a} 初始化元素（抽象掉任何所需的分配），
+\clnref{xchg} 将指向此元素的指针与全局指针 \co{p}
+原子交换，将旧值返回到 \co{r1} 中。
+如果 \clnref{if:2} 确定 \co{r1} 非 \co{NULL}，
+则 \clnref{sync} 等待任何访问旧元素的读者完成，
+\clnref{free} 模拟 \co{kfree()}。
+无论如何，\co{r2} 被设置为初始值 1。
 
 Otherwise, \clnref{if} will see the pre-initialization \co{NULL} pointer
 and transfer control to \clnref{unl:2}, which exits the RCU read-side critical
@@ -1171,8 +1999,16 @@ Either way, \co{r2} is set to the initial value of~1.
 \end{fcvref}
 
 \begin{fcvref}[ln:formal:C-double-check-rcu-2:whole]
+\Clnrefrange{P1:b}{P1:e} 以相同方式操作，
+但使用元素 \co{b} 而非 \co{a}。
+
 \Clnrefrange{P1:b}{P1:e} operate in the same manner, but using element~\co{b} instead
 of~\co{a}.
+
+\Clnref{loc} 显示所有变量以便于调试 litmus 测试。
+\Clnref{ex:1} 验证两个进程都获得了初始化值，
+\clnref{ex:2} 验证没有内存泄漏且至少有一个元素仍在使用中。
+运行 \co{herd} 确认此代码满足这些约束。
 
 \Clnref{loc} displays all variables to ease debugging of the litmus test.
 \Clnref{ex:1} verifies that both processes obtain an initialized value,
@@ -1181,18 +2017,30 @@ one element remains in use.
 Running \co{herd} confirms that this code satisfies these constraints.
 \end{fcvref}
 
-\QuickQuiz{
-	But wouldn't memory allocation also be forbidden in such
+\QuickQuiz{但在这样的低延迟环境中，
+	内存分配不也是被禁止的吗？
+
+But wouldn't memory allocation also be forbidden in such
 	a low-latency environment?
-}\QuickQuizAnswer{
-	It might well be.
+}\QuickQuizAnswer{确实可能。
+	在这种情况下，可能需要预分配，
+	例如在 Linux 内核中，
+	每个 CPU 可能被提供一个预分配的元素。
+
+It might well be.
 	In which case, preallocation might be necessary, for example,
 	in the Linux kernel, each CPU might be provided with a preallocated
 	element.
 }\QuickQuizEnd
 
-\subsection{Lockless Double-Checked Initialization}
+\subsection{无锁双重检查初始化}
 \label{sec:together:Lockless Double-Checked Initialization}
+
+假设我们有
+\cref{sec:together:Lockless Double-Checked Locking}
+中描述的情况，但不需要后续更新。
+在这种约束下实现首次使用初始化（但不需要后续更新）
+的最佳方法是什么？
 
 Suppose we have the situation described in
 \cref{sec:together:Lockless Double-Checked Locking}
@@ -1204,9 +2052,18 @@ subsequent update) under such constraints?
 \ebresizeverb{.9}{
 \input{CodeSamples/formal/herd/C-double-check-cas-2@whole.fcv}
 }
-\caption{Two-Process Double-Check CAS}
+\caption{两进程双重检查 CAS}
 \label{lst:formal:Two-Process Double-Check CAS}
 \end{listing}
+
+在这种情况下，我们只需设置指针 \co{p} 一次。
+这意味着如果任何想要初始化的进程发现
+此指针非 \co{NULL}，它可以简单地放弃其初始化尝试。
+这反过来意味着任何读者只会获得对
+唯一（永生）元素的引用，
+消除了对任何延迟回收的需要。
+因此，可以使用简单的 \co{cmpxchg()} 来实现此初始化过程，
+如 \cref{lst:formal:Two-Process Double-Check CAS} 所示。
 
 In this case, we only ever need to set pointer~\co{p} the one time.
 This means that if any would-be initializing process finds that
@@ -1219,8 +2076,16 @@ This initialization procedure can therefore be implemented using a simple
 \co{cmpxchg()} in \cref{lst:formal:Two-Process Double-Check CAS}.
 
 \begin{fcvref}[ln:formal:C-double-check-cas-2:whole:P0]
+\Clnref{load} 获取指针，如果 \clnref{if} 看到它
+非 \co{NULL}，\clnref{deref} 获取值。
+
 \Clnref{load} fetches the pointer, and if \clnref{if} sees that it is
 non-\co{NULL}, \clnref{deref} picks up the value.
+
+否则，\clnref{init:a} 初始化一个元素，
+\clnref{cmpxchg} 尝试将其安装在指针 \co{p} 处。
+如果此尝试失败，意味着其他进程已经完成了初始化，
+所以 \clnref{free} 释放此进程的元素。
 
 Otherwise, \clnref{init:a} initializes an element and \clnref{cmpxchg}
 attempts to install it at pointer~\co{p}.
@@ -1228,40 +2093,73 @@ If this attempt fails, it means that some other process has already done
 the initialization, so \clnref{free} frees this process's element.
 \end{fcvref}
 
-\QuickQuiz{
-	\begin{fcvref}[ln:formal:C-double-check-cas-2:whole:P0]
-	Doesn't that \co{READ_ONCE()} on \clnref{load}
+\QuickQuiz{\begin{fcvref}[ln:formal:C-double-check-cas-2:whole:P0]
+\cref{lst:formal:Two-Process Double-Check CAS}
+	的 \clnref{load} 上的 \co{READ_ONCE()}
+	不需要是 \co{smp_load_acquire()} 以防止
+	与初始化并发运行的早期读者
+	看到初始化前的垃圾数据吗？
+
+Doesn't that \co{READ_ONCE()} on \clnref{load}
 	\cref{lst:formal:Two-Process Double-Check CAS}
 	need to be \co{smp_load_acquire()} in order to prevent early
 	readers running concurrently with the initialization from seeing
 	pre-initialization garbage?
-	\end{fcvref}
-}\QuickQuizAnswer{
-	No, because \co{READ_ONCE()} is a volatile operation and therefore
+\end{fcvref}
+}\QuickQuizAnswer{不需要，因为 \co{READ_ONCE()} 是 volatile 操作，
+	因此可以作为地址依赖链的头部。
+	理论上，另一个替代方案是 \co{rcu_dereference_raw()}。
+	除了这可能会产生误导，
+	因为该元素永远不会被释放，
+	不受 \co{rcu_read_lock()} 保护，
+	因此不是真正的 RCU 保护指针。
+
+No, because \co{READ_ONCE()} is a volatile operation and therefore
 	can head address dependency chains.
 	In theory, another alternative is \co{rcu_dereference_raw()}.
 	Except that this could be misleading because the element is
 	never freed, not protected by \co{rcu_read_lock()}, and thus
 	not really an RCU-protected pointer.
 
-	For more information on address dependencies, please refer to
+有关地址依赖的更多信息，请参阅
+	\cref{sec:memorder:Address- and Data-Dependency Difficulties}
+	（\cpageref{sec:memorder:Address- and Data-Dependency Difficulties}
+	开始）。
+
+For more information on address dependencies, please refer to
 	\cref{sec:memorder:Address- and Data-Dependency Difficulties}
 	starting on
 	\cpageref{sec:memorder:Address- and Data-Dependency Difficulties}.
 }\QuickQuizEnd
 
+此示例强调了彻底理解需求的必要性。
+在此示例中，删除运行时更新的需求
+通过消除对 RCU 的需求简化了同步。\footnote{
+	感谢 Denis Yaroshevskiy 指出这一点。\\
+Kudos to Denis Yaroshevskiy for pointing this out.}
+
 This example underscores the need to thoroughly understand the
 requirements.
 In this example, dropping the requirement for runtime update simplified
-the synchronization by removing the need for RCU\@.\footnote{
-	Kudos to Denis Yaroshevskiy for pointing this out.}
+the synchronization by removing the need for RCU\@.
 
-\QuickQuiz{
-	Given an algorithm like that shown in
+\QuickQuiz{给定如
+	\cref{lst:formal:Two-Process Double-Check CAS}
+	所示的算法，
+	为什么还有人使用双重检查锁定？
+
+Given an algorithm like that shown in
 	\cref{lst:formal:Two-Process Double-Check CAS},
 	why would anyone use double-checked locking?
-}\QuickQuizAnswer{
-	If the flag and data are carefully placed into the same cache
+}\QuickQuizAnswer{如果标志和数据被仔细放入同一cache line，
+	那么双重检查锁定可以提供比双重检查 CAS
+	更好的缓存局部性。
+	这是因为在双重检查 CAS 情况下，
+	指针和被指向的元素几乎总是在不同的cache line中，
+	可能导致两次缓存未命中，
+	而双重检查锁定只有一次缓存未命中。
+
+If the flag and data are carefully placed into the same cache
 	line, then double-checked locking can offer better cache locality
 	than can double-checked CAS\@.
 	This is because in the double-checked CAS case, the pointer and
@@ -1269,11 +2167,20 @@ the synchronization by removing the need for RCU\@.\footnote{
 	lines, potential resulting in two cache misses to double-checked
 	locking's single cache miss.
 
-	However, as the element grows in size, this advantage diminishes.
+然而，随着元素大小的增长，这个优势会减弱。
+
+However, as the element grows in size, this advantage diminishes.
 }\QuickQuizEnd
 
-\subsection{Polling Patchups}
+\subsection{轮询修补}
 \label{sec:together:Polling Patchups}
+
+在大约十年的时间里，Linux 内核的 RCU 逐渐增加了轮询
+grace period 的 API。
+本节概述这些 API 的使用场景，重点介绍 RCU\@。
+本节内容同样适用于 SRCU 的
+\apik{get_state_synchronize_srcu()}、\apik{start_poll_synchronize_srcu()}
+和 \apik{poll_state_synchronize_srcu()} API。
 
 Over a period of about ten years, Linux-kernel RCU has gained polling
 grace-period APIs.
@@ -1282,8 +2189,15 @@ The material in this section also applies to SRCU via the
 \apik{get_state_synchronize_srcu()}, \apik{start_poll_synchronize_srcu()},
 and \apik{poll_state_synchronize_srcu()} APIs.
 
-\subsubsection{Detecting Broken Readers}
+\subsubsection{检测中断的读者}
 \label{sec:together:Detecting Broken Readers}
+
+任何基于作用域的同步机制（无论是加锁、中断禁止还是 RCU）面临的
+挑战之一是，被调用的函数可能临时退出临界区。
+这种做法被认为是不好的编程习惯，但有时为了
+避免死锁、RCU CPU stall 警告，或者因为
+在临界区停留太久而引发其他后果，不得不这样做。
+只不过这种临时退出对于调用者来说可能是致命的意外。
 
 One of the challenges with any scoped synchronization mechanism, whether
 locking, interrupt disabling, or RCU, is that a called function might
@@ -1306,11 +2220,23 @@ rcu_read_unlock();					\lnlbl[rrul]
 \end{VerbatimL}
 \end{fcvlabel}
 }
-\caption{Broken RCU Readers?}
+\caption{Broken RCU 读者?}
 \label{lst:together:Broken RCU Readers?}
 \end{listing}
 
 \begin{fcvref}[ln:together:Broken RCU Readers?]
+例如，参见
+\cref{lst:together:Broken RCU Readers?}。
+\Clnref{rrl} 进入 RCU 读侧临界区，\clnref{rrul}
+退出临界区。
+\Clnref{rd} 将全局指针 \co{gp} 加载到局部变量 \co{p} 中，
+准备对其解引用。
+\Clnref{sf} 调用一个可能（错误地）
+临时退出临界区的函数。
+\Clnref{dsw} 将 \co{p} 传递给 \co{do_something_with()}，该函数可能
+解引用此指针，如果 \co{suspicious_function()}
+已经退出了临界区（哪怕只是短暂退出），这就会失败~\cite{LorenzoStoakes2025ReaderLeak,VlastimilBabka2025PollReaderLeak}。
+
 For example, see
 \cref{lst:together:Broken RCU Readers?}.
 \Clnref{rrl} enters an RCU read-side critical section, and \clnref{rrul}
@@ -1323,7 +2249,6 @@ momentarily exit the critical section.
 dereference this pointer, which could fail if \co{suspicious_function()}
 had exited the critical section, even if only
 momentarily~\cite{LorenzoStoakes2025ReaderLeak,VlastimilBabka2025PollReaderLeak}.
-
 \end{fcvref}
 
 \begin{listing}[tbp] 
@@ -1340,20 +2265,39 @@ rcu_read_unlock();					\lnlbl[rrul]
 \end{VerbatimL}
 \end{fcvlabel}
 }
-\caption{Polling For Broken RCU Readers}
+\caption{Polling For Broken RCU 读者}
 \label{lst:together:Polling For Broken RCU Readers}
 \end{listing}
 
 \begin{fcvref}[ln:together:Polling For Broken RCU Readers]
+轮询 RCU grace period 至少提供了检测此类
+致命意外的可能性，如
+\cref{lst:together:Polling For Broken RCU Readers} 所示。\footnote{
+	感谢 \ppl{Lorenzo}{Stoakes} 和 \ppl{Vlastimil}{Babka}
+	提出这一方法。\\
+Kudos to \ppl{Lorenzo}{Stoakes} and \ppl{Vlastimil}{Babka} for
+	suggesting this approach.}
+\apik{get_state_synchronize_rcu()} 和 \apik{poll_state_synchronize_rcu()}
+函数可用于检测临界区的临时退出，
+如 \clnref{gssr,pssr} 所示。\footnote{
+	感谢 Vlastimil Babka 发明此技术。\\
+Kudos to Vlastimil Babka for inventing this technique.}
+\Clnref{gssr} 调用 \co{get_state_synchronize_rcu()}，将其
+返回值保存在 \co{oldstate} 中。
+\Clnref{pssr} 将 \co{oldstate} 传递给
+\co{poll_state_synchronize_rcu()}，该函数仅在
+自调用 \co{get_state_synchronize_rcu()} 以来已经过了
+一个完整的 RCU grace period 时才返回 \co{true}。
+假设 RCU 实现正常，返回 \co{true} 只可能是
+\co{suspicious_function()} 退出了临界区，
+因此使用了 \apik{WARN_ON_ONCE()}。
+
 Polled RCU grace periods provide at least some chance of detecting such
 fatal surprises, as shown in
-\cref{lst:together:Polling For Broken RCU Readers}.\footnote{
-	Kudos to \ppl{Lorenzo}{Stoakes} and \ppl{Vlastimil}{Babka} for
-	suggesting this approach.}
+\cref{lst:together:Polling For Broken RCU Readers}.
 The \apik{get_state_synchronize_rcu()} and \apik{poll_state_synchronize_rcu()}
 functions may be used to detect a momentary exit from the critical section,
-as shown on \clnref{gssr,pssr}.\footnote{
-	Kudos to Vlastimil Babka for inventing this technique.}
+as shown on \clnref{gssr,pssr}.
 \Clnref{gssr} invokes \co{get_state_synchronize_rcu()}, placing its
 return value in \co{oldstate}.
 \Clnref{pssr} then passes \co{oldstate} to
@@ -1365,6 +2309,15 @@ can happen only if \co{suspicious_function()} exited the critical section,
 hence the \apik{WARN_ON_ONCE()}.
 \end{fcvref}
 
+不幸的是，RCU grace period 持续时间长达数毫秒，
+而 \co{suspicious_function()} 可能仅退出临界区
+几微秒。
+这意味着 \co{WARN_ON_ONCE()} 触发的概率
+非常小。
+可以通过使用 \co{CONFIG_RCU_STRICT_GRACE_PERIOD=y} 编译 Linux 内核来
+提高这一概率，该选项加速了 RCU grace period，
+但将 CPU 数量限制为四个。
+
 Unfortunately, RCU grace periods persist for many milliseconds, and
 \co{suspicious_function()} might well exit the critical section for only
 a handful of microseconds.
@@ -1374,22 +2327,48 @@ This probability can be increased by building the Linux kernel with
 \co{CONFIG_RCU_STRICT_GRACE_PERIOD=y}, which speeds up RCU grace periods,
 but restricts the number of CPUs to four.
 
+还可以通过以 \co{rcupdate.rcu_expedited=1} 启动
+Linux 内核来加速同步 RCU grace period。
+此外，内核地址消毒器（KASAN）可以帮助定位
+use-after-free bug，包括由临时退出
+RCU 读侧临界区引发的那些。
+
 It is also possible to expedite synchronous RCU grace periods booting the
 Linux kernel with \co{rcupdate.rcu_expedited=1}.
 In addition, the kernel address sanitizer (KASAN) can help locate
 use-after-free bugs, including those induced by momentarily exiting
 RCU read-side critical sections.
 
-\subsubsection{Restraining Reclamation}
+\subsubsection{抑制回收}
 \label{sec:together:Restraining Reclamation}
 
-RCU implementations typically invoke callbacks\footnote{
-	From Linux-kernel \co{call_rcu()} or C++26 \co{rcu_retire()}.}
+RCU 实现在自己选择的时间调用回调\footnote{
+	来自 Linux 内核的 \co{call_rcu()} 或 C++26 的 \co{rcu_retire()}\\
+From Linux-kernel \co{call_rcu()} or C++26 \co{rcu_retire()}.}，
+这个时间未必方便当前工作负载。
+这对于实时工作负载尤其烦人，因为在这些场景中，
+在高优先级线程唤醒后立即恢复它
+通常比释放少量内存紧急得多。
+
+RCU implementations typically invoke callbacks
 at a time of their choosing, which might or might not be at all convenient
 for the workload.
 This can be especially annoying for real-time workloads, for which
 resuming a high-priority thread immediately after it is awakened will
 usually be much more urgent than freeing a little memory.
+
+在 Linux 内核中，这种情况通常可以通过回调卸载来处理，
+使用 \co{CONFIG_RCU_NOCB_CPU=y} 编译内核并在
+\co{rcu_nocbs} 内核引导参数中设置需要卸载的 CPU 的位。
+系统管理员可以为生成的 \co{rcuo} 内核线程设置优先级和 CPU 绑定，
+从而防止这些线程干扰更高优先级的线程或运行在其他 CPU 上的线程。\footnote{
+	更多信息参见 \url{https://lwn.net/Articles/988641/}\\
+See \url{https://lwn.net/Articles/988641/} for more information.}。
+这可行，但需要全局管理 CPU 和优先级，
+随着越来越多的工作负载整合到单个系统上，这变得越来越困难。
+此外，每个 RCU 回调在禁用 softirq（也称为"下半部"）的情况下调用，
+这意味着即使最高优先级的线程也无法抢占
+给定的回调，无论该线程运行在内核空间还是用户空间。
 
 In the Linux kernel, this situation can usually be handled with callback
 offloading by building the kernel with \co{CONFIG_RCU_NOCB_CPU=y} and
@@ -1397,8 +2376,7 @@ setting the to-be-offloaded CPUs' bits in the \co{rcu_nocbs} kernel
 boot parameter.
 The system administrator can then set priorities and CPU bindings for
 the resulting \co{rcuo} kernel threads, thus preventing these threads from
-disturbing higher-priority threads or threads running on other CPUs.\footnote{
-	See \url{https://lwn.net/Articles/988641/} for more information.}
+disturbing higher-priority threads or threads running on other CPUs.
 This works, but requires global management of CPUs and priorities,
 which is becoming increasingly difficult as larger and larger numbers
 of workloads are consolidated onto a single system.
@@ -1406,6 +2384,14 @@ In addition, each individual RCU callback is invoked with softirq (also
 known as ``bottom halves'') disabled, which means that a given callback
 cannot be preempted even by the highest-priority thread, regardless of
 whether that thread is running in the kernel or in userspace.
+
+另一种方法是内核用户使用
+\apik{get_state_synchronize_rcu()} 或 \apik{start_poll_synchronize_rcu()} 的
+返回值标记每个数据元素（或它们的组），
+然后在合适的时间定期调用 \apik{poll_state_synchronize_rcu()} 来释放内存。
+或者，可以使用这三个 API 的 \co{_free()} 对应版本，
+它们消耗更多内存，但能更准确地处理
+普通和加速的 RCU grace period。
 
 Another approach is for the in-kernel user to tag each data element
 (or groups of them) with the return value from either
@@ -1416,8 +2402,23 @@ Alternatively, the \co{_free()} counterparts of these three APIs may be
 used, which consumes more memory, but more accurately accounts for both
 normal and expedited RCU grace periods.
 
-\subsubsection{Proactive Reclamation}
+\subsubsection{主动回收}
 \label{sec:together:Proactive Reclamation}
+
+传统的 RCU grace period 等待 API 之间存在尖锐的权衡。
+一方面，\apik{synchronize_rcu()} 的存储开销为零，
+但另一方面它给调用者带来数毫秒的延迟。
+虽然 \apik{synchronize_rcu_expedited()} 给调用者带来的延迟
+比 \co{synchronize_rcu()} 小，但在小型系统上仍有
+数十微秒，在大型系统上则超过一毫秒。
+至于 \apik{call_rcu()} 和 \apik{kfree_rcu()}，它们避免了这种
+延迟，但代价是给每个 RCU 保护的数据结构
+增加一个 \co{rcu_head} 指针。
+最后，\apik{kfree_rcu_mightsleep()} 避免了 \co{rcu_head} 的存储
+开销，也避免了数毫秒的延迟，但前提是
+有足够的空闲内存。
+当没有空闲内存时，\co{kfree_rcu_mightsleep()} 给调用者带来的延迟
+与 \co{synchronize_rcu()} 一样大。
 
 There are sharp tradeoffs among the traditional RCU grace-period-wait
 APIs.
@@ -1437,9 +2438,26 @@ there is ample free memory available.
 When there is no free memory, \co{kfree_rcu_mightsleep()} inflicts just
 as much latency on its caller as does \co{synchronize_rcu()}.
 
+想要两全其美的人当然会主张一种
+既不产生延迟、又不需要给 RCU 保护的数据元素
+添加烦人的 \co{rcu_head} 结构的方案。
+
 Those wanting the best of all possible worlds would of course advocate
 for something that never inflicts any latency and that requires no pesky
 \co{rcu_head} structures be added to RCU-protected data elements.
+
+通过构造一个单向链表来存放最近从 RCU 保护的链式数据结构中
+移除的数据元素，然后定期将整个链表传递给 \co{call_rcu()}，
+确实可以实现最小延迟的同时将每个数据元素的开销
+（几乎）降低到一个指针。
+然而，这意味着单个 RCU 回调将遍历并
+释放该链表的每个元素，从而进一步增加
+调用回调对工作负载造成的干扰。
+可以通过使用 \apik{queue_rcu_work()} 来降低干扰的优先级（但不减少其持续时间），
+它在一个启用了抢占的 workqueue 处理函数中调用回调。
+不过这可能导致每次回调都发生上下文切换，而且
+即使忽略这一点，回调也是在 RCU 和
+workqueue 子系统选择的时间被调用的。
 
 It \emph{is} possible to inflict minimal latency while also reducing the
 per-data-element overhead (almost) to a single pointer by constructing a
@@ -1459,15 +2477,37 @@ the workqueue subsystem's choosing.
 \begin{figure}[tbp]
 \centering
 \resizebox{3.0in}{!}{\includegraphics{together/PolledRCUcache}}
-\caption{Polled RCU Cache}
+\caption{轮询式 RCU 缓存}
 \label{fig:together:Polled RCU Cache}
 \end{figure}
+
+这种情况看起来不太乐观，但在某些使用场景中，
+RCU 保护的数据元素被链接到一个搜索结构中，
+该结构缓存了此类结构的一部分。
+这由 \cref{fig:together:Polled RCU Cache} 中最左边的"可被读者访问"框表示。
 
 This situation might seem grim, but there are use cases where the
 RCU-protected data elements are linked into a search structure that
 caches some fraction of the universe of such structures.
 This is represented by the leftmost ``Accessible to readers'' box in
 \cref{fig:together:Polled RCU Cache}.
+
+一段时间未使用的数据元素可能会从读者可访问的缓存中
+移除并转移到一个暂存区域（参见标记为"A"的箭头），
+该区域由图中的"旧读者访问"框表示。
+这些元素可以用轮询 grace period API 成员之一的
+返回值来标记，例如
+\co{get_state_synchronize_rcu()}。
+由于能够表示待处理 RCU grace period 的轮询值数量有限，
+这个暂存区可以包含一个小数组，
+每个元素保存一个 grace period 的 \co{oldstate} 值。
+元素数量由 \apik{NUM_ACTIVE_RCU_POLL_OLDSTATE} 和
+\apik{NUM_ACTIVE_RCU_POLL_OLDSTATE_FULL} 宏指定。
+该数组的每个条目都作为链表头，链接那些已从
+最左边的"可被读者访问"列表中移除、但仍可能被旧读者引用的元素。
+如果读者需要已被降级到"旧读者访问"区域的数据元素，
+它可以使该元素再次对读者可访问，
+如图顶部的箭头所示。
 
 Data elements that are unused for some time might be removed from the
 reader-accessible cache and moved to a holding area (see the arrow
@@ -1488,6 +2528,14 @@ If a reader needs a data element that has been relegated to the
 ``Old readers access'' area, it can be once again made accessible to
 readers, as indicated by the arrow at the top of the figure.
 
+当某个轮询 API（例如 \co{poll_state_synchronize_rcu()}）
+指示对应的 RCU grace period 已经过期时，就\emph{不再有}
+读者访问这些数据。
+然后这些数据元素被移动到"无读者访问"区域，
+如标记为"B"的箭头所示。
+它们仍然可以被重新设为读者可访问，
+同样如图顶部的箭头所示。
+
 When one of the polling APIs (for example, \co{poll_state_synchronize_rcu()}
 indicates that the corresponding RCU grace period has elapsed, then there
 can be \emph{no} readers accessing them.
@@ -1496,15 +2544,31 @@ indicated by the arrow labeled ``B''\@.
 They can still be made accessible to readers, again as indicated by the
 arrow at the top of the figure.
 
+最后，当内存不足时，数据元素可以被释放，
+如标记为"C"的箭头所示。
+
 Finally, should memory run low, data elements can be freed, as indicated
 by the arrow labeled ``C''.
+
+这种方法几乎不需要额外的每数据元素存储开销，
+对调用函数几乎没有延迟，并且完全控制回收的"何时"和"如何"。
 
 This approach requires negligible additional per-data-element storage,
 inflicts almost no latency on calling functions, and provides full
 control of both the ``when'' and ``how'' of reclamation.
 
-\subsubsection{Nurturing Non-Blocking Synchronization}
+\subsubsection{培育非阻塞同步}
 \label{sec:together:Nurturing Non-Blocking Synchronization}
+
+如上一节所述，\apik{synchronize_rcu()} 和
+\apik{synchronize_rcu_expedited()} 都会给调用者
+带来显著的延迟。
+虽然 \apik{call_rcu()} 和 \apik{kfree_rcu()} 在常见情况下
+几乎不产生延迟，但在 Linux 内核中 \co{call_rcu()} 可能
+产生唤醒延迟，\co{kfree_rcu()} 可能产生
+内存分配延迟，两者都涉及获取内核锁。
+对于低延迟应用来说，这些延迟中的任何一个都可能是不可接受的，
+而这些应用通常选择使用非阻塞同步。
 
 As noted in the previous section, \apik{synchronize_rcu()} and
 \apik{synchronize_rcu_expedited()} both inflict significant latencies
@@ -1515,6 +2579,19 @@ inflict wake-up latencies and \co{kfree_rcu()} can inflict
 memory-allocation latencies, both involving acquiring in-kernel locks.
 Any of these latencies might be unacceptable for low-latency applications
 that often choose to use non-blocking synchronization.
+
+这些应用的内核部分可以使用本节前面提到的轮询 API，
+其中 \apik{get_state_synchronize_rcu()}、
+\apik{get_state_synchronize_rcu_full()}、
+\apik{poll_state_synchronize_rcu()} 和
+\apik{poll_state_synchronize_rcu_full()}
+是无等待的。
+这些 API 都不会实际启动 grace period，
+但是，可以在某个对延迟不敏感的时间或地点
+调用传统的 grace period 等待 API，以及
+\apik{start_poll_synchronize_rcu()} 和
+\apik{start_poll_synchronize_rcu_full()}，
+来启动所需的 grace period。
 
 The in-kernel portions of such applications can use the polled APIs called
 out earlier in this section, of which \apik{get_state_synchronize_rcu()},

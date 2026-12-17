@@ -2,16 +2,27 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\section{Sequence-Locking Specials}
+\section{顺序锁特技}
 \label{sec:together:Sequence-Locking Specials}
 %
-\epigraph{The girl who can't dance says the band can't play.}
-	 {Yiddish proverb}
+\epigraph{不会跳舞的姑娘说乐队演奏得不好。\\
+The girl who can't dance says the band can't play.}{意第绪谚语\\
+Yiddish proverb}
+
+本节探讨顺序锁的一些特殊用法。
 
 This section looks at some special uses of sequence locks.
 
-\subsection{Dueling Sequence Locks}
+\subsection{对决的顺序锁}
 \label{sec:together:Dueling Sequence Locks}
+
+经典的顺序锁用例使读者能够看到
+一小组变量的一致快照，
+例如时间保持的校准常数。
+这在实践中运行得很好，
+因为校准常数很少更新，
+而且更新时速度很快。
+因此读者几乎不需要重试。
 
 The classic sequence-locking use case enables a reader to see a consistent
 snapshot of a small collection of variables, for example, calibration
@@ -20,10 +31,21 @@ This works quite well in practice because calibration constants are
 rarely updated and, when updated, are updated quickly.
 Readers therefore almost never need to retry.
 
+然而，如果更新者在更新期间被延迟，
+读者也将被延迟。
+这种延迟可能由中断、NMI，
+甚至虚拟 CPU 抢占引起。
+
 However, if the updater is delayed during the update, readers will
 also be delayed.
 Such delays might be due to interrupts, NMIs, or even
 virtual-CPU preemption.
+
+防止更新者延迟导致读者延迟的一种方法是
+维护两组校准常数。
+每组依次更新，但更新频率足够高，
+使读者可以充分利用任一组。
+每组都有自己的顺序锁（\co{seqlock_t} 结构）。
 
 One way to prevent updater delays from causing reader delays is to
 maintain two sets of calibration constants.
@@ -31,8 +53,18 @@ Each set is updated in turn, but frequently enough that readers can
 make good use of either set.
 Each set has its own sequence lock (\co{seqlock_t} structure).
 
+更新者交替更新两组，
+这样被延迟的更新者最多只会延迟其中一组的读者。
+
 The updater alternates between the two sets, so that an delayed updater
 delays readers of at most one of the sets.
+
+每个读者首先尝试访问第一组，
+但在需要重试时尝试访问第二组。
+如果第二组也迫使重试，
+读者从第一组重新开始。
+如果更新者卡住了，两组中只有一组会迫使读者重试，
+因此读者在尝试访问另一组时就会成功。
 
 Each reader attempts to access the first set, but upon retry attempts
 to access the second set.
@@ -42,33 +74,67 @@ If the updater is stuck, only one of the two sets will force
 readers to retry, and therefore readers will succeed as soon as
 they attempt to access the other set.
 
-\QuickQuiz{
-	Why don't all sequence-locking use cases replicate the
+\QuickQuiz{为什么不是所有顺序锁用例
+	都以这种方式复制数据？
+
+Why don't all sequence-locking use cases replicate the
 	data in this fashion?
-}\QuickQuizAnswer{
-	Such replication is impractical if the data is too
+}\QuickQuizAnswer{如果数据太大，这种复制就不切实际，
+	例如 \cref{sec:together:Correlated Data Elements}
+	中描述的 Schr\"odinger 动物园示例。
+
+Such replication is impractical if the data is too
 	large, as it might be in the Schr\"odinger's-zoo example
 	described in
 	\cref{sec:together:Correlated Data Elements}.
 
-	Such replication is unnecessary if delays are prevented,
+如果延迟被阻止，则不需要这种复制，
+	例如当更新者在裸金属硬件上运行时禁用中断
+	（即不使用容易发生 vCPU 抢占的虚拟机管理程序）。
+
+Such replication is unnecessary if delays are prevented,
 	for example, when updaters disable interrupts when running
 	on bare-metal hardware (that is, without the use of
 	a vCPU-preemption-prone hypervisor).
 
-	Alternatively, if readers can tolerate the occasional delay,
+或者，如果读者可以容忍偶尔的延迟，
+	则同样不需要复制。
+	考虑读写锁的例子，
+	写者总是延迟读者，反之亦然。
+
+Alternatively, if readers can tolerate the occasional delay,
 	then replication is again unnecessary.
 	Consider the example of reader-writer locking, where
 	writers always delay readers and vice versa.
 
-	However, if the data to be replicated is reasonably
+然而，如果要复制的数据相当小，
+	如果延迟是可能的，
+	并且读者无法容忍这些延迟，
+	复制数据是一种出色的方法。
+
+However, if the data to be replicated is reasonably
 	small, if delays are possible, and if readers cannot
 	tolerate these delays, replicating the data is an
 	excellent approach.
 }\QuickQuizEnd
 
-\subsection{Correlated Data Elements}
+\subsection{关联数据元素}
 \label{sec:together:Correlated Data Elements}
+
+假设我们有一个哈希表，需要其中两个或更多数据元素的关联视图。
+这些数据元素被同时更新，
+我们不希望看到第一个元素的旧版本，
+而看到其他元素的新版本。
+例如，Schr\"odinger 决定将其大家庭连同所有动物
+添加到其内存数据库中。
+Schr\"odinger 也是一个传统主义者，
+他认为结婚和离婚这样的事情不会随时发生。
+因此，他绝不希望在数据库中出现这样的情况：
+新娘已经结婚了，而新郎却没有，反之亦然。
+另外，如果你觉得 Schr\"odinger 是传统主义者，
+试试和他的一些家庭成员交谈！
+换句话说，Schr\"odinger 希望在数据库中
+要保持婚姻状态一致。
 
 Suppose we have a hash table where we need correlated views of two or
 more of the elements.
@@ -86,6 +152,16 @@ try conversing with some of his family members!
 In other words, Schr\"odinger wants to be able to carry out a
 wedlock-consistent traversal of his database.
 
+一种方法是使用顺序锁
+（参见 \cref{sec:defer:Sequence Locks}），
+这样婚姻相关的更新将在
+\co{write_seqlock()} 的保护下进行，
+而要求婚姻状况一致性的读请求将在
+\co{read_seqbegin()} / \co{read_seqretry()} 循环体之中进行。
+请注意，顺序锁并不是 RCU 保护机制的替代品：
+顺序锁是保护并发的修改操作，
+而 RCU 仍然是需要的，它保护并发的删除。
+
 One approach is to use sequence locks
 (see \cref{sec:defer:Sequence Locks}),
 so that wedlock-related updates are carried out under the
@@ -95,6 +171,18 @@ a \co{read_seqbegin()} / \co{read_seqretry()} loop.
 Note that sequence locks are not a replacement for RCU protection:
 Sequence locks protect against concurrent modifications, but RCU
 is still needed to protect against concurrent deletions.
+
+当关联元素数量少、读取这些元素的时间短
+且更新速率低时，这种方法可以运行得很好。
+否则，更新可能会频繁发生，以至于读者总是不能完成。
+虽然 Schr\"odinger 并不认为就连他最不理智的亲戚
+也会结婚、离婚快到足以使这成为问题，
+但他确实意识到这个问题很有可能在其他情况下出现。
+避免读者饥饿（starvation）问题的一种方法是
+让读者在重试次数过多时使用更新侧原语，
+但这会同时降低性能和可扩展性。
+避免\IXalt{饥饿}{starvation}的另一种方法是使用多个顺序锁，
+在 Schr\"odinger 的情况下，也许每个物种一个。
 
 This approach works quite well when the number of correlated elements is
 small, the time to read these elements is short, and the update rate is
@@ -109,6 +197,16 @@ but this can degrade both performance and scalability.
 Another way to avoid \IX{starvation} is to have multiple sequence locks,
 in Schr\"odinger's case, perhaps one per species.
 
+此外，如果更新侧原语使用得太频繁，
+由于锁竞争（lock contention）的原因将带来性能和可扩展性的问题。
+避免此问题的一种方法是维护每元素顺序锁，
+并在更新它们的婚姻状态时应当持有双方配偶的锁。
+读者可以在任一配偶的锁之下进行重试循环，
+以获得对涉及该对成员的婚姻状态变化的稳定视图。
+这避免了由于高频率的结婚和离婚所带来的竞争，
+但复杂性在于：在单次扫描数据库期间
+需要获取所有婚姻状态的稳定视图。
+
 In addition, if the update-side primitives are used too frequently,
 poor performance and scalability will result due to lock contention.
 One way to avoid this is to maintain a per-element sequence lock,
@@ -120,6 +218,13 @@ This avoids contention due to high marriage and divorce rates, but
 complicates gaining a stable view of all marital statuses during a
 single scan of the database.
 
+如果元素分组是明确定义且持久的
+（婚姻状态被期望如此），
+那么一种方法是向数据元素添加指针，
+将特定组的成员链接在一起。
+读者就能够遍历这些指针，以访问
+同一组内的所有数据元素。
+
 If the element groupings are well-defined and persistent, which marital
 status is hoped to be,
 then one approach is to add pointers to the data elements to link
@@ -127,10 +232,30 @@ together the members of a given group.
 Readers can then traverse these pointers to access all the data elements
 in the same group as the first one located.
 
+这种技术在 Linux 内核中被大量使用，
+最值得注意的也许是 dcache 子系统~\cite{NeilBrown2015RCUwalk}。
+请注意，类似的方案也可能适用于风险指针。
+
 This technique is used heavily in the Linux kernel, perhaps most
 notably in the dcache subsystem~\cite{NeilBrown2015RCUwalk}.
 Note that it is likely that similar schemes also work with hazard
 pointers.
+
+这种方法为成功的读者提供顺序一致性，
+每个读者要么看到给定更新的效果，要么看不到，
+任何部分更新都会导致读侧重试。
+顺序一致性是一种极强的保证，
+带来同样强的限制和同样高的开销。
+在这种情况下，我们看到读者可能一方面被饥饿，
+另一方面可能需要获取更新侧锁。
+虽然这在更新不频繁的情况下效果很好，
+但它不必要地强制读侧重试，
+即使更新不影响重试读者访问的任何数据。
+\Cref{sec:together:Correlated Fields} 因此介绍了一种
+弱得多的一致性形式，
+不仅避免了读者饥饿，还避免了任何形式的读侧重试。
+下一节则介绍一种更弱的一致性形式，
+可以以更低的读者饥饿概率提供。
 
 This approach provides sequential consistency to successful readers,
 each of which will either see the effects of a given update or not,
@@ -148,8 +273,17 @@ any form of read-side retry.
 The next section instead presents a weaker form of consistency that
 can be provided with much lower probabilities of reader starvation.
 
-\subsection{Atomic Move}
+\subsection{原子移动}
 \label{sec:together:Atomic Move}
+
+假设单个数据元素从一个数据结构移动到另一个，
+读者仅查找单个数据结构。
+然而，当数据元素移动时，读者决不能同时在两个结构中看到它，
+也决不能同时在两个结构中都看不到它。
+同时，任何在新位置看到该元素的读者
+决不能随后在旧位置看到它。
+此外，移动可以通过将旧数据元素的新副本
+插入目标位置来实现。
 
 Suppose that individual data elements are moved from one data structure
 to another, and that readers look up only single data structures.
@@ -161,11 +295,26 @@ must never subsequently see it in its old location.
 In addition, the move may be implemented by inserting a new copy of the
 old data element into the destination location.
 
+例如，考虑一个支持对读者原子重命名操作的哈希表。
+扩展 Schr\"odinger 的动物园，
+假设动物的名字发生变化，
+例如，Schr\"odinger 传统家庭中的每位新娘
+可能将姓氏改为与新郎相同。
+
 For example, consider a hash table that supports an atomic-to-readers
 rename operation.
 Expanding on Schr\"odinger's zoo, suppose that an animal's name changes,
 for example, each of the brides in Schr\"odinger's traditionalist family
 might change their last name to match that of their groom.
+
+但更改名字可能会改变哈希值，
+也可能要求新娘的元素从一个哈希链移动到另一个。
+上述一致性要求如果读者成功查找新名字，
+则该读者随后对旧名字的任何查找必须失败。
+类似地，如果读者对旧名字的查找导致查找失败，
+则该读者随后对新名字的任何查找必须成功。
+简而言之，给定读者不应看到新娘瞬间消失，
+也不应该在新名字下查找新娘后又在旧名字下查找到她。
 
 But changing their name might change the hash value, and might also
 require that the bride's element move from one hash chain to another.
@@ -178,6 +327,16 @@ In short, a given reader should not see a bride momentarily blinking out
 of existence, nor should that reader lookup a bride under her new name
 and then later lookup that bride under her old name.
 
+可以使用 \cref{sec:together:Correlated Data Elements} 中描述的
+单个全局顺序锁来强制执行此一致性保证，
+但即使对于不查找当前正在进行名字更改的新娘的读者，
+这也可能导致读者饥饿。
+此保证也可以通过要求读者获取每哈希链锁来强制执行，
+但回顾
+\cref{fig:datastruct:Read-Only Hash-Table Performance For Schroedinger's Zoo}
+显示，即使对于单插槽系统，
+这也会导致较差的性能和可扩展性。
+
 This consistency guarantee could be enforced with a single global sequence
 lock as described in \cref{sec:together:Correlated Data Elements}, but
 this can result in reader starvation even for readers that are not looking
@@ -188,31 +347,74 @@ a per-hash-chain lock, but reviewing
 shows that this results in poor performance and scalabilty, even for
 single-socket systems.
 
+另一种对读者更友好的实现方式是使用 RCU，
+并在每个元素上放置一个顺序锁。
+查找给定元素的读者在其对该元素的
+整个访问过程中充当顺序锁读者。
+请注意，这些顺序锁操作将对每个读者的查找进行排序。
+
 Another more reader-friendly way to implement this is to use RCU and to
 place a sequence lock on each element.
 Readers looking up a given element act as sequence-lock readers across
 their full set of accesses to that element.
 Note that these sequence-lock operations will order each reader's lookups.
 
+重命名元素可以大致按以下步骤进行：
+
 Renaming an element can then proceed roughly as follows:
 
 \begin{enumerate}
-\item	Acquire a global lock protecting rename operations.
-\item	Allocate and initialize a copy of the element with the new name.
-\item	Write-acquire the sequence lock on the element with the old name,
+\item
+获取保护重命名操作的全局锁。
+
+Acquire a global lock protecting rename operations.
+\item
+分配并初始化一个具有新名字的元素副本。
+
+Allocate and initialize a copy of the element with the new name.
+\item
+写获取旧名字元素上的顺序锁，
+	这有一个副作用：将此获取与后续的插入操作排序。
+	对旧名字的并发查找现在将反复重试。
+
+Write-acquire the sequence lock on the element with the old name,
 	which has the side effect of ordering this acquisition with the
 	following insertion.
 	Concurrent lookups of the old name will now repeatedly retry.
-\item	Insert the copy of the element with the new name.
+\item
+插入具有新名字的元素副本。
+	对新名字的查找现在将成功。
+
+Insert the copy of the element with the new name.
 	Lookups of the new name will now succeed.
-\item	Execute \co{smp_wmb()} to order the prior insertion with the
+\item
+执行 \co{smp_wmb()} 以将前面的插入与后续的删除排序。
+
+Execute \co{smp_wmb()} to order the prior insertion with the
 	subsequent removal.
-\item	Remove the element with the old name.
+\item
+删除旧名字的元素。
+	对旧名字的并发查找现在将失败。
+
+Remove the element with the old name.
 	Concurrent lookups of the old name will now fail.
-\item	Write-release the sequence lock if necessary, for example, if
+\item
+如有必要（例如锁依赖检查器要求），
+	写释放顺序锁。
+
+Write-release the sequence lock if necessary, for example, if
 	required by lock dependency checkers.
-\item	Release the global lock.
+\item
+释放全局锁。
+
+Release the global lock.
 \end{enumerate}
+
+因此，查找旧名字的读者将不断重试，
+直到新名字可用，此时他们的最后一次重试将失败。
+对新名字的任何后续查找将成功。
+任何成功查找新名字的读者都能保证
+对旧名字的任何后续查找将失败，可能需要经过一系列重试。
 
 Thus, readers looking up the old name will retry until the new name
 is available, at which point their final retry will fail.
@@ -222,24 +424,41 @@ any subsequent lookup of the old name will fail, perhaps after a series
 of retries.
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	Is it possible to write-acquire the sequence lock on
+\QuickQuizB{是否可以在新元素插入之前写获取其顺序锁，
+	而不是在旧元素被删除之前获取旧元素的顺序锁？
+
+Is it possible to write-acquire the sequence lock on
 	the new element before it is inserted instead of acquiring
 	that of the old element before it is removed?
-}\QuickQuizAnswerB{
-	Yes, and the details are left as an exercise to the reader.
+}\QuickQuizAnswerB{可以，细节留给读者作为练习。
 
-	The term \emph{tombstone} is sometimes used to refer to the
+Yes, and the details are left as an exercise to the reader.
+
+术语 \emph{tombstone}（墓碑）有时用于指代
+	顺序锁被获取后具有旧名字的元素。
+	类似地，术语 \emph{birthstone}（诞生石）有时用于指代
+	顺序锁仍被持有的具有新名字的元素。
+
+The term \emph{tombstone} is sometimes used to refer to the
 	element with the old name after its sequence lock is acquired.
 	Similarly, the term \emph{birthstone} is sometimes used to refer
 	to the element with the new name while its sequence lock is
 	still held.
 }\QuickQuizEndB
 
-\QuickQuizE{
-	Is it possible to avoid the global lock?
-}\QuickQuizAnswerE{
-	Yes, and one way to do this would be to use per-hash-chain locks.
+\QuickQuizE{是否可以避免使用全局锁？
+
+Is it possible to avoid the global lock?
+}\QuickQuizAnswerE{可以，一种方法是使用每哈希链锁。
+	更新者可以获取与旧元素和新元素对应的锁，
+	按地址顺序获取它们。
+	在这种情况下，插入和删除操作当然需要
+	避免获取和释放这些相同的每哈希链锁。
+	如果重命名操作频繁，
+	这种复杂性是值得的，
+	当然也允许重命名操作并发执行。
+
+Yes, and one way to do this would be to use per-hash-chain locks.
 	The updater could acquire lock(s) corresponding to both the old
 	and the new element, acquiring them in address order.
 	In this case, the insertion and removal operations would of
@@ -251,6 +470,12 @@ of retries.
 }\QuickQuizEndE
 }% End of \QuickQuizSeries
 
+当然，也可以使用简单的标志
+更高效地实现此过程。
+然而，这可以被视为顺序锁的简化变体，
+它依赖于给定元素的顺序锁
+永远不会被写获取超过一次这一事实。
+
 It is of course possible to instead implement this procedure somewhat
 more efficiently using simple flags.
 However, this can be thought of as a simplified variant of sequence
@@ -259,8 +484,15 @@ never write-acquired more than once.
 
 % @@@ Reference TBD flag-for-deletion section.
 
-\subsection{Upgrade to Writer}
+\subsection{升级为写者}
 \label{sec:together:Upgrade to Writer}
+
+如 \cref{sec:defer:Quasi Reader-Writer Lock} 中所讨论的，
+RCU 允许读者升级为写者。
+当读者在扫描 RCU 保护的数据结构时
+注意到当前元素需要更新时，
+此功能非常有用。
+当你尝试用顺序锁实现这个技巧时会发生什么？
 
 As discussed in
 \cref{sec:defer:Quasi Reader-Writer Lock},
@@ -269,6 +501,14 @@ This capability can be quite useful when a reader scanning an
 RCU-protected data structure notices that the current element
 needs to be updated.
 What happens when you try this trick with sequence locking?
+
+事实证明，这种顺序锁技巧实际上在
+Linux 内核中被使用，
+例如 \path{drivers/infiniband/hw/hfi1/sdma.c}
+中的 \co{sdma_flush()} 函数。
+其效果是使包含该操作的读者注定要重试。
+因此，当读者检测到某种需要重试的条件时，
+会使用这个技巧。
 
 It turns out that this sequence-locking trick is actually used in
 the Linux kernel, for example, by the \co{sdma_flush()} function in

@@ -2,53 +2,90 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\section{Hazard-Pointer Helpers}
+\section{风险指针助手}
 \label{sec:together:Hazard-Pointer Helpers}
 %
-\epigraph{It's the little things that count, hundreds of them.}
-	 {Cliff Shaw}
+\epigraph{重要的是小事情，成百上千的小事情。\\
+It's the little things that count, hundreds of them.}{Cliff Shaw}
+
+本节探讨一些可以借助风险指针解决的问题。
+此外，风险指针有时也可以用来解决
+\cref{sec:together:RCU Rescues} 中提出的问题，反之亦然。
 
 This section looks at some issues that can be addressed with the
 help of hazard pointers.
 In addition, hazard pointers can sometimes be used to address the
 issues called out in \cref{sec:together:RCU Rescues}, and vice versa.
 
-\subsection{Hazard-Pointer Conversion Guide}
+\subsection{风险指针转换指南}
 \label{sec:together:Hazard-Pointer Conversion Guide}
+
+从引用计数转换为风险指针需要以下步骤：
 
 Converting code from reference counting to hazard pointers requires
 the following steps:
 
 \begin{enumerate}
-\item	Allocate and deallocate the hazard pointers themselves, which
+\item
+分配并释放风险指针本身；在\cref{sec:defer:Hazard Pointers}给出的
+	简单实现中，这包括从静态分配给当前线程的两个风险指针中选择一个，
+
+Allocate and deallocate the hazard pointers themselves, which
 	in the trivial implemention presented in
 	\cref{sec:defer:Hazard Pointers}
 	consists of selecting one of the two that are statically assigned
 	to the current thread,
-\item	Add a \tco{hazptr_head} structure to your hazard-pointer-protected
+\item
+在受风险指针保护的节点中添加一个\tco{hazptr_head}结构，
+
+Add a \tco{hazptr_head} structure to your hazard-pointer-protected
 	nodes,
-\item	Once you have removed such a node from its data structure,
+\item
+一旦从数据结构中移除这样的节点，就将其退役，
+	例如把它传给\tco{hazptr_free_later()}，以及
+
+Once you have removed such a node from its data structure,
 	retire it, for example, pass it to \tco{hazptr_free_later()}, and
-\item	Review your code carefully to spot any reliance on immediate
+\item
+仔细审查代码，找出任何依赖立即检测到引用计数为零的地方。
+
+Review your code carefully to spot any reliance on immediate
 	detection of zero references.
 \end{enumerate}
+
+必须显式退役，因为不存在高效且可扩展的方法来精确判断
+引用给定数据元素的风险指针数量何时降为零。
 
 Explicit retirement is necessary because there is no efficient and
 scalable way to determine precisely when the number of hazard pointers
 referencing a given data element has dropped to zero.
 
-\subsection{Scalable Reference Count}
+\subsection{可扩展引用计数}
 \label{sec:together:Scalable Reference Count}
+
+假设引用计数正在成为性能或可扩展性的瓶颈。
+你能做什么？
 
 Suppose a reference count is becoming a performance or scalability
 bottleneck.
 What can you do?
 
+一种方法是改用\IXalt{风险指针}{hazard pointer}。
+
 One approach is to instead use \IXpl{hazard pointer}.
+
+两者之间存在一些差异，
+最显著的也许是使用风险指针时，
+确定相应的引用计数何时达到零的代价极其昂贵。
 
 There are some differences, perhaps most notably that with
 hazard pointers it is extremely expensive to determine when
 the corresponding reference count has reached zero.
+
+解决此问题的一种方法是在引用计数和风险指针之间分担负载。
+每个数据元素都有一个引用计数器，
+一方面跟踪引用该元素的其他数据元素的数量，
+另一方面读者使用风险指针。
 
 One way to work around this problem is to split the load between
 reference counters and hazard pointers.
@@ -56,14 +93,25 @@ Each data element has a reference counter that tracks the number
 of other data elements referencing this element on the one hand,
 and readers use hazard pointers on the other.
 
+要使这种安排既高效又正确可能相当具有挑战性，
+因此有兴趣的读者可以查看
+Folly 开源库中实现的 UnboundedQueue 和 ConcurrentHashMap 数据结构。\footnote{
+	\url{https://github.com/facebook/folly}}
+
 Making this arrangement work both efficiently and correctly can be
 quite challenging, and so interested readers are invited to examine
 the UnboundedQueue and ConcurrentHashMap data structures implemented in
-Folly open-source library.\footnote{
-	\url{https://github.com/facebook/folly}}
+Folly open-source library.
 
-\subsection{Long-Duration Accesses}
+\subsection{长时间访问}
 \label{sec:together:Long-Duration Accesses}
+
+假设一个读写锁（reader-writer lock）的读者持有锁的时间太长，
+导致更新被过度延迟。
+如果该读者可以合理地转换为使用引用计数
+而非读写锁，但性能和可扩展性的考虑又阻止使用
+实际的引用计数器，那么风险指针提供了
+引用计数的一种可扩展变体。
 
 Suppose a reader-writer-locking reader is holding the lock for so
 long that updates are excessively delayed.
@@ -72,9 +120,17 @@ instead of reader-writer locking, but if performance and scalability
 considerations prevent use of actual reference counters, then hazard
 pointers provides a scalable variant of reference counting.
 
+关键点在于，读写锁的读者会阻塞该锁的所有更新，
+而风险指针只是保持住实际需要的数据，
+同时仍允许更新继续进行。
+
 The key point is that where reader-writer locking readers block all
 updates for that lock, hazard pointers instead simply hang onto the
 data that is actually needed, while still allowing updates to proceed.
+
+如果该读者无法合理地转换为使用引用计数，
+\cref{sec:together:Long-Duration Accesses Two}
+中的技巧可能会有所帮助。
 
 If the reader cannot be reasonably be converted to use reference
 counting, the tricks in \cref{sec:together:Long-Duration Accesses Two}

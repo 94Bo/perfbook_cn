@@ -2,10 +2,21 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\section{Sequence Locks}
+\section{顺序锁（sequence lock）}
 \label{sec:defer:Sequence Locks}
 %
-\epigraph{It'll be just like starting over.}{John Lennon}
+\epigraph{就好像从头再来一样。\\
+It'll be just like starting over.}{John Lennon}
+
+已发表的顺序锁
+记录~\cite{10.1145/800212.806505,10.1145/359863.359878}
+可以追溯到与读写锁一样远，但顺序锁仍然相对鲜为人知。
+顺序锁在 Linux 内核中用于必须被读者看到一致状态的
+读多数据。然而，与读写锁不同，读者不排斥写者。
+相反，像风险指针一样，顺序锁迫使读者
+在检测到并发写者的活动时\emph{重试}操作。
+从\cref{fig:defer:Reader And Uncooperative Sequence Lock}可以看出，
+设计使用顺序锁的代码时，让读者很少需要重试是很重要的。
 
 The published sequence-lock
 record~\cite{10.1145/800212.806505,10.1145/359863.359878}
@@ -24,15 +35,22 @@ very rarely need to retry.
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{cartoons/r-2014-Start-over}}
-\caption{Reader And Uncooperative Sequence Lock}
+\caption{读者与不合作的顺序锁}
 \label{fig:defer:Reader And Uncooperative Sequence Lock}
 \end{figure}
 
-\QuickQuiz{
-	Why isn't this sequence-lock discussion in \cref{chp:Locking},
+\QuickQuiz{为什么这个顺序锁讨论不在\cref{chp:Locking}中，
+	你知道的，关于\emph{锁}的那一章？
+
+Why isn't this sequence-lock discussion in \cref{chp:Locking},
 	you know, the one on \emph{locking}?
-}\QuickQuizAnswer{
-	The sequence-lock mechanism is really a combination of two
+}\QuickQuizAnswer{顺序锁机制实际上是两种独立同步机制的组合，
+	即序列计数和锁。
+	事实上，序列计数机制在 Linux 内核中通过
+	\co{write_seqcount_begin()} 和 \co{write_seqcount_end()}
+	原语可以单独使用。
+
+The sequence-lock mechanism is really a combination of two
 	separate synchronization mechanisms, sequence counts and
 	locking.
 	In fact, the sequence-count mechanism is available separately
@@ -40,14 +58,24 @@ very rarely need to retry.
 	\co{write_seqcount_begin()} and \co{write_seqcount_end()}
 	primitives.
 
-	However, the combined \co{write_seqlock()} and
+然而，组合的 \co{write_seqlock()} 和
+	\co{write_sequnlock()} 原语在 Linux 内核中使用得更多。
+	更重要的是，如果你说``顺序锁''，
+	比你说``sequence count''会有更多人理解你的意思。
+
+However, the combined \co{write_seqlock()} and
 	\co{write_sequnlock()} primitives are used much more heavily
 	in the Linux kernel.
 	More importantly, many more people will understand what you
 	mean if you say ``sequence lock'' than if you say
 	``sequence count''.
 
-	So this section is entitled ``Sequence Locks'' so that people
+所以这一节标题为``顺序锁''以便人们仅从标题就能
+	理解它讲的是什么，
+	它出现在``延迟处理''中是因为 (1) 强调了``顺序锁''
+	的``sequence count''方面，(2) 因为``顺序锁''远不仅仅是一个锁。
+
+So this section is entitled ``Sequence Locks'' so that people
 	will understand what it is about just from the title, and
 	it appears in the ``Deferred Processing'' because (1) of the
 	emphasis on the ``sequence count'' aspect of ``sequence locks''
@@ -62,7 +90,7 @@ do {
 	/* read-side access. */
 } while (read_seqretry(&test_seqlock, seq));
 \end{VerbatimL}
-\caption{Sequence-Locking Reader}
+\caption{顺序锁读者}
 \label{lst:defer:Sequence-Locking Reader}
 \end{listing}
 
@@ -72,9 +100,23 @@ write_seqlock(&test_seqlock);
 /* Update */
 write_sequnlock(&test_seqlock);
 \end{VerbatimL}
-\caption{Sequence-Locking Writer}
+\caption{顺序锁写者}
 \label{lst:defer:Sequence-Locking Writer}
 \end{listing}
+
+顺序锁的关键组件是序列号，
+在没有更新者时具有偶数值，如果有更新正在进行则为奇数值。
+读者可以在每次访问前后快照该值。
+如果任一快照具有奇数值，或者两个快照不同，
+则发生了并发更新，读者必须丢弃访问结果然后重试。
+因此，读者使用 \co{read_seqbegin()} 和 \co{read_seqretry()}
+函数（如\cref{lst:defer:Sequence-Locking Reader}所示）
+来访问由顺序锁保护的数据。
+写者必须在每次更新前后递增该值，
+且同一时间只允许一个写者。
+因此，写者使用 \co{write_seqlock()} 和 \co{write_sequnlock()}
+函数（如\cref{lst:defer:Sequence-Locking Writer}所示）
+来更新由顺序锁保护的数据。
 
 The key component of sequence locking is the sequence number, which has
 an even value in the absence of updaters and an odd value if there
@@ -92,6 +134,11 @@ Writers therefore use the \co{write_seqlock()} and \co{write_sequnlock()}
 functions shown in \cref{lst:defer:Sequence-Locking Writer}
 when updating data protected by a sequence lock.
 
+结果是，受顺序锁保护的数据可以有任意多个并发读者，
+但同一时间只能有一个写者。
+顺序锁在 Linux 内核中用于保护时间保持所用的校准量。
+它还在路径名遍历中用于检测并发重命名操作。
+
 As a result, sequence-lock-protected data can have an arbitrarily
 large number of concurrent readers, but only one writer at a time.
 Sequence locking is used in the Linux kernel to protect calibration
@@ -100,24 +147,42 @@ It is also used in pathname traversal to detect concurrent rename operations.
 
 \begin{listing}
 \input{CodeSamples/defer/seqlock@impl.fcv}
-\caption{Sequence-Locking Implementation}
+\caption{顺序锁实现}
 \label{lst:defer:Sequence-Locking Implementation}
 \end{listing}
+
+\cref{lst:defer:Sequence-Locking Implementation}中
+展示了顺序锁的一个简单实现
+（\path{seqlock.h}）。
 
 A simple implementation of sequence locks is shown in
 \cref{lst:defer:Sequence-Locking Implementation}
 (\path{seqlock.h}).
 \begin{fcvref}[ln:defer:seqlock:impl:typedef]
+\co{seqlock_t} 数据结构在\clnrefrange{b}{e}中展示，
+包含序列号和一个用于序列化写者的锁。
+
 The \co{seqlock_t} data structure is shown on
 \clnrefrange{b}{e}, and contains
 the sequence number along with a lock to serialize writers.
 \end{fcvref}
 \begin{fcvref}[ln:defer:seqlock:impl:init]
+\Clnrefrange{b}{e}展示了 \co{seqlock_init()}，顾名思义，
+它初始化一个 \co{seqlock_t}。
+
 \Clnrefrange{b}{e} show \co{seqlock_init()}, which, as the name indicates,
 initializes a \co{seqlock_t}.
 \end{fcvref}
 
 \begin{fcvref}[ln:defer:seqlock:impl:read_seqbegin]
+\Clnrefrange{b}{e}展示了 \co{read_seqbegin()}，
+它开始一个顺序锁
+\IXalth{读侧临界区}{read-side}{critical section}。
+\Clnref{fetch}获取序列计数器的快照，
+\clnref{mb}将此快照操作排序在调用者的临界区之前。
+最后，\clnref{ret}返回快照的值（最低有效位被清除），
+调用者将把它传递给后续对 \co{read_seqretry()} 的调用。
+
 \Clnrefrange{b}{e} show \co{read_seqbegin()}, which begins a sequence-lock
 \IXh{read-side}{critical section}.
 \Clnref{fetch} takes a snapshot of the sequence counter, and
@@ -128,33 +193,60 @@ bit cleared), which the caller
 will pass to a later call to \co{read_seqretry()}.
 \end{fcvref}
 
-\QuickQuiz{
-	Why not have \co{read_seqbegin()} in
+\QuickQuiz{为什么不让\cref{lst:defer:Sequence-Locking Implementation}中的
+	\co{read_seqbegin()} 检查序列号值是否为奇数，
+	如果是，则在内部重试而不是进入注定失败的
+	读侧临界区？
+
+Why not have \co{read_seqbegin()} in
 	\cref{lst:defer:Sequence-Locking Implementation}
 	check whether the sequence-number value is odd, and, if so,
 	retry internally rather than entering a doomed read-side critical
 	section?
-}\QuickQuizAnswer{
-	This would be a legitimate implementation.
+}\QuickQuizAnswer{这将是一个合法的实现。
 
-	But please keep in mind that
-	\begin{enumerate*}[(1)]
-	\item	This added check is a relatively expensive conditional branch,
-	\item	It cannot be substituted for the later check done by
+This would be a legitimate implementation.
+
+但请记住
+
+But please keep in mind that
+\begin{enumerate*}[(1)]
+	\item 这个额外检查是一个相对昂贵的条件分支，\quad This added check is a relatively expensive conditional branch,
+\item 它不能替代 \tco{read_seqretry()} 后面的检查，
+		后者必须在临界区完成后发生，而且\quad It cannot be substituted for the later check done by
 		\tco{read_seqretry()}, which must happen after the
 		critical section completes, and
-	\item	Sequence locking is intended for read-mostly workloads,
+\item 顺序锁是为读多工作负载设计的，
+		这意味着这个额外检查会减慢常见情况。\quad Sequence locking is intended for read-mostly workloads,
 		which means that this extra check would slow down the
 		common case.
-	\end{enumerate*}
+\end{enumerate*}
 
-	On the other hand, in an alternate universe having a sufficiently
+另一方面，在一个具有足够大比例更新和足够高开销读者的
+	另一个世界中，在 \co{read_seqbegin()} 内部进行此检查
+	可能更可取。
+
+On the other hand, in an alternate universe having a sufficiently
 	large fraction of updates and sufficiently high-overhead readers,
 	having this internal-to-\co{read_seqbegin()} check might be
 	preferable.
 
-	\begin{fcvref}[ln:defer:seqlock:impl]
-	Of course, the full memory barriers
+\begin{fcvref}[ln:defer:seqlock:impl]
+当然，\cref{lst:defer:Sequence-Locking Implementation}的
+	\clnref{read_seqbegin:mb,read_seqretry:mb}上的完整内存屏障
+	作为指令来说是相当重量级的，这表明添加检查的开销可能
+	微不足道。
+	只是在用户空间代码中，\co{membarrier()} 系统
+	调用~\cite{Corbet2010membarrier,MathieuDesnoyers2017membarrier,Linuxmanpage2018sys-membarrier}
+	可以用来消除读侧的 \co{smp_mb()} 开销，
+	代价是更新侧 \co{membarrier()} 的额外开销。
+	此功能正以``非对称屏障''的名称进入 C++ 标准~\cite{DavidGoldblatt2022asymmetricFences}。
+	无论如何，这个技巧消除了读侧 \co{smp_mb()} 开销，
+	这反过来使消除检查更有吸引力，
+	再次回到\cref{lst:defer:Sequence-Locked Pre-BSD Routing Table Lookup}中
+	展示的代码形式。
+
+Of course, the full memory barriers
 	on \clnref{read_seqbegin:mb,read_seqretry:mb} of
 	\cref{lst:defer:Sequence-Locking Implementation}
 	are quite heavyweight as instructions go, which suggests that the
@@ -170,14 +262,26 @@ will pass to a later call to \co{read_seqretry()}.
 	overhead, which in turn makes eliminating the check more
 	attractive, arriving again at the form of the code shown in
 	\cref{lst:defer:Sequence-Locked Pre-BSD Routing Table Lookup}.
-	\end{fcvref}
+\end{fcvref}
 
-	This same trick may be applied to Linux-kernel code using tools
+同样的技巧也可以应用于 Linux 内核代码，使用
+	\co{smp_call_function()} 等工具，至少在 Linux 内核的
+	非实时构建中。
+
+This same trick may be applied to Linux-kernel code using tools
 	such as \co{smp_call_function()}, at least in non-realtime builds
 	of the Linux kernel.
 }\QuickQuizEnd
 
 \begin{fcvref}[ln:defer:seqlock:impl:read_seqretry]
+\Clnrefrange{b}{e}展示了 \co{read_seqretry()}，
+如果自对应的 \co{read_seqbegin()} 调用以来至少有一个写者，
+则返回 \co{true}。
+\Clnref{mb}将调用者先前的临界区排序在\clnref{fetch}获取
+序列计数器的新快照之前。
+\Clnref{ret}检查序列计数器是否已更改，
+换句话说，是否至少有一个写者，如果是则返回 \co{true}。
+
 \Clnrefrange{b}{e} show \co{read_seqretry()}, which returns \co{true} if there
 was at least one writer since the time of the corresponding
 call to \co{read_seqbegin()}.
@@ -189,13 +293,19 @@ in other words, whether there has been at least one writer, and returns
 \end{fcvref}
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	Why is the \co{smp_mb()} on
+\QuickQuizB{为什么需要\cref{lst:defer:Sequence-Locking Implementation}
+	\clnrefr{ln:defer:seqlock:impl:read_seqretry:mb}上的 \co{smp_mb()}？
+
+Why is the \co{smp_mb()} on
 	\clnrefr{ln:defer:seqlock:impl:read_seqretry:mb} of
 	\cref{lst:defer:Sequence-Locking Implementation}
 	needed?
-}\QuickQuizAnswerB{
-	If it was omitted, both the compiler and the CPU would be
+}\QuickQuizAnswerB{如果省略它，编译器和 CPU 都有权将 \co{read_seqretry()} 调用
+	之前的临界区移到该函数之下。
+	这将阻止顺序锁保护临界区。
+	\co{smp_mb()} 原语防止此类重排序。
+
+If it was omitted, both the compiler and the CPU would be
 	within their rights to move the critical section preceding
 	the call to \co{read_seqretry()} down below this function.
 	This would prevent the sequence lock from protecting the
@@ -203,14 +313,24 @@ in other words, whether there has been at least one writer, and returns
 	The \co{smp_mb()} primitive prevents such reordering.
 }\QuickQuizEndB
 %
-\QuickQuizM{
-	Can't weaker memory barriers be used in the code in
-	\cref{lst:defer:Sequence-Locking Implementation}?
-}\QuickQuizAnswerM{
-	In older versions of the Linux kernel, no.
+\QuickQuizM{\cref{lst:defer:Sequence-Locking Implementation}中的代码
+	能否使用更弱的内存屏障？
 
-	\begin{fcvref}[ln:defer:seqlock:impl]
-	In very new versions of the Linux kernel,
+Can't weaker memory barriers be used in the code in
+	\cref{lst:defer:Sequence-Locking Implementation}?
+}\QuickQuizAnswerM{在较旧版本的 Linux 内核中，不能。
+
+In older versions of the Linux kernel, no.
+
+\begin{fcvref}[ln:defer:seqlock:impl]
+在非常新的 Linux 内核版本中，
+	\clnref{read_seqbegin:fetch}可以使用
+	\co{smp_load_acquire()} 代替 \co{READ_ONCE()}，
+	这反过来允许删除\clnref{read_seqbegin:mb}上的 \co{smp_mb()}。
+	类似地，\clnref{write_sequnlock:inc}可以使用
+	\co{smp_store_release()}，例如如下：
+
+In very new versions of the Linux kernel,
 	\clnref{read_seqbegin:fetch} could use
 	\co{smp_load_acquire()} instead of \co{READ_ONCE()}, which
 	in turn would allow the \co{smp_mb()} on
@@ -223,15 +343,23 @@ in other words, whether there has been at least one writer, and returns
 smp_store_release(&slp->seq, READ_ONCE(slp->seq) + 1);
 \end{VerbatimU}
 
-	This would allow the \co{smp_mb()} on
+这将允许删除\clnref{write_sequnlock:mb}上的 \co{smp_mb()}。
+
+This would allow the \co{smp_mb()} on
 	\clnref{write_sequnlock:mb} to be dropped.
-	\end{fcvref}
+\end{fcvref}
 }\QuickQuizEndM
 %
-\QuickQuizE{
-	What prevents sequence-locking updaters from starving readers?
-}\QuickQuizAnswerE{
-	Nothing.
+\QuickQuizE{什么阻止了顺序锁更新者饿死读者？
+
+What prevents sequence-locking updaters from starving readers?
+}\QuickQuizAnswerE{什么都没有。
+	这是顺序锁的弱点之一，
+	因此你应该只在读多情况下使用顺序锁。
+	当然，除非读侧饥饿（starvation）在你的场景中是可以接受的，
+	在这种情况下，尽情使用顺序锁更新吧！
+
+Nothing.
 	This is one of the weaknesses of sequence locking, and as a
 	result, you should use sequence locking only in read-mostly
 	situations.
@@ -241,55 +369,106 @@ smp_store_release(&slp->seq, READ_ONCE(slp->seq) + 1);
 }
 
 \begin{fcvref}[ln:defer:seqlock:impl:write_seqlock]
+\Clnrefrange{b}{e}展示了 \co{write_seqlock()}，
+它简单地获取锁，递增序列号，
+并执行内存屏障以确保此递增排序在调用者的临界区之前。
+
 \Clnrefrange{b}{e} show \co{write_seqlock()}, which simply acquires the lock,
 increments the sequence number, and executes a memory barrier to ensure
 that this increment is ordered before the caller's critical section.
 \end{fcvref}
 \begin{fcvref}[ln:defer:seqlock:impl:write_sequnlock]
+\Clnrefrange{b}{e}展示了 \co{write_sequnlock()}，
+它执行内存屏障以确保调用者的临界区排序在
+\clnref{inc}上序列号的递增之前，然后释放锁。
+
 \Clnrefrange{b}{e} show \co{write_sequnlock()}, which executes a memory barrier
 to ensure that the caller's critical section is ordered before the
 increment of the sequence number on \clnref{inc}, then releases the lock.
 \end{fcvref}
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	What if something else serializes writers, so that the lock
+\QuickQuizB{如果有其他东西序列化写者，那么锁就不需要了，
+	对吗？
+
+What if something else serializes writers, so that the lock
 	is not needed?
-}\QuickQuizAnswerB{
-	In this case, the \co{->lock} field could be omitted, as it
+}\QuickQuizAnswerB{在这种情况下，\co{->lock} 字段可以省略，
+	就像 Linux 内核中的 \co{seqcount_t} 那样。
+
+In this case, the \co{->lock} field could be omitted, as it
 	is in \co{seqcount_t} in the Linux kernel.
 }\QuickQuizEndB
 %
-\QuickQuizE{
-	Why isn't \co{seq} on
+\QuickQuizE{为什么\cref{lst:defer:Sequence-Locking Implementation}
+	\clnrefr{ln:defer:seqlock:impl:typedef:seq}上的 \co{seq}
+	不是 \co{unsigned} 而是 \co{unsigned long}？
+	毕竟，如果 \co{unsigned} 对 Linux 内核来说足够好，
+	对每个人不应该也足够好吗？
+
+Why isn't \co{seq} on
 	\clnrefr{ln:defer:seqlock:impl:typedef:seq} of
 	\cref{lst:defer:Sequence-Locking Implementation}
 	\co{unsigned} rather than \co{unsigned long}?
 	After all, if \co{unsigned} is good enough for the Linux
 	kernel, shouldn't it be good enough for everyone?
-}\QuickQuizAnswerE{
-	Not at all.
+}\QuickQuizAnswerE{完全不是。
+	Linux 内核有许多特殊属性，使其可以忽略以下事件序列：
+
+Not at all.
 	The Linux kernel has a number of special attributes that allow
 	it to ignore the following sequence of events:
-	\begin{enumerate}
-	\item	Thread~0 executes \co{read_seqbegin()}, picking up
+\begin{enumerate}
+	\item
+线程~0 执行 \co{read_seqbegin()}，在
+		\clnrefr{ln:defer:seqlock:impl:read_seqbegin:fetch}
+		中获取 \co{->seq}，
+		注意到该值为偶数，因此返回给调用者。
+
+Thread~0 executes \co{read_seqbegin()}, picking up
 		\co{->seq} in
 		\clnrefr{ln:defer:seqlock:impl:read_seqbegin:fetch},
 		noting that the value is even,
 		and thus returning to the caller.
-	\item	Thread~0 starts executing its read-side critical section,
+\item
+线程~0 开始执行其读侧临界区，
+		但随后被抢占了很长时间。
+
+Thread~0 starts executing its read-side critical section,
 		but is then preempted for a long time.
-	\item	Other threads repeatedly invoke \co{write_seqlock()} and
+\item
+其他线程反复调用 \co{write_seqlock()} 和
+		\co{write_sequnlock()}，直到 \co{->seq} 的值
+		溢出回到线程~0 获取的值。
+
+Other threads repeatedly invoke \co{write_seqlock()} and
 		\co{write_sequnlock()}, until the value of \co{->seq}
 		overflows back to the value that Thread~0 fetched.
-	\item	Thread~0 resumes execution, completing its read-side
+\item
+线程~0 恢复执行，以不一致的数据完成
+		其读侧临界区。
+
+Thread~0 resumes execution, completing its read-side
 		critical section with inconsistent data.
-	\item	Thread~0 invokes \co{read_seqretry()}, which incorrectly
+\item
+线程~0 调用 \co{read_seqretry()}，
+		它错误地得出结论认为线程~0 看到了
+		顺序锁保护的数据的一致视图。
+
+Thread~0 invokes \co{read_seqretry()}, which incorrectly
 		concludes that Thread~0 has seen a consistent view of
 		the data protected by the sequence lock.
-	\end{enumerate}
+\end{enumerate}
 
-	The Linux kernel uses sequence locking for things that are
+Linux 内核对很少更新的东西使用顺序锁，
+	时间信息就是一个例子。
+	此信息每毫秒最多更新一次，
+	因此需要七周时间才能溢出计数器。
+	如果一个内核线程被抢占了七周，
+	Linux 内核的软锁检测代码会在整个期间
+	每两分钟发出警告。
+
+The Linux kernel uses sequence locking for things that are
 	updated rarely, with time-of-day information being a case
 	in point.
 	This information is updated at most once per millisecond,
@@ -298,7 +477,12 @@ increment of the sequence number on \clnref{inc}, then releases the lock.
 	kernel's soft-lockup code would be emitting warnings every two
 	minutes for that entire time.
 
-	In contrast, with a 64-bit counter, more than five centuries
+相比之下，使用 64 位计数器，
+	即使每\emph{纳秒}更新一次，
+	也需要超过五个世纪才能溢出。
+	因此，此实现使用在 64 位系统上为 64 位的类型作为 \co{->seq}。
+
+In contrast, with a 64-bit counter, more than five centuries
 	would be required to overflow, even given an update every
 	\emph{nano}second.
 	Therefore, this implementation uses a type for \co{->seq}
@@ -308,15 +492,22 @@ increment of the sequence number on \clnref{inc}, then releases the lock.
 
 \begin{listing}
 \input{CodeSamples/defer/route_seqlock@lookup.fcv}
-\caption{Sequence-Locked Pre-BSD Routing Table Lookup (BUGGY!!!)}
+\caption{顺序锁 Pre-BSD 路由表查找（有缺陷！！！）}
 \label{lst:defer:Sequence-Locked Pre-BSD Routing Table Lookup}
 \end{listing}
 
 \begin{listing}
 \input{CodeSamples/defer/route_seqlock@add_del.fcv}
-\caption{Sequence-Locked Pre-BSD Routing Table Add\slash Delete (BUGGY!!!)}
+\caption{顺序锁 Pre-BSD 路由表添加\slash 删除（有缺陷！！！）}
 \label{lst:defer:Sequence-Locked Pre-BSD Routing Table Add/Delete}
 \end{listing}
+
+那么当顺序锁应用于 Pre-BSD 路由表时会发生什么？
+\Cref{lst:defer:Sequence-Locked Pre-BSD Routing Table Lookup}
+展示了数据结构和 \co{route_lookup()}，
+\cref{lst:defer:Sequence-Locked Pre-BSD Routing Table Add/Delete}
+展示了 \co{route_add()} 和 \co{route_del()}（\path{route_seqlock.c}）。
+此实现再次与前面几节中的对应物类似，因此只突出差异。
 
 So what happens when sequence locking is applied to the Pre-BSD
 routing table?
@@ -328,6 +519,11 @@ This implementation is once again similar to its counterparts in earlier
 sections, so only the differences will be highlighted.
 
 \begin{fcvref}[ln:defer:route_seqlock:lookup]
+在\cref{lst:defer:Sequence-Locked Pre-BSD Routing Table Lookup}中，
+\clnref{struct:re_freed}添加了 \co{->re_freed}，
+在\clnref{lookup:chk_freed,lookup:abort}中被检查。
+\Clnref{struct:sl}添加了顺序锁，由 \co{route_lookup()} 使用
+
 In
 \cref{lst:defer:Sequence-Locked Pre-BSD Routing Table Lookup},
 \clnref{struct:re_freed} adds \co{->re_freed}, which is checked on
@@ -335,6 +531,11 @@ In
 \Clnref{struct:sl} adds a sequence lock, which is used by \co{route_lookup()}
 \end{fcvref}
 \begin{fcvref}[ln:defer:route_seqlock:lookup:lookup]
+在\clnref{r_sqbegin,r_sqretry1,r_sqretry2}上，
+\clnref{goto_retry1,goto_retry2}分支回到
+\clnref{retry}上的 \co{retry} 标签。
+效果是重试任何与更新并发运行的查找。
+
 on \clnref{r_sqbegin,r_sqretry1,r_sqretry2},
 with \clnref{goto_retry1,goto_retry2} branching back to
 the \co{retry} label on \clnref{retry}.
@@ -342,6 +543,13 @@ The effect is to retry any lookup that runs concurrently with an update.
 \end{fcvref}
 
 \begin{fcvref}[ln:defer:route_seqlock:add_del]
+在\cref{lst:defer:Sequence-Locked Pre-BSD Routing Table Add/Delete}中，
+\clnref{add:w_sqlock,add:w_squnlock,del:w_sqlock,%
+del:w_squnlock1,del:w_squnlock2}
+获取和释放顺序锁，
+而\clnref{add:clr_freed,del:set_freed}处理 \co{->re_freed}。
+因此此实现相当直接。
+
 In
 \cref{lst:defer:Sequence-Locked Pre-BSD Routing Table Add/Delete},
 \clnref{add:w_sqlock,add:w_squnlock,del:w_sqlock,%
@@ -354,9 +562,16 @@ This implementation is therefore quite straightforward.
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{CodeSamples/defer/data/hps.2019.12.17a/perf-seqlock}}
-\caption{Pre-BSD Routing Table Protected by Sequence Locking}
+\caption{受顺序锁保护的 Pre-BSD 路由表}
 \label{fig:defer:Pre-BSD Routing Table Protected by Sequence Locking}
 \end{figure}
+
+它在只读工作负载上也表现更好，
+如\cref{fig:defer:Pre-BSD Routing Table Protected by Sequence Locking}所示，
+尽管其性能仍然远非理想。
+更糟糕的是，它遭受释放后使用失败。
+问题在于读者可能在 \co{read_seqretry()} 有机会警告并发更新之前，
+由于访问已释放的结构而遇到段错误。
 
 It also performs better on the read-only workload, as can be seen in
 \cref{fig:defer:Pre-BSD Routing Table Protected by Sequence Locking},
@@ -366,13 +581,20 @@ The problem is that the reader might encounter a segmentation violation
 due to accessing an already-freed structure before \co{read_seqretry()}
 has a chance to warn of the concurrent update.
 
-\QuickQuiz{
-	Can this bug be fixed?
+\QuickQuiz{这个错误能修复吗？
+	换句话说，你能使用顺序锁作为\emph{唯一}
+	的同步机制来保护支持并发添加、删除和查找的链表吗？
+
+Can this bug be fixed?
 	In other words, can you use sequence locks as the \emph{only}
 	synchronization mechanism protecting a linked list supporting
 	concurrent addition, deletion, and lookup?
-}\QuickQuizAnswer{
-	One trivial way of accomplishing this is to surround all
+}\QuickQuizAnswer{一种微不足道的方式是用 \co{write_seqlock()} 和
+	\co{write_sequnlock()} 包围所有访问，包括只读访问。
+	当然，这个方案也禁止了所有读侧并行性，
+	导致大量锁竞争（lock contention），而且可以用简单的锁来同样轻松地实现。
+
+One trivial way of accomplishing this is to surround all
 	accesses, including the read-only accesses, with
 	\co{write_seqlock()} and \co{write_sequnlock()}.
 	Of course, this solution also prohibits all read-side
@@ -380,25 +602,53 @@ has a chance to warn of the concurrent update.
 	and furthermore could just as easily be implemented
 	using simple locking.
 
-	If you do come up with a solution that uses \co{read_seqbegin()}
+如果你确实想出了一种使用 \co{read_seqbegin()} 和
+	\co{read_seqretry()} 来保护读侧访问的方案，
+	请确保正确处理以下事件序列：
+
+If you do come up with a solution that uses \co{read_seqbegin()}
 	and \co{read_seqretry()} to protect read-side accesses, make
 	sure that you correctly handle the following sequence of events:
 
-	\begin{enumerate}
-	\item	CPU~0 is traversing the linked list, and picks up a pointer
+\begin{enumerate}
+	\item
+CPU~0 正在遍历链表，并获取了指向列表元素~A 的指针。
+
+CPU~0 is traversing the linked list, and picks up a pointer
 		to list element~A.
-	\item	CPU~1 removes element~A from the list and frees it.
-	\item	CPU~2 allocates an unrelated data structure, and gets
+\item
+CPU~1 从列表中移除元素~A 并释放它。
+
+CPU~1 removes element~A from the list and frees it.
+\item
+CPU~2 分配了一个不相关的数据结构，
+		获得了之前被元素~A 占用的内存。
+		在这个不相关的数据结构中，
+		之前用于元素~A 的 \co{->next} 指针的内存
+		现在被一个浮点数占用。
+
+CPU~2 allocates an unrelated data structure, and gets
 		the memory formerly occupied by element~A\@.
 		In this unrelated data structure, the memory previously
 		used for element~A's \co{->next} pointer is now occupied
 		by a floating-point number.
-	\item	CPU~0 picks up what used to be element~A's \co{->next}
+\item
+CPU~0 获取之前是元素~A 的 \co{->next} 指针的内容，
+		得到随机位，因此遇到段错误。
+
+CPU~0 picks up what used to be element~A's \co{->next}
 		pointer, gets random bits, and therefore gets a
 		segmentation fault.
-	\end{enumerate}
+\end{enumerate}
 
-	One way to protect against this sort of problem requires use
+防止这类问题的一种方法需要使用``type-safe memory''，
+	这将在\cref{sec:defer:Type-Safe Memory}中讨论。
+	使用\cref{sec:defer:Hazard Pointers}中讨论的
+	风险指针也可以实现大致类似的解决方案。
+	但无论哪种情况，你都将在顺序锁之外使用
+	其他同步机制！
+
+One way to protect against this sort of problem requires use
 	of ``type-safe memory'', which will be discussed in
 	\cref{sec:defer:Type-Safe Memory}.
 	Roughly similar solutions are possible using the hazard pointers
@@ -408,6 +658,12 @@ has a chance to warn of the concurrent update.
 	mechanism in addition to sequence locks!
 }\QuickQuizEnd
 
+如\cpageref{sec:defer:Mysteries sequence locking}所暗示的，
+顺序锁的读侧和写侧临界区都可以被视为事务，
+因此顺序锁可以被视为事务内存的一种受限形式，
+这将在\cref{sec:future:Transactional Memory}中讨论。
+顺序锁的局限性是：
+
 As hinted on
 \cpageref{sec:defer:Mysteries sequence locking},
 both the read-side and write-side critical sections of a sequence lock
@@ -416,20 +672,34 @@ be thought of as a limited form of transactional memory, which will be
 discussed in \cref{sec:future:Transactional Memory}.
 The limitations of sequence locking are:
 \begin{enumerate*}[(1)]
-\item Sequence locking restricts updates and
-\item Sequence locking does not permit traversal of pointers
+\item 顺序锁限制更新，\quad Sequence locking restricts updates and
+\item 顺序锁不允许遍历可能被更新者释放的对象的指针。\quad Sequence locking does not permit traversal of pointers
 to objects that might be freed by updaters.
 \end{enumerate*}
+这些局限性当然可以被事务内存克服，
+但也可以通过将其他同步原语与顺序锁结合来克服。
+
 These limitations are of course overcome by transactional memory, but
 can also be overcome by combining other synchronization primitives
 with sequence locking.
 
-Sequence locks allow writers to defer readers, but not vice versa.
-This can result in \IX{unfairness} and even \IX{starvation}
-in writer-heavy workloads.\footnote{
-	Dmitry Vyukov describes one way to reduce (but, sadly, not eliminate)
+顺序锁允许写者延迟读者，但反之则不然。
+这可能导致\IXalt{不公平}{unfairness}甚至在写密集型工作负载中的\IXalt{饥饿}{starvation}。\footnote{
+	Dmitry Vyukov 描述了一种减少（但遗憾的是不能消除）
+	读者饥饿的方法：
+	\url{http://www.1024cores.net/home/lock-free-algorithms/reader-writer-problem/improved-lock-free-seqlock}。\\
+Dmitry Vyukov describes one way to reduce (but, sadly, not eliminate)
 	reader starvation:
 	\url{http://www.1024cores.net/home/lock-free-algorithms/reader-writer-problem/improved-lock-free-seqlock}.}
+另一方面，在没有写者的情况下，顺序锁读者相当快且线性可扩展。
+人们自然想要两全其美：
+快速的读者且没有读侧失败的可能性，更不用说饥饿了。
+此外，克服顺序锁在指针方面的局限性也会很好。
+下一节将介绍一种恰好具有这些属性的同步机制。
+
+Sequence locks allow writers to defer readers, but not vice versa.
+This can result in \IX{unfairness} and even \IX{starvation}
+in writer-heavy workloads.
 On the other hand, in the absence of writers, sequence-lock readers are
 reasonably fast and scale linearly.
 It is only human to want the best of both worlds:

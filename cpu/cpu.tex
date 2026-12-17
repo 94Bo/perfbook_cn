@@ -2,10 +2,18 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\QuickQuizChapter{chp:Hardware and its Habits}{Hardware and its Habits}{qqzcpu}
+\QuickQuizChapter{chp:Hardware and its Habits}{硬件及其特性}{qqzcpu}
 %
-\Epigraph{Premature abstraction is the root of all evil.}
-	 {A cast of thousands}
+\Epigraph{过早抽象是万恶之源。\\
+Premature abstraction is the root of all evil.}{众人之见\\
+A cast of thousands}
+
+大多数人都有这样的直觉：在系统之间传递消息要比在单个系统内部执行简单计算更加耗时。
+不过，即便是在单个共享内存系统内部，线程（thread）之间的通信也可能相当昂贵。
+因此，本章将考察共享内存系统中同步和通信的开销。
+这寥寥数页只能触及共享内存并行硬件设计的皮毛；希望了解更多细节的读者，不妨从
+\pplsur{John L.}{Hennessy}和\pplsur{David A.}{Patterson}的经典教材的
+最新版本~\cite{Hennessy2026}开始阅读。
 
 Most people intuitively understand that passing messages between systems
 is more expensive than performing simple calculations within the confines
@@ -20,25 +28,39 @@ to start with a recent edition of \pplsur{John L.}{Hennessy}'s and
 \pplsur{David A.}{Patterson}'s classic
 text~\cite{Hennessy2026}.
 
-\QuickQuiz{
-	Why should parallel programmers bother learning low-level
+\QuickQuiz{为什么并行程序员要费心学习硬件的底层特性？
+	保持在更高的抽象层次上，难道不是更容易、更好、更优雅、也更能提高生产力吗？
+
+Why should parallel programmers bother learning low-level
 	properties of the hardware?
 	Wouldn't it be easier, better, more elegant, and more productive
 	to remain at a higher level of abstraction?
-}\QuickQuizAnswer{
-	It is often easier to ignore the detailed properties of the
+}\QuickQuizAnswer{忽略硬件的具体特性通常确实更容易，更高层次的抽象也确实能大大提高生产力。
+	但对于我们这些从事底层并发软件的人来说，忽视这些特性是相当愚蠢的。
+
+It is often easier to ignore the detailed properties of the
 	hardware, and higher levels of abstraction can greatly improve
 	productivity.
 	But those of us working with low-level concurrent software would
 	be quite foolish to ignore those properties.
 
-	After all, if you accept that the only purpose of parallelism
+毕竟，如果你承认并行的唯一目的是提升性能，
+	并且进一步承认性能取决于硬件的具体特性，
+	那么合乎逻辑的结论就是：并行程序员至少需要了解一些硬件特性。
+
+After all, if you accept that the only purpose of parallelism
 	is to increase performance, and if you further accept that
 	performance depends on detailed properties of the hardware,
 	then it logically follows that parallel programmers are going
 	to need to know at least a few hardware properties.
 
-	This is also the case in most engineering disciplines.
+在大多数工程学科中也是如此。
+	\emph{你}愿意使用一位不了解构成桥梁的混凝土和钢材特性的
+	工程师所设计的桥梁吗？
+	如果不愿意，那你为什么期望一个并行程序员在对底层硬件
+	连\emph{一些}了解都没有的情况下，能够开发出合格的并行软件呢？
+
+This is also the case in most engineering disciplines.
 	Would \emph{you} want to use a bridge designed by an
 	engineer who did not understand the properties of
 	the concrete and steel making up that bridge?
@@ -46,7 +68,9 @@ text~\cite{Hennessy2026}.
 	able to develop competent parallel software without at least
 	\emph{some} understanding of the underlying hardware?
 
-	In short, you might not care about the laws of physics, but the
+简而言之，你可以不关心物理定律，但物理定律非常关心你的代码！
+
+In short, you might not care about the laws of physics, but the
 	laws of physics cares deeply about your code!
 }\QuickQuizEnd
 
@@ -55,24 +79,49 @@ text~\cite{Hennessy2026}.
 \input{cpu/hwfreelunch}
 \input{cpu/swdesign}
 
+总结如下：
+
 So, to sum up:
 
 \begin{enumerate}
-\item	The good news is that multicore systems are inexpensive and
+\item
+好消息是，多核系统变得廉价且随处可得。
+
+The good news is that multicore systems are inexpensive and
 	readily available.
-\item	More good news:
+\item
+另一个好消息是，
+	现在许多同步操作的开销远远小于它们在2000年代初期并行系统上的开销。
+
+More good news:
 	The overhead of many synchronization operations is much lower
 	than it was on parallel systems from the early 2000s.
-\item	The bad news is that the finite speed of light and the atomic
+\item
+坏消息是，有限的光速和物质的原子性质仍然适用于计算机系统，
+	这意味着缓存未命中的开销仍然很高，尤其是在大型系统上。
+
+The bad news is that the finite speed of light and the atomic
 	nature of matter still apply to computer systems, which means
 	that the overhead of cache misses is still high, especially on
 	large systems.
-\item	Yet more good news:
+\item
+还有更多好消息：
+	随着计算机系统在物理尺寸上不断缩小，
+	有限光速带来的约束将逐渐减小。
+
+Yet more good news:
 	As computer systems continue to become physically smaller,
 	the finite speed of light will become less constraining.
 \end{enumerate}
 
+本书剩下的部分将讨论如何应对这一坏消息。
+
 The remainder of this book describes ways of handling this bad news.
+
+具体来说，
+\cref{chp:Tools of the Trade}将涵盖一些用于并行编程的底层工具，
+\cref{chp:Counting}将研究并行计数的问题与解决方案，
+\cref{chp:Partitioning and Synchronization Design}将讨论可以提升性能和可扩展性的设计准则。
 
 In particular,
 \cref{chp:Tools of the Trade} will cover some of the low-level

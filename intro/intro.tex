@@ -2,10 +2,23 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\QuickQuizChapter{chp:Introduction}{Introduction}{qqzintro}
+\QuickQuizChapter{chp:Introduction}{简介}{qqzintro}
 %
-\Epigraph{If parallel programming is so hard, why are there so many
-	  parallel programs?}{Unknown}
+\Epigraph{如果并行编程真的那么难，为什么会有这么多并行程序？\\
+If parallel programming is so hard, why are there so many
+	  parallel programs?}{佚名\\
+Unknown}
+
+并行编程已被视为黑客所能面临的最难领域之一。
+论文和教科书警告人们注意 \IXalt{死锁}{deadlock}、\IXalt{活锁}{livelock}、
+\IXalt{竞态条件}{race condition}、非确定性、
+\IXaltr{Amdahl's-Law}{Amdahl's Law} 对扩展性的限制，
+以及过高的实时延迟等种种危险。
+这些危险确实真实存在；本书作者们已经积累了数不清的
+% 2020:
+%	30 for Paul E. McKenney
+多年经验，连同由此产生的心理创伤、
+白发和脱发。
 
 Parallel programming has earned a reputation as one of the most
 difficult areas a hacker can tackle.
@@ -19,18 +32,36 @@ And these perils are quite real; we authors have accumulated uncounted
 years of experience along with the resulting emotional scars,
 grey hairs, and hair loss.
 
+然而，新技术刚出现时总是难以使用，但随着时间推移终究会变得越来越容易。
+例如，驾驶汽车曾经是一项罕见的技能，但在许多国家现在已经很普遍了。
+这一巨大变化源于两个基本原因：
+
 However, new technologies that are difficult to use at introduction
 invariably become easier over time.
 For example, the once-rare ability to drive a car is now
 commonplace in many countries.
 This dramatic change came about for two basic reasons:
 \begin{enumerate*}[(1)]
-\item Cars became cheaper and more readily available, so that
+\item 汽车变得更便宜、更容易获得，因此更多的人有机会学习驾驶，而且\quad Cars became cheaper and more readily available, so that
 more people had the opportunity to learn to drive, and
-\item Cars became easier to operate due to automatic transmissions,
+\item 由于自动变速器、自动风门、自动启动器、大幅提高的可靠性以及许多其他技术改进，
+汽车变得更容易操作。\quad Cars became easier to operate due to automatic transmissions,
 automatic chokes, automatic starters, greatly improved reliability,
 and a host of other technological improvements.
 \end{enumerate*}
+
+对于许多其他技术来说也是如此，包括计算机。
+如今编程已经不再需要操作打孔机了。
+电子表格使大多数非程序员能够用计算机得到结果，
+而在几十年前这需要专家才能胜任。
+也许最具说服力的例子是网页浏览和内容创作，
+自2000年代初以来，未经训练、未受过教育的人们
+使用各种如今已司空见惯的社交网络工具就能轻松完成这些事情。
+就在1968年，这样的内容创作还是一个超前的研究
+项目~\cite{DouglasEngelbart1968}，
+在当时被描述为``like a UFO landing on the White House lawn''~\cite{ScottGriffen2000}。
+% http://www.ibiblio.org/pioneers/engelbart.html
+% http://www.histech.rwth-aachen.de/www/quellen/engelbart/ahi62index.html
 
 The same is true for many other technologies, including computers.
 It is no longer necessary to operate a keypunch in order to program.
@@ -47,17 +78,26 @@ the time as
 % http://www.ibiblio.org/pioneers/engelbart.html
 % http://www.histech.rwth-aachen.de/www/quellen/engelbart/ahi62index.html
 
+因此，如果你坚持认为并行编程会一直像许多人所认为的那样困难，
+那么举证责任在你身上——别忘了许多领域中数百年来积累的反例。
+
 Therefore, if you wish to argue that parallel programming will remain
 as difficult as it is currently perceived by many to be, it is you
 who bears the burden of proof, keeping in mind the many centuries of
 counter-examples in many fields of endeavor.
 
-\section{Historic Parallel Programming Difficulties}
+\section{并行编程的历史困难}
 \label{sec:intro:Historic Parallel Programming Difficulties}
 %
-\epigraph{Not the power to remember, but its very opposite, the power to
-	  forget, is a necessary condition for our existence.}
-	 {Sholem Asch}
+\epigraph{不是记忆的力量，而恰恰是它的反面——遗忘的力量，才是我们存在的必要条件。\\
+Not the power to remember, but its very opposite, the power to
+	  forget, is a necessary condition for our existence.}{Sholem Asch}
+
+正如本书标题所示，本书采取了一种不同的方法。
+本书不是抱怨并行编程的困难，
+而是认真分析并行编程困难的原因，
+然后帮助读者克服这些困难。
+我们将看到，这些困难在历史上可分为以下几类：
 
 As indicated by its title, this book takes a different approach.
 Rather than complain about the difficulty of parallel programming,
@@ -68,15 +108,44 @@ As will be seen, these difficulties have historically fallen into several
 categories, including:
 
 \begin{enumerate}
-\item	The historic high cost and relative rarity of parallel systems.
-\item	The typical researcher's and practitioner's lack of experience
+\item
+并行系统在历史上的高成本和相对稀缺性。
+
+The historic high cost and relative rarity of parallel systems.
+\item
+典型研究人员和从业者缺乏并行系统的经验。
+
+The typical researcher's and practitioner's lack of experience
 	with parallel systems.
-\item	The paucity of publicly accessible parallel code.
-\item	The lack of a widely understood engineering discipline of
+\item
+公开可用的并行代码匮乏。
+
+The paucity of publicly accessible parallel code.
+\item
+缺乏广泛认可的并行编程工程学科。
+
+The lack of a widely understood engineering discipline of
 	parallel programming.
-\item	The high \IX{overhead} of communication relative to that of processing,
+\item
+即使在紧耦合的共享内存计算机中，通信的 \IXalt{开销}{overhead} 相对于处理开销也很高。
+
+The high \IX{overhead} of communication relative to that of processing,
 	even in tightly coupled shared-memory computers.
 \end{enumerate}
+
+这些历史遗留的困难大多已被克服。
+首先，在过去几十年中，并行系统的成本已经从房价的数倍降低到一顿普通餐的价格，
+这要归功于 \IXr{Moore's Law}~\cite{GordonMoore1965MooresLaw}。
+早在1996年就有论文指出了多核 CPU 的优势~\cite{Olukotun96}。
+IBM 在2000年将同步多线程（thread）技术引入其高端 \Power{} 系列，
+并在2001年引入多核。
+Intel 在2000年11月将超线程技术引入其商用 Pentium 产品线，
+AMD 和 Intel 在2005年都推出了双核 CPU。
+Sun 随后在2005年底推出了多核/多线程的 Niagara。
+事实上，到2008年，想要找到一台单 CPU 的台式系统已经变得困难，
+单核 CPU 被降级到上网本和嵌入式设备。
+到2012年，连智能手机都开始配备多个 CPU 了。
+到2020年，安全关键软件标准开始涉及并发问题。
 
 Many of these historic difficulties are well on the way to being overcome.
 First, over the past few decades, the cost of parallel systems
@@ -97,6 +166,12 @@ By 2012, even smartphones were starting to sport multiple CPUs.
 By 2020, safety-critical software standards started addressing
 concurrency.
 
+其次，低成本且易于获得的多核系统的出现意味着，
+曾经罕见的并行编程经验现在几乎所有研究人员和从业者都可以获得。
+事实上，并行系统长期以来一直在学生和业余爱好者的预算范围之内。
+因此，我们可以期待围绕并行系统的发明和创新会大幅增加，
+而且日益增长的熟悉度将使曾经极其昂贵的并行编程领域变得更加友好和平易近人。
+
 Second, the advent of low-cost and readily available multicore systems
 means that the once-rare experience of parallel programming is
 now available to almost all researchers and practitioners.
@@ -106,6 +181,13 @@ We can therefore expect greatly increased levels of invention and
 innovation surrounding parallel systems, and that increased familiarity
 will over time make the once prohibitively expensive field of parallel
 programming much more friendly and commonplace.
+
+第三，在20世纪，大型高度并行的软件系统几乎总是严格保护的专有秘密。
+令人欣慰的是，21世纪恰恰相反，涌现出许多开源（因而公开可用的）
+并行软件项目，包括 Linux 内核~\cite{Torvalds2.6kernel}、
+数据库系统~\cite{PostgreSQL2008,MySQL2008}
+和消息传递系统~\cite{OpenMPI2008,BOINC2008}。
+本书将主要取材于 Linux 内核，但也会提供许多适用于用户态应用程序的内容。
 
 Third, in the 20\textsuperscript{th} century, large systems of
 highly parallel software were almost always closely guarded proprietary
@@ -118,12 +200,27 @@ and message-passing systems~\cite{OpenMPI2008,BOINC2008}.
 This book will draw primarily from the Linux kernel, but will
 provide much material suitable for user-level applications.
 
+第四，尽管1980年代和1990年代的大型并行编程项目几乎都是专有项目，
+但这些项目向其他社区输送了一批深谙生产级并行代码工程准则的开发者。
+本书的一个主要目的就是传授这些工程准则。
+
 Fourth, even though the large-scale parallel\-/programming projects of
 the 1980s and 1990s were almost all proprietary projects, these
 projects have seeded other communities with cadres of developers who
 understand the engineering discipline required to develop production-quality
 parallel code.
 A major purpose of this book is to present this engineering discipline.
+
+不幸的是，第五个困难——通信开销远高于处理开销——在很大程度上仍然存在。
+进入新千年以来，这一困难日益受到关注。
+然而，根据 \ppl{Stephen}{Hawking} 的说法，
+有限的光速和物质的原子本性将限制
+这一领域的进展~\cite{BryanGardiner2007,GordonMoore03a}。
+幸运的是，这一困难自1980年代末就已经存在，
+因此上述工程准则已经发展出实用且有效的应对策略。
+此外，硬件设计者越来越意识到这些问题，
+因此未来的硬件可能会对并行软件更加友好，
+如 \cref{sec:cpu:Hardware Free Lunch?} 中所讨论的。
 
 Unfortunately, the fifth difficulty, the high cost of communication
 relative to that of processing, remains largely in force.
@@ -140,14 +237,27 @@ In addition, hardware designers are increasingly aware of these issues,
 so perhaps future hardware will be more friendly to parallel software,
 as discussed in \cref{sec:cpu:Hardware Free Lunch?}.
 
-\QuickQuiz{
-	Come on now!!!
+\QuickQuiz{拜托！！！
+	几十年来，并行编程一直被认为极其困难。
+	你似乎在暗示它并不那么难。
+	你到底在玩什么把戏？
+
+Come on now!!!
 	Parallel programming has been known to be exceedingly
 	hard for many decades.
 	You seem to be hinting that it is not so hard.
 	What sort of game are you playing?
-}\QuickQuizAnswer{
-	If you really believe that parallel programming is exceedingly
+}\QuickQuizAnswer{如果你真的相信并行编程极其困难，
+	那么你应该能随时回答这个问题：
+	``为什么并行编程很难？''
+	人们可以列出无数原因，从死锁到
+	数据竞争再到测试覆盖率，但真正的答案是
+	{\em 它其实并没有那么难}。
+	毕竟，如果并行编程真的如此可怕地困难，
+	那么从 Apache 到 MySQL 再到 Linux 内核的大量开源项目
+	是怎么掌握它的呢？
+
+If you really believe that parallel programming is exceedingly
 	hard, then you should have a ready answer to the question
 	``Why is parallel programming hard?''
 	One could list any number of reasons, ranging from deadlocks to
@@ -157,22 +267,43 @@ as discussed in \cref{sec:cpu:Hardware Free Lunch?}.
 	how could a large number of open-source projects, ranging from Apache
 	to MySQL to the Linux kernel, have managed to master it?
 
-	A better question might be:
+一个更好的问题可能是：
+	``为什么并行编程\emph{被认为}如此困难？''
+	要找到答案，让我们回到1991年。
+	Paul McKenney 正穿过停车场走向 Sequent 公司的
+	基准测试中心，手里拿着六块双 80486 Sequent Symmetry CPU
+	板，这时他突然意识到他手中所拿的东西价值是他刚买的
+	房子的好几倍。\footnote{
+		是的，这个突然的认识{\em 确实}让他走路小心多了。
+		你为什么要问？\\
+Yes, this sudden realization {\em did} cause him to walk quite
+		a bit more carefully.
+		Why do you ask?}
+	并行系统的高成本意味着并行编程仅限于少数特权阶层，
+	他们的雇主要么是生产这种机器的厂商，
+	要么有能力购买价值超过10万美元的机器——以1991年的美元计。
+
+A better question might be:
 	``Why is parallel programming \emph{perceived} to be so difficult?''
 	To see the answer, let's go back to the year 1991.
 	Paul McKenney was walking across the parking lot to Sequent's
 	benchmarking center carrying six dual-80486 Sequent Symmetry CPU
 	boards, when he suddenly realized that he was carrying several
-	times the price of the house he had just purchased.\footnote{
-		Yes, this sudden realization {\em did} cause him to walk quite
-		a bit more carefully.
-		Why do you ask?}
+	times the price of the house he had just purchased.
 	This high cost of parallel systems meant that
 	parallel programming was restricted to a privileged few who
 	worked for an employer who either manufactured or could afford to
 	purchase machines costing upwards of \$100,000---in 1991 dollars US.
 
-	In contrast, in 2020, Paul finds himself typing these words on a
+相比之下，在2020年，Paul 发现自己正在一台六核 x86 笔记本电脑上
+	敲下这些文字。
+	与双 80486 CPU 板不同，这台笔记本还包含
+	64\,GB 内存、1\,TB 固态硬盘、显示器、以太网、
+	USB 端口、无线网络和蓝牙。
+	而且这台笔记本的价格比那些双 80486 CPU 板中的任何一块
+	都要低一个数量级以上，这还没有考虑通货膨胀因素。
+
+In contrast, in 2020, Paul finds himself typing these words on a
 	six-core x86 laptop.
 	Unlike the dual-80486 CPU boards, this laptop also contains
 	64\,GB of main memory, a 1\,TB solid-state disk, a display, Ethernet,
@@ -181,11 +312,28 @@ as discussed in \cref{sec:cpu:Hardware Free Lunch?}.
 	even one of those dual-80486 CPU boards, even before taking inflation
 	into account.
 
-	Parallel systems have truly arrived.
+并行系统确实已经到来。
+	它们不再是少数特权阶层的专属领域，而是几乎每个人都可以使用的东西。
+
+Parallel systems have truly arrived.
 	They are no longer the sole domain of a privileged few, but something
 	available to almost everyone.
 
-	The earlier restricted availability of parallel hardware is
+并行硬件早期受限的可用性才是并行编程被认为如此困难的
+	\emph{真正}原因。
+	毕竟，如果你无法接触到一台机器，即使是最简单的机器，
+	学习编程也是相当困难的。
+	既然罕见且昂贵的并行机器的时代已经基本过去，
+	并行编程被认为令人崩溃般困难的时代也即将结束。\footnote{
+		并行编程在某些方面确实比顺序编程更困难，
+		例如并行验证更加困难。
+		但不再是令人崩溃般的困难了。\\
+Parallel programming is in some ways more difficult than
+		sequential programming, for example, parallel validation
+		is more difficult.
+		But no longer mind-crushingly difficult.}
+
+The earlier restricted availability of parallel hardware is
 	the \emph{real} reason that parallel programming is considered
 	so difficult.
 	After all, it is quite difficult to learn to program even the simplest
@@ -193,22 +341,30 @@ as discussed in \cref{sec:cpu:Hardware Free Lunch?}.
 	Since the age of rare and expensive parallel machines is for the most
 	part behind us, the age during which
 	parallel programming is perceived to be mind-crushingly difficult is
-	coming to a close.\footnote{
-		Parallel programming is in some ways more difficult than
-		sequential programming, for example, parallel validation
-		is more difficult.
-		But no longer mind-crushingly difficult.}
+	coming to a close.
 }\QuickQuizEnd
+
+然而，即使并行编程没有通常所说的那么难，
+它也比顺序编程费事不少。
 
 However, even though parallel programming might not be as hard as
 is commonly advertised, it is often more work than is sequential
 programming.
 
-\QuickQuiz{
-	How could parallel programming \emph{ever} be as easy
+\QuickQuiz{并行编程怎么可能像顺序编程一样\emph{简单}？
+
+How could parallel programming \emph{ever} be as easy
 	as sequential programming?
-}\QuickQuizAnswer{
-	It depends on the programming environment.
+}\QuickQuizAnswer{这取决于编程环境。
+	SQL~\cite{DIS9075SQL92} 是一个未被充分认识的成功案例，
+	因为它允许完全不了解并行性的程序员
+	让大型并行系统保持高效运转。
+	随着并行计算机继续变得更便宜和更容易获得，
+	我们可以期待更多这一主题的变体。
+	例如，在科学和技术计算领域中的一个可能竞争者是 MATLAB*P，
+	它试图自动并行化常见的矩阵运算。
+
+It depends on the programming environment.
 	SQL~\cite{DIS9075SQL92} is an underappreciated success
 	story, as it permits programmers who know nothing about parallelism
 	to keep a large parallel system productively busy.
@@ -219,66 +375,107 @@ programming.
 	which is an attempt to automatically parallelize common
 	matrix operations.
 
-	Finally, on Linux and UNIX systems, consider the following
+最后，在 Linux 和 UNIX 系统上，请考虑以下 shell 命令：
+
+Finally, on Linux and UNIX systems, consider the following
 	shell command:
 
-	\begin{VerbatimU}
+\begin{VerbatimU}
 	get_input | grep "interesting" | sort
 	\end{VerbatimU}
 
-	This shell pipeline runs the \co{get_input}, \co{grep},
+这个 shell 管道并行运行 \co{get_input}、\co{grep}
+	和 \co{sort} 进程。
+	看，这不难吧？
+
+This shell pipeline runs the \co{get_input}, \co{grep},
 	and \co{sort} processes in parallel.
 	There, that wasn't so hard, now was it?
 
-	In short, parallel programming is just as easy as sequential
+简而言之，并行编程就像顺序编程一样简单——至少在那些向用户隐藏
+	并行性的环境中是如此！
+
+In short, parallel programming is just as easy as sequential
 	programming---at least in those environments that hide the parallelism
 	from the user!
 }\QuickQuizEnd
+
+因此，考虑并行编程的替代方案是有意义的。
+但如果不清楚并行编程的目标，就无法合理地考虑这些替代方案。
+下一节将讨论这一主题。
 
 It therefore makes sense to consider alternatives to parallel programming.
 However, it is not possible to reasonably consider parallel-programming
 alternatives without understanding parallel-programming goals.
 This topic is addressed in the next section.
 
-\section{Parallel Programming Goals}
+\section{并行编程的目标}
 \label{sec:intro:Parallel Programming Goals}
 %
-\epigraph{If you don't know where you are going, you will end up somewhere
+\epigraph{如果你不知道自己要去哪里，你最终会到达别的地方。\\
+If you don't know where you are going, you will end up somewhere
 	  else.}{Yogi Berra}
+
+并行编程的三大目标（在顺序编程目标之外）如下：
 
 The three major goals of parallel programming (over and above those
 of sequential programming) are as follows:
 
 \begin{enumerate}
-\item	\IX{Performance}.
-\item	\IX{Productivity}.
-\item	\IX{Generality}.
+\item
+\IXalt{性能}{Performance}（性能）。
+
+\IX{Performance}.
+\item
+\IXalt{生产力}{Productivity}（生产力）。
+
+\IX{Productivity}.
+\item
+\IXalt{通用性}{Generality}（通用性）。
+
+\IX{Generality}.
 \end{enumerate}
+
+不幸的是，鉴于当前的技术水平，对于任何给定的并行程序，
+最多只能实现这三个目标中的两个。
+因此，这三个目标构成了\emph{并行编程的铁三角}——
+过于乐观的期望往往在这个三角上栽跟头。\footnote{
+	感谢 Michael Wong 命名了铁三角。\\
+Kudos to Michael Wong for naming the iron triangle.}
 
 Unfortunately, given the current state of the art, it is possible to
 achieve at best two of these three goals for any given parallel program.
 These three goals therefore form the \emph{iron triangle of parallel
 programming},
 a triangle upon which overly optimistic hopes all too often come to
-grief.\footnote{
-	Kudos to Michael Wong for naming the iron triangle.}
+grief.
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	Oh, really???
+\QuickQuizB{真的吗？？？
+	那正确性、可维护性、鲁棒性等呢？
+
+Oh, really???
 	What about correctness, maintainability, robustness, and so on?
-}\QuickQuizAnswerB{
-	These are important goals, but they are just as important for
+}\QuickQuizAnswerB{这些确实是重要的目标，但它们对顺序程序和并行程序同样重要。
+	因此，尽管它们很重要，但不应出现在并行编程特有的列表中。
+
+These are important goals, but they are just as important for
 	sequential programs as they are for parallel programs.
 	Therefore, important though they are, they do not belong on
 	a list specific to parallel programming.
 }\QuickQuizEndB
 %
-\QuickQuizM{
-	And if correctness, maintainability, and robustness don't
+\QuickQuizM{如果正确性、可维护性和鲁棒性都不在列表中，
+	为什么生产力和通用性在呢？
+
+And if correctness, maintainability, and robustness don't
 	make the list, why do productivity and generality?
-}\QuickQuizAnswerM{
-	Given that parallel programming is perceived to be much harder
+}\QuickQuizAnswerM{鉴于并行编程被认为比顺序编程难得多，
+	生产力至关重要，因此不能被省略。
+	此外，像 SQL 这样的高生产力并行编程环境服务于特定目的，
+	因此通用性也必须加入列表。
+
+Given that parallel programming is perceived to be much harder
 	than sequential programming, productivity is paramount and
 	therefore must not be omitted.
 	Furthermore, high-productivity parallel-programming environments
@@ -286,23 +483,36 @@ grief.\footnote{
 	also be added to the list.
 }\QuickQuizEndM
 %
-\QuickQuizM{
-	Given that parallel programs are much harder to prove
+\QuickQuizM{鉴于并行程序比顺序程序更难证明其正确性，
+	正确性难道不应该\emph{真的}出现在列表中吗？
+
+Given that parallel programs are much harder to prove
 	correct than are sequential programs, again, shouldn't
 	correctness \emph{really} be on the list?
-}\QuickQuizAnswerM{
-	From an engineering standpoint, the difficulty in proving
+}\QuickQuizAnswerM{从工程角度来看，证明正确性的困难——无论是形式化的还是非形式化的——
+	其重要性在于它对生产力这一主要目标的影响程度。
+	因此，在正确性证明很重要的情况下，
+	它被归入``生产力''的范畴之下。
+
+From an engineering standpoint, the difficulty in proving
 	correctness, either formally or informally, would be important
 	insofar as it impacts the primary goal of productivity.
 	So, in cases where correctness proofs are important, they
 	are subsumed under the ``productivity'' rubric.
 }\QuickQuizEndM
 %
-\QuickQuizM{
-	Given the recent advent of large language models (LLMs) that
+\QuickQuizM{鉴于最近出现了能够快速生成代码的大语言模型（LLM），
+	谁还会关心生产力？
+
+Given the recent advent of large language models (LLMs) that
 	can quickly generate code, who cares about productivity?
-}\QuickQuizAnswerM{
-	Starting in 2026, code-generating LLMs did indeed become quite
+}\QuickQuizAnswerM{从 2026 年开始，代码生成大语言模型确实变得相当惊艳，
+	尽管还不如擅长数学的大语言模型那么惊艳。
+	然而，LLM 的 token 并非免费，
+	而且验证 LLM 生成的代码也并非免费。
+	最后，关于 LLM 生成代码的长期维护成本，目前尚无定论。
+
+Starting in 2026, code-generating LLMs did indeed become quite
 	impressive, though not quite as impressive as mathematically
 	inclined LLMs.
 	However, LLM tokens are not free, plus validation of LLM-generated
@@ -311,19 +521,30 @@ grief.\footnote{
 	costs of LLM-generated code.
 }\QuickQuizEndM
 %
-\QuickQuizE{
-	What about just having fun?
-}\QuickQuizAnswerE{
-	Having fun is important as well, but, unless you are a hobbyist,
+\QuickQuizE{纯粹的乐趣呢？
+
+What about just having fun?
+}\QuickQuizAnswerE{乐趣也很重要，但除非你是业余爱好者，
+	否则通常不会是\emph{主要}目标。
+	另一方面，如果你\emph{确实}是业余爱好者，那就尽情享受吧！
+
+Having fun is important as well, but, unless you are a hobbyist,
 	would not normally be a \emph{primary} goal.
 	On the other hand, if you \emph{are} a hobbyist, go wild!
 }\QuickQuizEndE
 }
 
+以下各节将详细阐述这些目标。
+
 Each of these goals is elaborated upon in the following sections.
 
-\subsection{Performance}
+\subsection{性能}
 \label{sec:intro:Performance}
+
+性能是大多数并行编程工作的首要目标。
+毕竟，如果不需要考虑性能，何不让自己轻松些，
+直接编写顺序代码？
+这样不仅更简单，而且很可能更快完成。
 
 Performance is the primary goal behind most parallel-programming effort.
 After all, if performance is not a concern, why not do yourself a favor:
@@ -331,23 +552,34 @@ Just write sequential code, and be happy?
 It will very likely be easier
 and you will probably get done much more quickly.
 
-\QuickQuiz{
-	Are there no cases where parallel programming is about something
+\QuickQuiz{难道没有并行编程不是为了性能的情况吗？
+
+Are there no cases where parallel programming is about something
 	other than performance?
-}\QuickQuizAnswer{
-	There certainly are cases where the problem to be solved is
+}\QuickQuizAnswer{当然有一些待解决的问题本质上就是并行的情况，
+	例如蒙特卡罗方法和一些数值计算。
+	然而即使在这些情况下，也会有一些管理并行性的额外工作。
+
+There certainly are cases where the problem to be solved is
 	inherently parallel, for example, Monte Carlo methods and
 	some numerical computations.
 	Even in these cases, however, there will be some amount of
 	extra work managing the parallelism.
 
-	Parallelism is also sometimes used for reliability.
+并行性有时也用于可靠性。
+	举一个例子，三模冗余让三个系统并行运行并对结果进行投票。
+	在极端情况下，三个系统会使用不同的算法和技术独立实现。
+
+Parallelism is also sometimes used for reliability.
 	For but one example,
 	triple-modulo redundancy has three systems run in parallel
 	and vote on the result.
 	In extreme cases, the three systems will be independently
 	implemented using different algorithms and technologies.
 }\QuickQuizEnd
+
+请注意，这里的``性能''是广义的，
+包括例如 \IXalt{可扩展性}{scalability}（每个 CPU 的性能）和 \IXalt{效率}{efficiency}（每瓦性能）。
 
 Note that ``performance'' is interpreted broadly here,
 including for example \IX{scalability} (performance per CPU) and \IX{efficiency}
@@ -356,18 +588,24 @@ including for example \IX{scalability} (performance per CPU) and \IX{efficiency}
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{SMPdesign/clockfreq}}
-\caption{MIPS/Clock-Frequency Trend for Intel CPUs}
+\caption{Intel CPU 的 MIPS/时钟频率趋势}
 \label{fig:intro:Clock-Frequency Trend for Intel CPUs}
 \end{figure}
 
-That said, the focus of performance has shifted from hardware to
-parallel software.
-This change in focus is due to the fact that, although \IXr{Moore's Law}
-continues to deliver increases in transistor density, it has ceased to
-provide the traditional single-threaded performance increases.
-This can be seen in
-\cref{fig:intro:Clock-Frequency Trend for Intel CPUs},\footnote{
-	This plot shows clock frequencies for newer CPUs theoretically
+话虽如此，性能关注的焦点已经从硬件转向了并行软件。
+原因在于，尽管 \IXr{Moore's Law}
+仍在持续提升晶体管密度，但它已不再带来传统的单线程性能提升。
+这可以从
+\cref{fig:intro:Clock-Frequency Trend for Intel CPUs} 中看出，\footnote{
+	此图显示了理论上能够每个时钟周期退休一条或多条指令的较新 CPU 的时钟频率，
+	以及需要多个时钟周期执行最简单指令的较老 CPU 的 MIPS
+	（每秒百万条指令，通常来自旧的 Dhrystone 基准测试）。
+	在这两种度量之间切换的原因是，
+	较新 CPU 每个时钟周期退休多条指令的能力通常受限于内存系统性能。
+	此外，通常用于较老 CPU 的基准测试已经过时，
+	而且很难在包含旧 CPU 的系统上运行较新的基准测试，
+	部分原因是很难找到仍能工作的旧 CPU 实例。\\
+This plot shows clock frequencies for newer CPUs theoretically
 	capable of retiring one or more instructions per clock, and MIPS
 	(millions of instructions per second, usually from the old
 	Dhrystone benchmark)
@@ -380,6 +618,18 @@ This can be seen in
 	are obsolete, and it is difficult to run the newer benchmarks
 	on systems containing the old CPUs, in part because it is hard
 	to find working instances of the old CPUs.}
+该图表明，编写单线程代码然后坐等一两年让 CPU 追上来，
+可能已不再可行。
+鉴于所有主要制造商近年来纷纷转向多核/多线程系统，
+想要充分利用系统全部性能的人，并行化是必由之路。
+
+That said, the focus of performance has shifted from hardware to
+parallel software.
+This change in focus is due to the fact that, although \IXr{Moore's Law}
+continues to deliver increases in transistor density, it has ceased to
+provide the traditional single-threaded performance increases.
+This can be seen in
+\cref{fig:intro:Clock-Frequency Trend for Intel CPUs},
 which shows that writing single-threaded code and simply waiting
 a year or two for the CPUs to catch up may no longer be an option.
 Given the recent trends on the part of all major manufacturers towards
@@ -387,15 +637,28 @@ multicore/multithreaded systems, parallelism is the way to go for
 those wanting to avail themselves of the full performance of their
 systems.
 
-\QuickQuiz{
-	Why not instead rewrite programs from inefficient scripting
+\QuickQuiz{为什么不把低效脚本语言写的程序用 C 或 C++ 重写呢？
+
+Why not instead rewrite programs from inefficient scripting
 	languages to C or C++?
-}\QuickQuizAnswer{
-	If the developers, budget, and time is available for such a
+}\QuickQuizAnswer{如果有开发人员、预算和时间来进行这样的重写，
+并且重写后的程序能在单个 CPU 上达到所需的性能水平，
+这倒是一个合理的方案。
+
+If the developers, budget, and time is available for such a
 	rewrite, and if the result will attain the required levels
 	of performance on a single CPU, this can be a reasonable
 	approach.
 }\QuickQuizEnd
+
+即便如此，首要目标是性能而非可扩展性，
+毕竟实现线性可扩展性的最简单方法就是
+降低每个 CPU 的性能~\cite{LinusTorvalds2001a}。
+给你一个四 CPU 系统，你更想要哪个？
+一个在单 CPU 上提供每秒100个事务但完全不可扩展的程序？
+还是一个在单 CPU 上提供每秒10个事务但完美扩展的程序？
+前者看起来更划算，不过如果你碰巧有32个 CPU，
+答案可能就不同了。
 
 Even so, the first goal is performance rather than scalability,
 especially given that the easiest way to attain linear scalability
@@ -408,6 +671,22 @@ but scales perfectly?
 The first program seems like a better bet, though the answer might
 change if you happened to have a 32-CPU system.
 
+此外，即使你拥有多个 CPU，也不一定非要把它们全部用起来，
+特别是考虑到多 CPU 系统近年来的价格不断下降。
+理解这一点的关键是，并行编程本质上是一种性能优化，
+而且只是众多潜在优化方法之一。
+如果你的程序以目前的写法已经足够快了，那就没有理由去优化，
+无论是通过并行化还是通过应用众多潜在的顺序优化方法。\footnote{
+	当然，如果你是一个主要兴趣在于编写并行软件的业余爱好者，
+	那么并行化你感兴趣的任何软件都是足够充分的理由。\\
+Of course, if you are a hobbyist whose primary interest is
+	writing parallel software, that is more than enough reason to
+	parallelize whatever software you are interested in.}
+出于同样的道理，如果你想将并行性作为顺序程序的一种优化手段，
+那么你需要将并行算法与最好的顺序算法进行比较。
+这里需要注意，因为太多的出版物在分析并行算法的性能时
+忽略了顺序算法的情况。
+
 That said, just because you have multiple CPUs is not necessarily
 in and of itself a reason to use them all, especially given the
 recent decreases in price of multi-CPU systems.
@@ -416,26 +695,32 @@ a performance optimization, and, as such, it is one potential optimization
 of many.
 If your program is fast enough as currently written, there is no
 reason to optimize, either by parallelizing it or by applying any
-of a number of potential sequential optimizations.\footnote{
-	Of course, if you are a hobbyist whose primary interest is
-	writing parallel software, that is more than enough reason to
-	parallelize whatever software you are interested in.}
+of a number of potential sequential optimizations.
 By the same token, if you are looking to apply parallelism as an
 optimization to a sequential program, then you will need to compare
 parallel algorithms to the best sequential algorithms.
 This may require some care, as far too many publications ignore the
 sequential case when analyzing the performance of parallel algorithms.
 
-\subsection{Productivity}
+\subsection{生产力}
 \label{sec:intro:Productivity}
 
-\EQuickQuiz{
-	Why all this prattling on about non-technical issues???
+\EQuickQuiz{为什么一直喋喋不休地谈论非技术问题？？？
+	而且不是\emph{任何}非技术问题，偏偏是\emph{生产力}？
+	谁在乎呢？
+
+Why all this prattling on about non-technical issues???
 	And not just \emph{any} non-technical issue, but \emph{productivity}
 	of all things?
 	Who cares?
-}\EQuickQuizAnswer{
-	If you are a pure hobbyist, perhaps you don't need to care.
+}\EQuickQuizAnswer{如果你是一个纯粹的业余爱好者，也许你不需要在乎。
+	但即使是纯粹的业余爱好者，通常也会在意他们能做多少事、做多快。
+	毕竟，最受欢迎的业余爱好者工具通常是最适合工作的工具，
+	而``最适合''的定义中很重要的一部分就涉及生产力。
+	如果有人付钱让你编写并行代码，他们很可能会非常关心你的生产力。
+	如果付钱给你的人在乎某件事，你最好也至少给予一些关注！
+
+If you are a pure hobbyist, perhaps you don't need to care.
 	But even pure hobbyists will often care about how much they
 	can get done, and how quickly.
 	After all, the most popular hobbyist tools are usually those
@@ -446,9 +731,18 @@ sequential case when analyzing the performance of parallel algorithms.
 	And if the person paying you cares about something, you would
 	be most wise to pay at least some attention to it!
 
-	Besides, if you \emph{really} didn't care about productivity,
+再说了，如果你\emph{真的}不在乎生产力，
+	你应该手工做而不是用计算机！
+
+Besides, if you \emph{really} didn't care about productivity,
 	you would be doing it by hand rather than using a computer!
 }\EQuickQuizEnd
+
+近几十年来，\IXalt{生产力}{Productivity} 变得愈发重要。
+不妨想想，早期计算机的价格高达数百万美元，
+而当时工程师的年薪不过几千美元。
+假如为这样一台机器配备一个十人工程师团队，
+即使他们只能将性能提升10\pct，其回报也远超这些工程师的薪资。
 
 \IX{Productivity} has been becoming increasingly important in recent decades.
 To see this, consider that the price of early computers was tens
@@ -457,6 +751,13 @@ a time when engineering salaries were but a few thousand dollars a year.
 If dedicating a team of ten engineers to such a machine would improve
 its performance, even by only 10\pct, then their salaries
 would be repaid many times over.
+
+这样的一台机器是 CSIRAC，它是现存最古老的完整全电子存储程序计算机，
+于1949年投入运行~\cite{CSIRACMuseumVictoria,CSIRACUniversityMelbourne}。
+由于这台机器建造于晶体管时代之前，它由2,000个真空管构成，
+时钟频率为1\,kHz，功耗30\,kW，重量超过三公吨。
+鉴于这台机器仅有768个字的 RAM，它显然不会受到
+当今大型软件项目常有的生产力问题的困扰。
 
 One such machine was the CSIRAC, the oldest still-intact fully electronic
 stored-program computer, which was put into operation in
@@ -467,6 +768,13 @@ consumed 30\,kW of power, and weighed more than three metric tons.
 Given that this machine had but 768 words of RAM, it is safe to say that
 it did not suffer from the productivity issues that often plague
 today's large-scale software projects.
+
+如今，要购买一台计算能力如此之低的机器已经相当困难了。
+也许最接近的等价物是以经典的 Z80~\cite{z80Wikipedia} 为代表的8位嵌入式微处理器，
+但即使是旧的 Z80 的 CPU 时钟频率也比 CSIRAC 快1,000倍以上。
+Z80 CPU 有8,500个晶体管，在2008年以1,000个单位的数量购买时
+每个不到2美元。
+与 CSIRAC 形成鲜明对比的是，Z80 的软件开发成本绝非微不足道。
 
 Today, it would be quite difficult to purchase a machine with so
 little computing power.
@@ -482,9 +790,16 @@ anything but insignificant for the Z80.
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{SMPdesign/mipsperbuck}}
-\caption{MIPS per Die for Intel CPUs}
+\caption{Intel CPU 每个裸片的 MIPS}
 \label{fig:intro:MIPS per Die for Intel CPUs}
 \end{figure}
+
+CSIRAC 和 Z80 是一个长期趋势中的两个点，这可以从
+\cref{fig:intro:MIPS per Die for Intel CPUs} 中看出。
+该图绘制了过去四十年中每个裸片计算能力的近似值，
+展示了四十年间令人印象深刻的六个数量级的增长。
+值得注意的是，尽管2003年遭遇了时钟频率墙，
+多核 CPU 的出现使这一增长得以持续，这要归功于每个裸片支持超过50个硬件线程。
 
 The CSIRAC and the Z80 are two points in a long-term trend, as can be
 seen in
@@ -495,6 +810,12 @@ increase over a period of forty years.
 Note that the advent of multicore CPUs has permitted this increase to
 continue apace despite the clock-frequency wall encountered in 2003,
 albeit courtesy of dies supporting more than 50 hardware threads each.
+
+硬件成本快速下降的必然结果是，软件生产力变得越来越重要。
+仅仅高效地利用硬件已经不够了，高效地利用软件开发人员同样不可或缺。
+对于顺序硬件来说，这早已如此，
+但并行硬件直到最近才成为低成本的商品。
+因此，在创建并行软件时，高生产力直到最近才变得至关重要。
 
 One of the inescapable consequences of the rapid decrease in
 the cost of hardware is that software productivity becomes increasingly
@@ -507,47 +828,94 @@ parallel hardware has become a low-cost commodity only recently.
 Therefore, only recently has high productivity become critically important
 when creating parallel software.
 
-\QuickQuiz{
-	Given how cheap parallel systems have become, how can anyone
+\QuickQuiz{既然并行系统已经变得如此便宜，怎么还有人能付得起程序员来编程呢？
+
+Given how cheap parallel systems have become, how can anyone
 	afford to pay people to program them?
-}\QuickQuizAnswer{
-	There are a number of answers to this question:
-	\begin{enumerate}
-	\item	Given a large computational cluster of parallel machines,
+}\QuickQuizAnswer{这个问题有多个答案：
+
+There are a number of answers to this question:
+\begin{enumerate}
+	\item
+对于一个由并行机器组成的大型计算集群，
+		集群的总成本很容易证明大量开发人员投入的合理性，
+		因为开发成本可以分摊到大量机器上。
+
+Given a large computational cluster of parallel machines,
 		the aggregate cost of the cluster can easily justify
 		substantial developer effort, because the development
 		cost can be spread over the large number of machines.
-	\item	Popular software that is run by tens of millions of users
+\item
+被数千万用户使用的流行软件可以轻松证明大量
+		开发人员投入的合理性，因为开发成本可以分摊到
+		数千万用户上。
+		请注意这包括内核和系统库等。
+
+Popular software that is run by tens of millions of users
 		can easily justify substantial developer effort,
 		as the cost of this development can be spread over the tens
 		of millions of users.
 		Note that this includes things like kernels and system
 		libraries.
-	\item	If the low-cost parallel machine is controlling the operation
+\item
+如果低成本并行机器控制着一台贵重设备的运行，
+		那么这台设备的成本可能很容易证明大量
+		开发人员投入的合理性。
+
+If the low-cost parallel machine is controlling the operation
 		of a valuable piece of equipment, then the cost of this
 		piece of equipment might easily justify substantial
 		developer effort.
-	\item	If the software for the low-cost parallel machine produces an
+\item
+如果低成本并行机器的软件产生了极有价值的结果
+		（例如节能），那么这一有价值的结果同样可以
+		证明大量开发成本的合理性。
+
+If the software for the low-cost parallel machine produces an
 		extremely valuable result (e.g., energy savings),
 		then this valuable result might again justify substantial
 		developer cost.
-	\item	Safety-critical systems protect lives, which can clearly
+\item
+安全关键系统保护生命，这显然可以证明
+		非常大的开发人员投入的合理性。
+
+Safety-critical systems protect lives, which can clearly
 		justify very large developer effort.
-	\item	Hobbyists and researchers might instead seek knowledge,
+\item
+业余爱好者和研究人员可能追求的是知识、
+		经验、乐趣或荣誉。
+
+Hobbyists and researchers might instead seek knowledge,
 		experience, fun, or glory.
-	\end{enumerate}
-	So it is not the case that the decreasing cost of hardware renders
+\end{enumerate}
+因此，并非硬件成本的降低使软件变得毫无价值，
+	而是不再可能将软件开发成本``隐藏''在硬件成本中，
+	除非有极其大量的硬件。
+
+So it is not the case that the decreasing cost of hardware renders
 	software worthless, but rather that it is no longer possible to
 	``hide'' the cost of software development within the cost of
 	the hardware, at least not unless there are extremely large
 	quantities of hardware.
 }\QuickQuizEnd
 
+也许曾经并行软件的唯一目的是性能。
+然而现在，生产力正在受到越来越多的关注。
+
 Perhaps at one time, the sole purpose of parallel software was performance.
 Now, however, productivity is gaining the spotlight.
 
-\subsection{Generality}
+\subsection{通用性}
 \label{sec:intro:Generality}
+
+证明并行软件高开发成本合理的一种方法是
+追求最大程度的 \IXalt{通用性}{generality}。
+在其他条件相同的情况下，更通用的软件制品能将成本
+分摊到更多用户身上。
+事实上，这种经济力量解释了为何人们对可移植性如此狂热——
+可移植性可以被视为通用性的一个重要特例。\footnote{
+	感谢 Michael Wong 指出了这一点。\\
+Kudos to Michael Wong for pointing this out.}
 
 One way to justify the high cost of developing parallel software
 is to strive for maximal \IX{generality}.
@@ -555,8 +923,12 @@ All else being equal, the cost of a more-general software artifact
 can be spread over more users than that of a less-general one.
 In fact, this economic force explains much of the maniacal focus
 on portability, which can be seen as an important special case
-of generality.\footnote{
-	Kudos to Michael Wong for pointing this out.}
+of generality.
+
+不幸的是，通用性往往以牺牲性能、生产力或两者为代价。
+例如，可移植性通常通过适配层来实现，
+而适配层不可避免地会带来性能损失。
+为了更全面地理解这一点，请看以下流行的并行编程环境：
 
 Unfortunately, generality often comes at the cost of performance,
 productivity, or both.
@@ -566,33 +938,67 @@ To see this more generally, consider the following popular parallel
 programming environments:
 
 \begin{description}
-\item[C/C++ ``Locking Plus Threads'':] This category, which includes
+\item[C/C++ ``Locking Plus Threads''：]
+这一类别包括
+	POSIX 线程 (pthreads)~\cite{OpenGroup1997pthreads}、
+	Windows 线程以及众多操作系统内核环境，
+	提供出色的性能（至少在单个 SMP 系统的范围内），
+	同时也提供良好的通用性。
+	可惜生产力相对较低。
+
+This category, which includes
 	POSIX Threads (pthreads)~\cite{OpenGroup1997pthreads},
 	Windows Threads, and numerous
 	operating-system kernel environments, offers excellent performance
 	(at least within the confines of a single SMP system)
 	and also offers good generality.
 	Pity about the relatively low productivity.
-\item[Java:] This general purpose and inherently multithreaded
+\item[Java：]
+这种通用且本质上支持多线程的编程环境
+	被广泛认为比 C 或 C++ 提供高得多的生产力，
+	这归功于自动垃圾收集器和丰富的类库集。
+	然而，它的性能虽然在2000年代初大幅提高，但仍落后于 C 和 C++。
+
+This general purpose and inherently multithreaded
 	programming environment	is widely believed to offer much higher
 	productivity than C or C++, courtesy of the automatic garbage collector
 	and the rich set of class libraries.
 	However, its performance, though greatly improved in the early
 	2000s, lags that of C and C++.
-\item[MPI:] This Message Passing Interface~\cite{MPIForum2008} powers
+\item[MPI：]
+这种 Message Passing Interface~\cite{MPIForum2008}
+	驱动着世界上最大的科学和技术计算集群，
+	提供无与伦比的性能和可扩展性。
+	理论上它是通用的，但主要用于科学和技术计算。
+	许多人认为它的生产力甚至低于 C/C++ ``加锁 Plus 线程'' 环境。
+
+This Message Passing Interface~\cite{MPIForum2008} powers
 	the largest scientific and technical computing clusters in
 	the world and offers unparalleled performance and scalability.
 	In theory, it is general purpose, but it is mainly used
 	for scientific and technical computing.
 	Its productivity is believed by many to be even lower than that
 	of C/C++ ``locking plus threads'' environments.
-\item[OpenMP:] This set of compiler directives can be used
+\item[OpenMP：]
+这组编译器指令可用于并行化循环。
+	因此它非常专注于这项任务，而这种专注性通常限制了它的性能。
+	然而，它比 MPI 或 C/C++ ``加锁 plus 线程'' 容易使用得多。
+
+This set of compiler directives can be used
 	to parallelize loops.
 	It is thus quite specific to this
 	task, and this specificity often limits its performance.
 	It is, however, much easier to use than MPI or C/C++
 	``locking plus threads.''
-\item[SQL:] Structured Query Language~\cite{DIS9075SQL92} is
+\item[SQL：]
+Structured Query Language~\cite{DIS9075SQL92}
+	专用于关系数据库查询。
+	然而，根据事务处理性能委员会（TPC）基准测试结果~\cite{TPC}
+	的衡量，它的性能相当好。
+	生产力非常出色；事实上，这种并行编程环境使人们能够充分利用
+	大型并行系统，即使他们对并行编程概念知之甚少或完全不了解。
+
+Structured Query Language~\cite{DIS9075SQL92} is
 	specific to relational database queries.
 	However, its performance is quite good as measured by the
 	Transaction Processing Performance Council (TPC)
@@ -603,13 +1009,20 @@ programming environments:
 	programming concepts.
 \end{description}
 
-\QuickQuiz{
-	SQL???
+\QuickQuiz{SQL？？？
+	那是古老的历史了。
+	在2020年代，如果你真的想充分利用大型并行系统，
+	为什么不使用机器学习呢？
+
+SQL???
 	That is ancient history.
 	Here in the 2020s, if you really want to make good use of a
 	large parallel system, why not use machine learning?
-}\QuickQuizAnswer{
-	It certainly is the case that machine learning can keep many
+}\QuickQuizAnswer{机器学习确实能让许多大型并行系统保持忙碌！
+	然而，这是否构成对这些系统的\emph{良好}利用，
+	陪审团仍在审议之中。
+
+It certainly is the case that machine learning can keep many
 	large parallel systems busy!
 	However, the jury is still out as to whether this constitutes
 	\emph{good} use of those systems.
@@ -618,17 +1031,36 @@ programming environments:
 \begin{figure}
 \centering
 \resizebox{2.5in}{!}{\includegraphics{intro/PPGrelation}}
-\caption{Software Layers and Performance, Productivity, and Generality}
+\caption{软件层次与性能、生产力和通用性}
 \label{fig:intro:Software Layers and Performance; Productivity; and Generality}
 \end{figure}
+
+并行编程环境的理想境界——一个同时提供世界级性能、
+生产力和通用性的环境——目前尚不存在。
+在这样的理想境界出现之前，我们有必要在性能、生产力和通用性之间
+做出工程权衡。
+其中一种权衡体现在
+\cref{fig:intro:Software Layers and Performance; Productivity; and Generality}
+中的绿色``铁三角''\footnote{
+	感谢 Michael Wong 创造了``铁三角''一词。\\
+Kudos to Michael Wong for coining ``iron triangle.''}：
+越往系统栈上层，生产力越重要；
+越往下层，性能和通用性越重要。
+一方面，底层产生的巨大开发成本必须分摊到同样庞大的用户群上
+（因此通用性至关重要），而且底层损失的性能
+无法在更高层轻松弥补。
+另一方面，栈上层的某个特定应用可能只有很少的用户，
+此时生产力问题最为突出。
+这就解释了栈上层趋向``臃肿软件''的倾向：
+多用硬件往往比多雇开发人员更划算。
+本书面向在栈底层工作的开发人员，主要关注性能和通用性。
 
 The nirvana of parallel programming environments, one that offers
 world-class performance, productivity, and generality, simply does
 not yet exist.
 Until such a nirvana appears, it will be necessary to make engineering
 tradeoffs among performance, productivity, and generality.
-One such tradeoff is depicted by the green ``iron triangle''\footnote{
-	Kudos to Michael Wong for coining ``iron triangle.''}
+One such tradeoff is depicted by the green ``iron triangle''
 shown in
 \cref{fig:intro:Software Layers and Performance; Productivity; and Generality},
 which shows how productivity becomes increasingly important at the upper layers
@@ -650,9 +1082,19 @@ of the stack, where performance and generality are of greatest concern.
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{intro/Generality}}
-\caption{Tradeoff Between Productivity and Generality}
+\caption{生产力与通用性之间的权衡}
 \label{fig:intro:Tradeoff Between Productivity and Generality}
 \end{figure}
+
+值得注意的是，生产力和通用性之间的权衡在许多领域已经存在了几个世纪。
+例如，钉枪在打钉子方面远比锤子高效，
+但与钉枪不同，锤子除了打钉子还能做许多其他事情。
+因此，在并行计算领域看到类似的权衡也就不足为奇了。
+这种权衡示意性地显示在
+\cref{fig:intro:Tradeoff Between Productivity and Generality} 中。
+这里，用户~1、2、3和~4有他们需要计算机帮助完成的特定工作。
+对于给定用户来说，最高效的语言或环境是
+直接完成该用户工作的那个，无需任何编程、配置或其他设置。
 
 It is important to note that a tradeoff between productivity and
 generality has existed for centuries in many fields.
@@ -669,16 +1111,30 @@ The most productive possible language or environment for a given user is one
 that simply does that user's job, without requiring any programming,
 configuration, or other setup.
 
-\QuickQuiz{
-	This is a ridiculously unachievable ideal!
+\QuickQuiz{这是一个荒谬的、不可能实现的理想！
+	为什么不专注于实际中可以实现的东西呢？
+
+This is a ridiculously unachievable ideal!
 	Why not focus on something that is achievable in practice?
-}\QuickQuizAnswer{
-	This is eminently achievable.
+}\QuickQuizAnswer{这是完全可以实现的。
+	手机就是一台可以用来打电话和收发短信的计算机，
+	而终端用户几乎不需要进行任何编程或配置。
+
+This is eminently achievable.
 	The cellphone is a computer that can be used to make phone
 	calls and to send and receive text messages with little or
 	no programming or configuration on the part of the end user.
 
-	This might seem to be a trivial example at first glance,
+乍一看这似乎是个不起眼的例子，
+但仔细想想就会发现它既简单又深刻。
+当我们愿意牺牲通用性时，就能在生产力方面取得
+真正惊人的提升。
+因此，过度追求通用性的人将无法把生产力标准
+定得足够高，从而在软件栈顶部取得成功。
+这一事实甚至有其专属缩写：
+YAGNI，即``You Ain't Gonna Need It''（你不会需要它的）。
+
+This might seem to be a trivial example at first glance,
 	but if you consider it carefully you will see that it is
 	both simple and profound.
 	When we are willing to sacrifice generality, we can achieve
@@ -690,10 +1146,28 @@ configuration, or other setup.
 	YAGNI, or ``You Ain't Gonna Need It.''
 }\QuickQuizEnd
 
+不幸的是，在用户~1的工作上表现最优的系统
+不太可能在用户~2的工作上同样出色。
+换句话说，最高效的语言和环境都是领域特定的，
+因此天生就缺乏通用性。
+
 Unfortunately, a system that performs optimally on the user~1's job is
 unlikely to perform very well on user~2's job.
 In other words, the most productive languages and environments are
 domain-specific, and thus by definition lacking generality.
+
+另一种选择是将编程语言或环境定制为
+适合硬件系统（例如汇编、C、C++ 或 Java 等低级语言）
+或某种抽象（例如 Haskell、Prolog 或 Snobol），
+如 \cref{fig:intro:Tradeoff Between Productivity and Generality}
+中心附近的圆形区域所示。
+这些语言可以被认为是通用的——因为它们对用户~1、2、3和~4
+的工作同样不太适合。
+换句话说，与领域特定的语言和环境相比，
+它们的通用性是以牺牲生产力为代价换来的。
+更糟糕的是，针对某种抽象定制的语言
+往往会遭遇性能和可扩展性问题，
+除非能被高效地映射到真实硬件上。
 
 Another option is to tailor a given programming language or environment
 to the hardware system (for example, low-level languages such as
@@ -710,19 +1184,32 @@ Worse yet, a language that is tailored to a given abstraction
 is likely to suffer from performance and scalability problems
 unless and until it can be efficiently mapped to real hardware.
 
+难道就没有办法逃脱铁三角中这三个相互冲突的目标——性能、生产力和通用性吗？
+
 Is there no escape from iron triangle's three conflicting goals of
 performance, productivity, and generality?
+
+事实上，通常是有办法逃脱的，
+例如使用下一节讨论的并行编程替代方案。
+毕竟，并行编程可以非常有趣，但它并不总是最佳选择。
 
 It turns out that there often is an escape, for example,
 using the alternatives to parallel programming discussed in the next section.
 After all, parallel programming can be a great deal of fun, but
 it is not always the best tool for the job.
 
-\section{Alternatives to Parallel Programming}
+\section{并行编程的替代方案}
 \label{sec:intro:Alternatives to Parallel Programming}
 %
-\epigraph{Experiment is folly when experience shows the way.}
-	 {Roger M. Babson}
+\epigraph{当经验已经指明道路时，实验就是愚蠢的。\\
+Experiment is folly when experience shows the way.}{Roger M. Babson}
+
+在考虑并行编程的替代方案之前，
+你必须首先明确你期望并行性为你做什么。
+如 \cref{sec:intro:Parallel Programming Goals} 中所述，
+并行编程的主要目标是性能、生产力和通用性。
+由于本书面向在软件栈底部处理性能关键代码的开发人员，
+本节的其余部分主要关注性能提升。
 
 In order to properly consider alternatives to parallel programming,
 you must first decide on what exactly you expect the parallelism
@@ -734,26 +1221,51 @@ Because this book is intended for developers working on
 performance-critical code near the bottom of the software stack,
 the remainder of this section focuses primarily on performance improvement.
 
+需要记住的是，并行化只是提高性能的方法之一。
+其他众所周知的方法包括以下几种，大致按难度递增排列：
+
 It is important to keep in mind that parallelism is but one way to
 improve performance.
 Other well-known approaches include the following, in roughly increasing
 order of difficulty:
 
 \begin{enumerate}
-\item	Run multiple instances of a sequential application.
-\item	Make the application use existing parallel software.
-\item	Optimize the sequential application.
+\item
+运行顺序应用程序的多个实例。
+
+Run multiple instances of a sequential application.
+\item
+让应用程序使用现有的并行软件。
+
+Make the application use existing parallel software.
+\item
+优化顺序应用程序。
+
+Optimize the sequential application.
 \end{enumerate}
+
+这些方法将在以下各节中介绍。
 
 These approaches are covered in the following sections.
 
-\subsection{Multiple Instances of a Sequential Application}
+\subsection{运行顺序应用程序的多个实例}
 \label{sec:intro:Multiple Instances of a Sequential Application}
+
+运行顺序应用程序的多个实例，可以让你
+在不实际进行并行编程的情况下利用并行性。
+根据应用程序的结构，有很多方法可以实现这一点。
 
 Running multiple instances of a sequential application can allow you
 to do parallel programming without actually doing parallel programming.
 There are a large number of ways to approach this, depending on the
 structure of the application.
+
+如果你的程序正在分析大量不同的场景，
+或者正在分析大量独立的数据集，一个简单有效的方法是
+创建一个执行单次分析的顺序程序，
+然后使用众多脚本环境中的任何一个（例如 \co{bash} shell）
+来并行运行该顺序程序的多个实例。
+在某些情况下，这种方法可以轻松扩展到机器集群。
 
 If your program is analyzing a large number of different scenarios,
 or is analyzing a large number of independent data sets, one easy
@@ -764,6 +1276,13 @@ instances of that sequential program in parallel.
 In some cases, this approach can be easily extended to a cluster of
 machines.
 
+这种方法看起来可能像作弊，事实上有些人贬低这类程序为
+``\IXalt{令人尴尬的并行}{embarrassingly parallel}''（令人尴尬的并行）。
+诚然，这种方法确实有一些潜在缺点，
+包括内存消耗增加、浪费 CPU 周期重复计算公共中间结果以及数据复制增多。
+然而，它往往极其富有成效，只需很少甚至无需额外努力
+就能获得极高的性能增益。
+
 This approach may seem like cheating, and in fact some denigrate such
 programs as ``\IX{embarrassingly parallel}''.
 And in fact, this approach does have some potential disadvantages,
@@ -772,8 +1291,16 @@ common intermediate results, and increased copying of data.
 However, it is often  extremely productive, garnering extreme performance
 gains with little or no added effort.
 
-\subsection{Use Existing Parallel Software}
+\subsection{使用现有的并行软件}
 \label{sec:intro:Use Existing Parallel Software}
+
+能够呈现单线程编程环境的并行软件已屡见不鲜，包括关系
+数据库~\cite{Date82}、Web 应用服务器和 map-reduce 环境。
+例如，一种常见的设计是为每个用户提供一个单独的进程，
+每个进程根据用户查询生成 SQL 语句，
+然后在一个公共关系数据库上并发执行这些 SQL。
+每个用户的程序只需负责用户界面，
+而关系数据库则全权处理并行性和持久性等难题。
 
 There is no longer any shortage of parallel software environments that
 can present a single-threaded programming environment,
@@ -788,31 +1315,55 @@ The per-user programs are responsible only for the user interface,
 with the relational database taking full responsibility for the
 difficult issues surrounding parallelism and persistence.
 
+此外，并行库函数的数量也在不断增长，尤其在数值计算领域。
+更妙的是，一些库能利用专用硬件，
+如向量单元和通用图形处理单元（GPGPU）。
+
 In addition, there are a growing number of parallel library functions,
 particularly for numeric computation.
 Even better, some libraries take advantage of special\-/purpose
 hardware such as vector units and general\-/purpose graphical processing
 units (GPGPUs).
 
+采用这种方法通常会牺牲一些性能，至少与精心手工编写
+完全并行的应用程序相比是这样。
+然而，开发工作量的大幅减少往往能充分弥补这一牺牲。
+
 Taking this approach often sacrifices some performance, at least when
 compared to carefully hand-coding a fully parallel application.
 However, such sacrifice is often well repaid by a huge reduction in
 development effort.
 
-\QuickQuiz{
-	Wait a minute!
+\QuickQuiz{等一下！
+	这种方法不就是简单地将开发工作从你转移到
+	编写你正在使用的现有并行软件的人身上吗？
+
+Wait a minute!
 	Doesn't this approach simply shift the development effort from
 	you to whoever wrote the existing parallel software you are using?
-}\QuickQuizAnswer{
-	Exactly!
+}\QuickQuizAnswer{没错！
+	这正是使用现有软件的全部意义。
+	一个团队的工作可以被许多其他团队使用，
+	与所有团队都不必要地重新发明轮子相比，
+	整体工作量大幅减少。
+
+Exactly!
 	And that is the whole point of using existing software.
 	One team's work can be used by many other teams, resulting in a
 	large decrease in overall effort compared to all teams
 	needlessly reinventing the wheel.
 }\QuickQuizEnd
 
-\subsection{Performance Optimization}
+\subsection{性能优化}
 \label{sec:intro:Performance Optimization}
+
+在2000年代初之前，CPU 时钟频率每18个月翻一番。
+因此，增加新功能通常远比精心优化性能更重要。
+如今 \IXr{Moore's Law} ``只是''在提升晶体管密度，
+而不再同时提升每个晶体管的性能，
+也许是时候重新审视性能优化的重要性了。
+毕竟，新一代硬件不再带来显著的单线程性能提升。
+此外，许多性能优化也可以节约能源。
 
 Up through the early 2000s, CPU clock frequencies doubled every 18 months.
 It was therefore usually more important to create new functionality than to
@@ -824,6 +1375,18 @@ optimization.
 After all, new hardware generations no longer bring significant
 single-threaded performance improvements.
 Furthermore, many performance optimizations can also conserve energy.
+
+从这个角度来看，并行编程只是另一种性能优化，
+只不过随着并行系统变得更便宜、更易获得，它正变得越来越有吸引力。
+然而，请记住，并行化所能带来的加速大致限于 CPU 数量
+（但请参阅 \cref{sec:SMPdesign:Beyond Partitioning}
+了解一个有趣的例外）。
+相比之下，传统单线程软件优化带来的加速可能大得多。
+例如，将一个长链表替换为哈希表或搜索树，性能可提升好几个数量级。
+高度优化的单线程程序可能比未优化的并行程序快得多，
+使得并行化变得不必要。
+当然，一个高度优化的并行程序会更好，
+只是需要额外的开发工作。
 
 From this viewpoint, parallel programming is but another performance
 optimization, albeit one that is becoming much more attractive
@@ -842,6 +1405,16 @@ unnecessary.
 Of course, a highly optimized parallel program would be even better,
 aside from the added development effort required.
 
+此外，不同的程序可能有不同的性能瓶颈。
+例如，如果你的程序大部分时间都在等待磁盘数据，
+使用多个 CPU 很可能只是增加了等待磁盘的空闲时间。
+事实上，如果程序从旋转磁盘上顺序存放的单个大文件中读取数据，
+并行化很可能会因为额外的寻道开销而使其大幅变慢。
+你应该转而优化数据布局：缩小文件（从而加快读取），
+将文件分成可从不同驱动器并行访问的块，
+将频繁访问的数据缓存在主存中，
+或者在可能的情况下减少必须读取的数据量。
+
 Furthermore, different programs might have different performance
 bottlenecks.
 For example, if your program spends most of its time
@@ -858,36 +1431,70 @@ cache frequently accessed data in main memory,
 or, if possible,
 reduce the amount of data that must be read.
 
-\QuickQuiz{
-	What other bottlenecks might prevent additional CPUs from
+\QuickQuiz{还有哪些瓶颈可能阻止额外的 CPU 提供额外的性能？
+
+What other bottlenecks might prevent additional CPUs from
 	providing additional performance?
-}\QuickQuizAnswer{
-	There are any number of potential bottlenecks:
-	\begin{enumerate}
-	\item	Main memory.
+}\QuickQuizAnswer{有许多潜在的瓶颈：
+
+There are any number of potential bottlenecks:
+\begin{enumerate}
+	\item
+主存。
+		如果单个线程消耗了所有可用内存，
+		额外的线程只会不停地进行页面交换。
+
+Main memory.
 		If a single thread consumes all available
 		memory, additional threads will simply page themselves
 		silly.
-	\item	Cache.
+\item
+缓存。
+		如果单个线程的缓存占用完全填满了任何共享 CPU 缓存，
+		那么添加更多线程只会使这些缓存严重抖动，
+		正如 \cref{chp:Data Structures} 中将要看到的。
+
+Cache.
 		If a single thread's cache footprint completely
 		fills any shared CPU cache(s), then adding more threads
 		will simply thrash those affected caches, as will be
 		seen in \cref{chp:Data Structures}.
-	\item	Memory bandwidth.
+\item
+内存带宽。
+		如果单个线程消耗了所有可用的内存带宽，
+		额外的线程只会导致系统互连上的额外排队。
+
+Memory bandwidth.
 		If a single thread consumes all available
 		memory bandwidth, additional threads will simply
 		result in additional queuing on the system interconnect.
-	\item	I/O bandwidth.
+\item
+I/O 带宽。
+		如果单个线程是 I/O 受限的，
+		添加更多线程只会导致它们都在排队
+		等待受影响的 I/O 资源。
+
+I/O bandwidth.
 		If a single thread is I/O bound,
 		adding more threads will simply result in them all
 		waiting in line for the affected I/O resource.
-	\end{enumerate}
+\end{enumerate}
 
-	Specific hardware systems might have any number of additional
+特定的硬件系统可能有许多额外的瓶颈。
+	事实上，多个 CPU 或线程之间共享的
+	每个资源都是潜在的瓶颈。
+
+Specific hardware systems might have any number of additional
 	bottlenecks.
 	The fact is that every resource which is shared between
 	multiple CPUs or threads is a potential bottleneck.
 }\QuickQuizEnd
+
+并行化可以是一种强大的优化技术，但它并非唯一的技术，
+也并非适合所有情况。
+当然，程序越容易并行化，并行化作为优化手段就越有吸引力。
+并行化被认为相当困难，
+这就引出了一个问题：``究竟是什么使并行编程如此困难？''
 
 Parallelism can be a powerful optimization technique, but
 it is not the only such technique, nor is it appropriate for all
@@ -898,13 +1505,24 @@ Parallelization has a reputation of being quite difficult,
 which leads to the question ``exactly what makes parallel
 programming so difficult?''
 
-\section{What Makes Parallel Programming Hard?}
+\section{是什么使并行编程如此困难？}
 \label{sec:intro:What Makes Parallel Programming Hard?}
 %
-\epigraph{Real difficulties can be overcome; it is only the imaginary
+\epigraph{真正的困难可以被克服；只有想象中的困难才是不可战胜的。\\
+Real difficulties can be overcome; it is only the imaginary
 	  ones that are unconquerable.}{Theodore N.~Vail}
 
 \OriginallyPublished{sec:intro:What Makes Parallel Programming Hard?}{What Makes Parallel Programming Hard?}{a Portland State University Technical Report}{PaulEMcKenney2009ProgrammingHard}
+
+需要注意的是，并行编程的困难既有人为因素的原因，
+也有并行编程本身技术属性的原因。
+我们确实需要人来告诉计算机该做什么，
+这就是所谓的编程。
+但并行编程涉及双向沟通：程序的性能和可扩展性
+是机器向人类传递的反馈。
+简而言之，人类编写程序告诉计算机做什么，
+计算机则通过性能和可扩展性来评判这个程序。
+因此，诉诸抽象或数学分析往往收效甚微。
 
 It is important to note that the difficulty of parallel programming
 is as much a human-factors issue as it is a set of technical properties of the
@@ -919,6 +1537,18 @@ and the computer critiques this program via the resulting performance and
 scalability.
 Therefore, appeals to abstractions or to mathematical analyses will
 often be of severely limited utility.
+
+在工业革命中，人与机器之间的接口通过人因研究来评估，
+当时称为工时与动作研究。
+虽然有一些人因研究考察了并行编程
+~\cite{RyanEccles2005HPCSNovice,RyanEccles2006HPCSNoviceNeeds,
+LorinHochstein2005SC,DuaneSzafron1994PEMPDS}，但这些研究
+范围过于狭窄，无法得出任何一般性的结论。
+此外，鉴于程序员生产力的正常范围跨越一个数量级以上，
+期望一项可负担的研究能检测到（比如说）10\pct\ 的生产力差异
+是不现实的。
+虽然此类研究\emph{能}可靠检测到的多个数量级差异确实极有价值，
+但最令人印象深刻的改进往往源于一连串10\pct 的积累。
 
 In the Industrial Revolution, the interface between human and machine
 was evaluated by human-factor studies, then called time-and-motion
@@ -936,14 +1566,24 @@ Although the multiple-order-of-magnitude differences that such studies
 \emph{can} reliably detect are extremely valuable, the most impressive
 improvements tend to be based on a long series of 10\pct\ improvements.
 
+因此，我们必须采取不同的方法。
+
 We must therefore take a different approach.
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{intro/FourTaskCategories}}
-\caption{Categories of Tasks Required of Parallel Programmers}
+\caption{并行程序员所需的任务类别}
 \label{fig:intro:Categories of Tasks Required of Parallel Programmers}
 \end{figure}
+
+一种方法是仔细考虑并行程序员必须承担、
+而顺序程序员无需承担的任务。
+然后评估给定的编程语言或环境在多大程度上
+帮助开发人员完成这些任务。
+这些任务分为
+\cref{fig:intro:Categories of Tasks Required of Parallel Programmers}
+中所示的四个类别，下面各节将逐一介绍。
 
 One such approach is to carefully consider the tasks that parallel
 programmers must undertake that are not required of sequential programmers.
@@ -953,8 +1593,17 @@ These tasks fall into the four categories shown in
 \cref{fig:intro:Categories of Tasks Required of Parallel Programmers},
 each of which is covered in the following sections.
 
-\subsection{Work Partitioning}
+\subsection{工作划分}
 \label{sec:intro:Work Partitioning}
+
+工作划分对于并行执行是绝对必要的：
+如果只有一个不可划分的工作项，那么它最多只能由一个 CPU 在同一时间执行，
+按定义这就是顺序执行。
+然而，划分工作需要非常小心。
+例如，不均匀的划分可能导致小分区完成后退化为
+顺序执行~\cite{GeneAmdahl1967AmdahlsLaw}。
+在不太极端的情况下，可以使用负载均衡来充分利用
+可用硬件并恢复性能和可扩展性。
 
 Work partitioning is absolutely required for parallel execution:
 If there is but one unpartionable work item, then it can be executed by
@@ -964,6 +1613,17 @@ For example, uneven partitioning can result in sequential execution
 once the small partitions have completed~\cite{GeneAmdahl1967AmdahlsLaw}.
 In less extreme cases, load balancing can be used to fully utilize
 available hardware and restore performance and scalability.
+
+虽然划分可以大大提高性能和可扩展性，
+但它也会增加复杂性。
+例如，划分可能使全局错误和事件的处理变得复杂：
+并行程序可能需要执行非平凡的同步操作
+才能安全地处理此类全局事件。
+更一般地，每个分区都需要某种形式的通信：
+毕竟，如果一个线程完全不进行通信，
+那么即使不执行它也没有任何影响。
+然而，由于通信会产生开销，不谨慎的划分选择
+可能导致严重的性能下降。
 
 Although partitioning can greatly improve performance and scalability,
 it can also increase complexity.
@@ -978,6 +1638,13 @@ would thus not need to be executed.
 However, because communication incurs overhead, careless partitioning choices
 can result in severe performance degradation.
 
+此外，并发线程的数量通常必须加以控制，
+因为每个线程都会占用公共资源，例如 CPU 缓存中的空间。
+如果允许太多线程并发执行，CPU 缓存将溢出，
+导致缓存未命中率升高，进而降低性能。
+反之，通常需要大量线程来重叠计算和 I/O
+以充分利用 I/O 设备。
+
 Furthermore, the number of concurrent threads must often be controlled,
 as each such thread occupies common resources, for example,
 space in CPU caches.
@@ -987,19 +1654,37 @@ turn degrades performance.
 Conversely, large numbers of threads are often required to
 overlap computation and I/O so as to fully utilize I/O devices.
 
-\QuickQuiz{
-	Other than CPU cache capacity, what might require limiting the
+\QuickQuiz{除了 CPU 缓存容量之外，还有什么可能需要限制
+	并发线程的数量？
+
+Other than CPU cache capacity, what might require limiting the
 	number of concurrent threads?
-}\QuickQuizAnswer{
-	There are any number of potential limits on the number of
+}\QuickQuizAnswer{有许多对线程数量的潜在限制：
+
+There are any number of potential limits on the number of
 	threads:
-	\begin{enumerate}
-	\item	Main memory.
+\begin{enumerate}
+	\item
+主存。
+		每个线程消耗一些内存（至少是它的栈），
+		因此过多的线程可能耗尽内存，
+		导致过度的页面交换或内存分配失败。
+
+Main memory.
 		Each thread consumes some memory
 		(for its stack if nothing else), so that excessive
 		numbers of threads can exhaust memory, resulting
 		in excessive paging or memory-allocation failures.
-	\item	I/O bandwidth.
+\item
+I/O 带宽。
+		如果每个线程发起一定量的大容量存储 I/O
+		或网络流量，过多的线程会导致严重的
+		I/O 排队延迟，同样降低性能。
+		某些网络协议如果有太多线程导致
+		网络事件无法及时响应，可能会
+		超时或出现其他故障。
+
+I/O bandwidth.
 		If each thread initiates a given
 		amount of mass-storage I/O or networking traffic,
 		excessive numbers of threads can result in excessive
@@ -1008,15 +1693,37 @@ overlap computation and I/O so as to fully utilize I/O devices.
 		or other failures if there are so many threads that
 		networking events cannot be responded to in a timely
 		fashion.
-	\item	Synchronization overhead.
+\item
+同步开销。
+		对于许多同步协议，过多的线程
+		可能导致过度的自旋、阻塞或回滚，从而降低性能。
+
+Synchronization overhead.
 		For many synchronization protocols, excessive numbers
 		of threads can result in excessive spinning, blocking,
 		or rollbacks, thus degrading performance.
-	\end{enumerate}
+\end{enumerate}
 
-	Specific applications and platforms may have any number of additional
+特定的应用程序和平台可能有许多额外的限制因素。
+
+Specific applications and platforms may have any number of additional
 	limiting factors.
 }\QuickQuizEnd
+
+最后，允许线程并发执行会大大增加程序的状态空间，
+使程序难以理解和调试，从而降低生产力。
+在其他条件相同的情况下，状态空间更小且结构更规则的程序
+更容易理解，但这既是技术或数学上的陈述，
+也是人因方面的陈述。
+好的并行设计可能拥有极大的状态空间，
+但由于其规则的结构而不难理解；
+而糟糕的设计即使状态空间相对较小也可能晦涩难懂。
+最好的设计利用令人尴尬的并行性（embarrassingly parallel），
+或将问题转化为具有令人尴尬并行性解决方案的问题。
+在任一情况下，``令人尴尬的并行'' 实际上是
+一种令人艳羡的财富。
+目前的技术水平能枚举好的设计；
+但对状态空间大小和结构做出更一般的判断还需要更多工作。
 
 Finally, permitting threads to execute concurrently greatly increases
 the program's state space, which can make the program difficult to
@@ -1036,14 +1743,29 @@ The current state of the art enumerates good designs; more work is
 required to make more general judgments on
 state-space size and structure.
 
-\subsection{Parallel Access Control}
+\subsection{并行访问控制}
 \label{sec:Parallel Access Control}
+
+给定一个单线程顺序程序，该单个线程对程序的所有资源具有完全访问权限。
+这些资源通常是内存中的数据结构，但也可以是 CPU、内存（包括缓存）、
+I/O 设备、计算加速器、文件和许多其他东西。
 
 Given a single-threaded sequential program, that single
 thread has full access to all of the program's resources.
 These resources are most often in-memory data structures, but can be CPUs,
 memory (including caches), I/O devices, computational accelerators, files,
 and much else besides.
+
+第一个并行访问控制问题是：对给定资源的访问形式是否取决于该资源的位置。
+例如，在许多消息传递环境中，局部变量通过表达式和赋值访问，
+而远程变量则使用完全不同的语法，通常涉及消息传递。
+POSIX 线程环境~\cite{OpenGroup1997pthreads}、
+Structured Query Language (SQL)~\cite{DIS9075SQL92} 以及
+分区全局地址空间 (PGAS) 环境
+如 Universal 并行 C (UPC)~\cite{ElGhazawi2003UPC,UPCConsortium2013}
+提供隐式访问，
+而 Message Passing Interface (MPI)~\cite{MPIForum2008} 提供
+显式访问，因为访问远程数据需要显式的消息传递。
 
 The first parallel-access-control issue is whether the form of access to
 a given resource depends on that resource's location.
@@ -1059,6 +1781,20 @@ offer implicit access,
 while Message Passing Interface (MPI)~\cite{MPIForum2008} offers
 explicit access because access to remote data requires explicit
 messaging.
+
+另一个并行访问控制问题是线程如何协调对资源的访问。
+这种协调通过各种并行语言和环境提供的
+大量同步机制来实现，
+包括消息传递、加锁、事务、
+引用计数、显式定时、共享原子变量和数据所有权。
+许多传统的并行编程关注点如 \IXalt{死锁}{deadlock}、
+\IXalt{活锁}{livelock} 和事务回滚都源于这种协调。
+这个框架可以扩展为包含这些同步机制的比较，
+例如加锁与事务内存~\cite{McKenney2007PLOSTM}
+之间的比较，但这种扩展超出了本节的范围。
+（参见 \cref{sec:future:Transactional Memory,%
+sec:future:Hardware Transactional Memory}
+了解关于事务内存的更多信息。）
 
 The other parallel-access-control issue is how threads coordinate
 access to the resources.
@@ -1079,10 +1815,18 @@ scope of this section.
 sec:future:Hardware Transactional Memory}
 for more information on transactional memory.)
 
-\QuickQuiz{
-	Just what is ``explicit timing''???
-}\QuickQuizAnswer{
-	Where each thread is given access to some set of resources during
+\QuickQuiz{``显式定时''到底是什么？？？
+
+Just what is ``explicit timing''???
+}\QuickQuizAnswer{每个线程在约定的时间槽内被授予对一组资源的访问权限。
+	例如，一个有八个线程的并行程序可以组织为
+	八毫秒的时间间隔，使得第一个线程在每个间隔的
+	第一个毫秒内被授予访问权限，第二个线程在第二个毫秒，
+	以此类推。
+	这种方法显然需要精确同步的时钟和对执行时间的仔细控制，
+	因此应该谨慎使用。
+
+Where each thread is given access to some set of resources during
 	an agreed-to slot of time.
 	For example, a parallel program with eight threads might be
 	organized into eight-millisecond time intervals, so that the
@@ -1093,14 +1837,27 @@ for more information on transactional memory.)
 	and careful control of execution times, and therefore should
 	be used with considerable caution.
 
-	In fact, outside of hard realtime environments, you almost
+事实上，在硬实时环境之外，你几乎肯定应该使用其他方法。
+	然而，显式定时仍然值得一提，因为当你需要它时
+	它总是在那里。
+
+In fact, outside of hard realtime environments, you almost
 	certainly want to use something else instead.
 	Explicit timing is nevertheless worth a mention, as it is
 	always there when you need it.
 }\QuickQuizEnd
 
-\subsection{Resource Partitioning and Replication}
+\subsection{资源划分与复制}
 \label{sec:Resource Partitioning and Replication}
+
+最有效的并行算法和系统善于利用资源并行性，
+因此通常的做法是从划分写密集型资源和
+复制频繁访问的读为主资源开始并行化。
+最常见的资源是数据，它可能在计算机系统、
+大容量存储设备、\IXplr{NUMA node}、CPU 核心（或裸片或硬件线程）、
+页面、cache line、同步原语实例或代码临界区之间进行划分。
+例如，在加锁原语上的划分被称为
+``\IXalth{数据锁}{data}{locking}''~\cite{Beck85}。
 
 The most effective parallel algorithms and systems exploit resource
 parallelism, so much so that it is
@@ -1112,6 +1869,13 @@ CPU cores (or dies or hardware threads), pages, cache lines, instances
 of synchronization primitives, or critical sections of code.
 For example, partitioning over locking primitives is termed
 ``\IXh{data}{locking}''~\cite{Beck85}.
+
+资源划分通常取决于应用程序。
+例如，数值应用程序常按行、列或子矩阵划分矩阵，
+而商业应用程序常划分写密集型数据结构并复制读为主的数据结构。
+因此，商业应用程序可能将特定客户的数据
+分配给大型集群中的某几台计算机。
+应用程序可能静态划分数据，也可能随时间动态调整划分。
 
 Resource partitioning is frequently application dependent.
 For example, numerical applications frequently partition matrices
@@ -1126,9 +1890,14 @@ change the partitioning over time.
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{intro/coarsen}}
-\caption{Coarse Partitioning Reduces Synchronization Overhead}
+\caption{粗粒度划分减少同步开销}
 \label{fig:intro:Coarse Partitioning Reduces Synchronization Overhead}
 \end{figure}
+
+资源划分极其有效，但对于复杂的多链接数据结构
+来说可能颇具挑战性。
+一条粗略的经验法则是：保持满足可扩展性目标所需的
+最少分区数量，使每个分区尽可能大。
 
 Resource partitioning is extremely effective, but
 it can be quite challenging for complex multilinked data
@@ -1136,6 +1905,14 @@ structures.
 As a rough rule of thumb, you want to keep the smallest number of
 partitions needed to meet your scalability goals, with each partition
 thus being as large as possible.
+
+这种方法的目标是减少同步开销所占的时间比例，
+如 \cref{fig:intro:Coarse Partitioning Reduces Synchronization Overhead}
+所示，其中绿色区域代表有用的工作，深色区域代表同步开销。
+当然，右边较粗的同步只有16个分区，
+而左边有64个分区；然而，
+额外的同步开销很可能会超过使用64个 CPU 而非16个
+所能带来的任何性能收益。
 
 The goal of this approach is to reduce the fraction of time consumed
 by synchronization overhead, as illustrated by
@@ -1148,19 +1925,30 @@ is quite possible that the added synchronization overhead will
 overwhelm any performance benefit that might have resulted from the
 use of 64~CPUs instead of 16.
 
-\QuickQuiz{
-	That sounds like a difficult tradeoff.
+\QuickQuiz{这听起来像是一个困难的权衡。
+	开发人员到底应该如何解决它？？？
+
+That sounds like a difficult tradeoff.
 	Just how are developers supposed to resolve it???
-}\QuickQuizAnswer{
-	Testing different partitioning schemes on the available hardware
+}\QuickQuizAnswer{在可用硬件上测试不同的划分方案通常是最好的方法。
+	但不要忘记用复制替代划分的可能性，
+	这将在 \cref{sec:datastruct:Read-Mostly Data Structures} 中展示。
+
+Testing different partitioning schemes on the available hardware
 	is often the best approach.
 	But don't forget about the possibility of substituting replication
 	for partitioning, as will be shown in
 	\cref{sec:datastruct:Read-Mostly Data Structures}.
 }\QuickQuizEnd
 
-\subsection{Interacting With Hardware}
+\subsection{与硬件交互}
 \label{sec:Interacting With Hardware}
+
+与硬件的交互通常是操作系统、编译器、库或其他软件基础设施的领域。
+然而，使用新型硬件特性和组件的开发人员往往需要直接与此类硬件打交道。
+此外，当要从给定系统中榨取最后一滴性能时，可能需要直接访问硬件。
+此时，开发人员可能需要根据目标硬件的缓存几何结构、
+系统拓扑或互连协议来定制或配置应用程序。
 
 Hardware interaction is normally the domain of the operating system,
 the compiler, libraries, or other software-environment infrastructure.
@@ -1172,19 +1960,35 @@ In this case, the developer may need to tailor or configure the application
 to the cache geometry, system topology, or interconnect protocol of the
 target hardware.
 
+在某些情况下，硬件可以被视为一种资源，
+可以进行划分或访问控制，如前几节所述。
+
 In some cases, hardware may be considered to be a resource which
 is subject to partitioning or access control, as described in
 the previous sections.
 
-\subsection{Composite Capabilities}
+\subsection{组合能力}
 \label{sec:Composite Capabilities}
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{intro/FourTaskOrder}}
-\caption{Ordering of Parallel-Programming Tasks}
+\caption{并行编程任务的顺序}
 \label{fig:intro:Ordering of Parallel-Programming Tasks}
 \end{figure}
+
+虽然这四种能力是基本的，
+但良好的工程实践会组合使用它们。
+例如，数据并行方法首先划分数据以最小化分区间通信需求，
+相应地划分代码，
+最后映射数据分区和线程以最大化吞吐量
+同时最小化线程间通信，
+如 \cref{fig:intro:Ordering of Parallel-Programming Tasks} 所示。
+然后开发人员每次只需单独考虑一个分区，
+大幅减少了相关状态空间的大小，进而提高生产力。
+即使有些问题是不可划分的，
+巧妙地将其转化为可划分的形式有时能大幅提升
+性能和可扩展性~\cite{PanagiotisMetaxas1999PDCS}。
 
 Although these four capabilities are fundamental,
 good engineering practice uses composites of
@@ -1204,8 +2008,13 @@ clever transformations into forms permitting partitioning can
 sometimes greatly enhance
 both performance and scalability~\cite{PanagiotisMetaxas1999PDCS}.
 
-\subsection{Existing Sequential Designs}
+\subsection{现有的顺序设计}
 \label{sec:intro:Existing Sequential Designs}
+
+现有的顺序程序设计可能是一个限制因素，
+特别是在将系统移植到多核系统时，
+面临着尽可能少做改动的巨大压力。
+例如，考虑以下可能在顺序代码中使用的哈希表 API：
 
 Existing designs of sequential programs can be a limiting factor,
 especially given the many pressures to make minimal changes when
@@ -1219,12 +2028,27 @@ int hash_del(int key);
 struct htab *hash_lookup(int key);
 \end{VerbatimU}
 
+其中，\co{hash_add()} 和 \co{hash_del()} 都返回操作完成后
+哈希表中元素的精确数量，若操作因重复键或不存在的键而失败，
+则分别返回 \co{-1}。
+\co{hash_lookup()} 函数接受一个键并返回指向
+相应元素的指针，若不存在则返回 \co{NULL}。
+
 Here, \co{hash_add()} and \co{hash_del()} both return the exact number
 of elements in the hash table after the operation completes, or \co{-1}
 if the operation fails due to duplicate key or non-existent key,
 respectively.
 The \co{hash_lookup()} function takes a key and returns a pointer to
 the corresponding element, or \co{NULL} if there is no such element.
+
+这个 API 的问题在于 \co{hash_add()} 和 \co{hash_del()} 返回的精确计数。
+虽然在顺序代码中维护和返回这些计数几乎不花什么代价，
+但在多核系统上这样做可能极其昂贵且会限制可扩展性，
+如 \cref{chp:Counting} 中所讨论的。
+修复这个并行编程问题的一种方法是让这些函数
+改为返回近似计数（同样如 \cref{chp:Counting} 中所讨论的），
+或者让它们对元素数量保持沉默，
+如 \cref{sec:datastruct:Partitionable Data Structures} 中所讨论的。
 
 The problem with this API is the exact counts returned by \co{hash_add()}
 and \co{hash_del()}.
@@ -1238,12 +2062,21 @@ functions instead return approximate counts (again as discussed in
 of elements, as discussed in \cref{sec:datastruct:Partitionable Data
 Structures}.
 
+当然还有许多其他在顺序代码中工作良好
+但在并发代码中不行的设计模式。
+不过，这个例子应该能让你对需要注意什么有个大致的了解。
+
 There are of course any number of other design patterns that work well
 in sequential code but not in concurrent code.
 However, this example should give you a good idea what to look for.
 
-\subsection{How Do Languages and Environments Assist With These Tasks?}
+\subsection{语言和环境如何协助完成这些任务？}
 \label{sec:intro:How Do Languages and Environments Assist With These Tasks?}
+
+虽然许多环境要求开发人员手动处理这些任务，
+但有一些历史悠久的环境可以带来显著的自动化。
+这些环境的典范是 SQL，它的许多实现自动并行化
+单个大型查询，还自动并发执行独立的查询和更新。
 
 Although many environments require the developer to deal manually
 with these tasks, there are long-standing environments that bring
@@ -1252,25 +2085,51 @@ The poster child for these environments is SQL, many implementations
 of which automatically parallelize single large queries and also
 automate concurrent execution of independent queries and updates.
 
+这四类任务必须在所有并行程序中执行，
+但这当然并不一定意味着开发人员必须手动执行这些任务。
+随着并行系统持续变得更便宜、更容易获得，
+我们可以期待看到这四项任务的自动化程度不断提高。
+
 These four categories of tasks must be carried out in all parallel
 programs, but that of course does not necessarily mean that the developer
 must manually carry out these tasks.
 We can expect to see ever-increasing automation of these four tasks
 as parallel systems continue to become cheaper and more readily available.
 
-\QuickQuiz{
-	Are there any other obstacles to parallel programming?
-}\QuickQuizAnswer{
-	There are a great many other potential obstacles to parallel
+\QuickQuiz{并行编程还有其他障碍吗？
+
+Are there any other obstacles to parallel programming?
+}\QuickQuizAnswer{并行编程还有许多其他潜在障碍。
+	以下是其中一些：
+
+There are a great many other potential obstacles to parallel
 	programming.
 	Here are a few of them:
-	\begin{enumerate}
-	\item	The only known algorithms for a given project might
+\begin{enumerate}
+	\item
+某个项目已知的唯一算法可能
+		本质上就是顺序的。
+		此时，要么避免并行编程
+		（没有法律规定你的项目\emph{必须}并行运行），
+		要么发明一种新的并行算法。
+
+The only known algorithms for a given project might
 		be inherently sequential in nature.
 		In this case, either avoid parallel programming
 		(there being no law saying that your project \emph{has}
 		to run in parallel) or invent a new parallel algorithm.
-	\item	The project allows binary-only plugins that share the same
+\item
+项目允许共享同一地址空间的纯二进制插件，
+		使得没有任何一个开发人员能访问
+		项目的全部源代码。
+		因为许多并行 bug，包括死锁，
+		本质上是全局性的，这样的纯二进制插件
+		对当前的软件开发方法论构成严峻挑战。
+		这种情况可能会改变，但目前，共享给定地址空间的
+		所有并行代码开发人员都需要能够看到
+		在该地址空间中运行的\emph{所有}代码。
+
+The project allows binary-only plugins that share the same
 		address space, such that no one developer has access to
 		all of the source code for the project.
 		Because many parallel bugs, including deadlocks, are
@@ -1280,7 +2139,15 @@ as parallel systems continue to become cheaper and more readily available.
 		developers of parallel code sharing a given address space
 		need to be able to see \emph{all} of the code running in
 		that address space.
-	\item	The project contains heavily used APIs that were designed
+\item
+项目包含大量使用的、
+		在设计时未考虑并行性的 API~\cite{HagitAttiya2011LawsOfOrder,Clements:2013:SCR:2517349.2522712}。
+		System V 消息队列 API 的一些更花哨的特性就是典型例子。
+		当然，如果你的项目已经存在了几十年，
+		且其开发人员无法获得并行硬件，
+		那么它无疑至少有其份额的此类 API。
+
+The project contains heavily used APIs that were designed
 		without regard to
 		parallelism~\cite{HagitAttiya2011LawsOfOrder,Clements:2013:SCR:2517349.2522712}.
 		Some of the more ornate features of the System V
@@ -1289,21 +2156,49 @@ as parallel systems continue to become cheaper and more readily available.
 		decades, and its developers did not have access to
 		parallel hardware, it undoubtedly has at least
 		its share of such APIs.
-	\item	The project was implemented without regard to parallelism.
+\item
+项目在实现时未考虑并行性。
+		鉴于有大量技术在顺序环境中运行得非常好
+		但在并行环境中一塌糊涂，
+		如果你的项目在其大部分生命周期中
+		只在顺序硬件上运行，
+		那么它无疑至少有其份额的对并行不友好的代码。
+
+The project was implemented without regard to parallelism.
 		Given that there are a great many techniques that work
 		extremely well in a sequential environment, but that
 		fail miserably in parallel environments, if your project
 		ran only on sequential hardware for most of its lifetime,
 		then your project undoubtably has at least its share of
 		parallel-unfriendly code.
-	\item	The project was implemented without regard to good
+\item
+项目在实现时未遵循良好的软件开发实践。
+		残酷的事实是，共享内存并行环境
+		通常比顺序环境对草率的开发实践
+		更不宽容。
+		在尝试并行化之前清理现有的设计和代码
+		可能会让你受益匪浅。
+
+The project was implemented without regard to good
 		software-development practice.
 		The cruel truth is that shared-memory parallel
 		environments are often much less forgiving of sloppy
 		development practices than are sequential environments.
 		You may be well-served to clean up the existing design
 		and code prior to attempting parallelization.
-	\item	The people who originally did the development on your
+\item
+最初在你的项目上做开发的人已经离开，
+		留下的人虽然能很好地维护项目或添加小功能，
+		但无法进行大规模重构。
+		此时，除非你能找到一种
+		非常简单的方法来并行化你的项目，
+		否则最好让它保持顺序。
+		话虽如此，有一些简单的方法可以用来
+		并行化你的项目，包括运行多个实例、
+		使用某个大量使用的库函数的并行实现，
+		或者利用其他并行项目（如数据库）。
+
+The people who originally did the development on your
 		project have since moved on, and the people remaining,
 		while well able to maintain it or add small features,
 		are unable to make ``big animal'' changes.
@@ -1316,9 +2211,14 @@ as parallel systems continue to become cheaper and more readily available.
 		instances of it, using a parallel implementation of
 		some heavily used library function, or making use of
 		some other parallel project, such as a database.
-	\end{enumerate}
+\end{enumerate}
 
-	One can argue that many of these obstacles are non-technical
+可以说，这些障碍中有许多本质上是非技术性的，
+	但这并不能使它们变得不那么真实。
+	简而言之，并行化大量代码可能是一项庞大而复杂的工作。
+	与任何庞大而复杂的工作一样，事先做好功课是明智的。
+
+One can argue that many of these obstacles are non-technical
 	in nature, but that does not make them any less real.
 	In short, parallelization of a large body of code
 	can be a large and complex effort.
@@ -1326,11 +2226,20 @@ as parallel systems continue to become cheaper and more readily available.
 	do your homework beforehand.
 }\QuickQuizEnd
 
-\section{Discussion}
+\section{讨论}
 \label{sec:intro:Discussion}
 %
-\epigraph{Until you try, you don't know what you can't do.}
-	 {Henry James}
+\epigraph{不去尝试，你永远不知道自己做不到什么。\\
+Until you try, you don't know what you can't do.}{Henry James}
+
+本节概述了并行编程的困难、目标和替代方案。
+在此基础上，讨论了什么使并行编程变得困难，
+以及应对这些困难的高级方法。
+那些仍然认为并行编程不可能完成的人
+应该回顾一些早期的并行编程
+指南~\cite{SQNTParallel,AndrewDBirrell1989Threads,Beck85,Inman85}。
+以下引用自 Andrew Birrell 的
+专著~\cite{AndrewDBirrell1989Threads}，尤为发人深省：
 
 This section has given an overview of the difficulties with, goals of,
 and alternatives to parallel programming.
@@ -1344,7 +2253,14 @@ The following quote from Andrew Birrell's
 monograph~\cite{AndrewDBirrell1989Threads} is especially telling:
 
 \begin{quote}
-	Writing concurrent programs has a reputation for being exotic
+编写并发程序有着奇特且困难的名声。
+	我认为两者都不尽然。
+	你需要一个提供良好原语和适当库的系统，
+	你需要基本的谨慎和细心，你需要一套有用技术的武器库，
+	你还需要了解常见的陷阱。
+	希望这篇论文能帮助你认同我的看法。
+
+Writing concurrent programs has a reputation for being exotic
 	and difficult.
 	I~believe it is neither.
 	You need a system that provides you with good primitives
@@ -1354,29 +2270,58 @@ monograph~\cite{AndrewDBirrell1989Threads} is especially telling:
 	I~hope that this paper has helped you towards sharing my belief.
 \end{quote}
 
+这些早期指南的作者们在1980年代就已经很好地应对了
+并行编程的挑战。
+因此，在21世纪的今天，
+根本没有借口回避并行编程的挑战！
+
 The authors of these older guides were well up to the parallel programming
 challenge back in the 1980s.
 As such, there are simply no excuses for refusing to step up to the
 parallel-programming challenge here in the 21\textsuperscript{st} century!
 
+本章的要点包括：
+
 Key points of this chapter include:
 
 \begin{itemize}
-\item	Many of the historic parallel-programming difficulties called out in
+\item
+\cref{sec:intro:Historic Parallel Programming Difficulties}
+	中指出的许多历史上的并行编程困难已经被克服，
+	尤其是现在多核硬件和并发软件已经廉价且易于获得。
+
+Many of the historic parallel-programming difficulties called out in
 	\cref{sec:intro:Historic Parallel Programming Difficulties}
 	have been overcome, especially now that multicore hardware and
 	concurrent software is cheaply and readily available.
-\item	A given project must choose at most two of performance, productivity,
+\item
+一个给定的项目必须在性能、生产力和通用性中至多选择两项
+	（见\cref{sec:intro:Parallel Programming Goals}）。
+
+A given project must choose at most two of performance, productivity,
 	and generality (see \cref{sec:intro:Parallel Programming Goals}).
-\item	Use of multicore hardware is one optimization of many, and there
-	are many ways to optimize for\footnote{
-		And things to optimize for, including battery lifetime.}
+\item
+使用多核硬件只是众多优化方法之一，
+	而且针对这种硬件有许多优化方式，\footnote{
+		需要优化的对象还包括电池寿命。\\
+And things to optimize for, including battery lifetime.}
+	如\cref{sec:intro:Alternatives to Parallel Programming}所述。
+
+Use of multicore hardware is one optimization of many, and there
+	are many ways to optimize for
 	such hardware, as discussed in
 	\cref{sec:intro:Alternatives to Parallel Programming}.
-\item	Partition first and worry about synchronization and access control
+\item
+先进行分区，之后再考虑同步和访问控制，
+	如\cref{sec:intro:What Makes Parallel Programming Hard?}所述。
+
+Partition first and worry about synchronization and access control
 	later, as described in
 	\cref{sec:intro:What Makes Parallel Programming Hard?}.
 \end{itemize}
+
+现在让我们进入下一章，深入探讨并行软件底层的
+并行硬件的相关属性。
 
 We are now ready to proceed to the next chapter, which dives into the
 relevant properties of the parallel hardware underlying our parallel

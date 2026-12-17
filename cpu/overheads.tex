@@ -2,27 +2,37 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\section{Overheads}
+\section{开销}
 \label{sec:cpu:Overheads}
 %
-\epigraph{Don't design bridges in ignorance of materials, and don't design
-	  low-level software in ignorance of the underlying hardware.}
-	 {Unknown}
+\epigraph{不要在不了解材料的情况下设计桥梁，也不要在不了解底层硬件的情况下设计底层软件。\\
+Don't design bridges in ignorance of materials, and don't design
+	  low-level software in ignorance of the underlying hardware.}{佚名\\
+Unknown}
+
+本节将概述前面列出的性能障碍的实际\IXalt{开销}{overhead}。
+不过在此之前，需要读者对硬件体系结构有一个粗略的认识，下一节将对此进行阐述。
 
 This section presents actual \IXpl{overhead} of the obstacles to performance
 listed out in the previous section.
 However, it is first necessary to get a rough view of hardware system
 architecture, which is the subject of the next section.
 
-\subsection{Hardware System Architecture}
+\subsection{硬件系统架构}
 \label{sec:cpu:Hardware System Architecture}
 
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{cpu/SystemArch}}
-\caption{System Hardware Architecture}
+\caption{系统硬件架构}
 \label{fig:cpu:System Hardware Architecture}
 \end{figure}
+
+\Cref{fig:cpu:System Hardware Architecture}
+是一个粗略的八核计算机系统概要图。
+每个芯片上有两个CPU核心，每个核心都有自己的缓存，
+芯片内还有一个互连模块，使芯片内的两个核心可以互相通信。
+系统互连模块则让四个芯片之间以及与主存之间可以进行通信。
 
 \Cref{fig:cpu:System Hardware Architecture}
 shows a rough schematic of an eight-core computer system.
@@ -30,6 +40,15 @@ Each die has a pair of CPU cores, each with its cache, as well as an
 interconnect allowing the pair of CPUs to communicate with each other.
 The system interconnect allows the four dies to communicate with each
 other and with main memory.
+
+数据以``\IXpl{cache line}''为单位在该系统中传输，
+cache line对应于内存中一个2的幂次方大小的字节块，
+通常在32到256字节之间。
+当CPU从内存中读取一个变量到其寄存器时，
+必须首先将包含该变量的cache line读取到CPU的缓存中。
+类似地，当CPU将寄存器中的一个值存储到内存时，
+不仅必须将包含该值的cache line读到CPU的缓存中，
+还必须确保没有其他CPU拥有该cache line的副本。
 
 Data moves through this system in units of ``\IXpl{cache line}'', which
 are power-of-two fixed-size aligned blocks of memory, usually ranging
@@ -45,9 +64,17 @@ cacheline.
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{cpu/SimpleWrite}}
-\caption{Lifetime of a ``Simple'' Store}
+\caption{一次``简单''存储的生命周期}
 \label{fig:cpu:Lifetime of a Simple Store}
 \end{figure}
+
+例如，假设CPU~1向一个变量\co{x}写入，而该变量的cache line
+在CPU~6的缓存中。
+结合\cref{fig:cpu:Lifetime of a Simple Store}，
+以下过程的简化视图由这些步骤组成，
+其中每一行都将\cref{fig:cpu:System Hardware Architecture}
+简化为只显示CPU~1和~6、它们的store buffer和本地缓存，
+以及用灰色矩形表示的连接两个CPU的系统互连。
 
 For example, suppose that CPU~1 wrote to a variable \co{x} whose cacheline
 was in CPU~6's cache.
@@ -61,88 +88,173 @@ with the system interconnect denoted by the grey rectangle connecting
 the pair of CPUs.
 
 \begin{enumerate}
-\item	CPU~1 checks its local cache, and does not find the cacheline.
+\item
+CPU~1检查其本地缓存，未找到该cache line。
+	因此它将写操作记录在其store buffer中，
+	如\cref{fig:cpu:Lifetime of a Simple Store}的A行所示。
+
+CPU~1 checks its local cache, and does not find the cacheline.
 	It therefore records the write in its store buffer as shown
 	in row~A of
 	\cref{fig:cpu:Lifetime of a Simple Store}.
-\item	A request for this cacheline is forwarded to CPU~0's and~1's
+\item
+对该cache line的请求被转发到CPU~0和~1的互连，
+	互连检查CPU~1的本地缓存，未找到该cache line。
+	由于没有任何变化，系统状态仍如
+	\cref{fig:cpu:Lifetime of a Simple Store}的A行所示。
+
+A request for this cacheline is forwarded to CPU~0's and~1's
 	interconnect, which checks CPU~1's local cache, and does not
 	find the cacheline.
 	Because nothing has changed, the system state is still as shown
 	in row~A of
 	\cref{fig:cpu:Lifetime of a Simple Store}.
-\item	This request is forwarded to the system interconnect, as shown
+\item
+该请求被转发到系统互连，
+	如\cref{fig:cpu:Lifetime of a Simple Store}的B行所示，
+	系统互连向其他三个芯片查询，
+	得知该cache line由包含CPU~6和~7的芯片持有。
+
+This request is forwarded to the system interconnect, as shown
 	in row~B of
 	\cref{fig:cpu:Lifetime of a Simple Store},
 	which checks with the other three dies, learning that the
 	cacheline is held by the die containing CPU~6 and~7.
-\item	This request is forwarded to CPU~6's and~7's interconnect, which
+\item
+该请求被转发到CPU~6和~7的互连，
+	互连检查两个CPU的缓存，在CPU~6的缓存中找到了该值，
+	如\cref{fig:cpu:Lifetime of a Simple Store}的C行所示。
+
+This request is forwarded to CPU~6's and~7's interconnect, which
 	checks both CPUs' caches, finding the value in CPU~6's cache,
 	as shown in row~C of
 	\cref{fig:cpu:Lifetime of a Simple Store}.
-\item	CPU~6 forwards the cacheline to its interconnect, and also
+\item
+CPU~6将cache line转发给其互连，同时将该cache line
+	从其缓存中清除，然后CPU~6和~7的互连将cache line
+	转发到系统互连，
+	如\cref{fig:cpu:Lifetime of a Simple Store}的D行所示。
+
+CPU~6 forwards the cacheline to its interconnect, and also
 	flushes the cacheline from its cache, and then
 	CPU~6's and~7's interconnect forwards the cacheline to the
 	system interconnect, as shown in row~D of
 	\cref{fig:cpu:Lifetime of a Simple Store}.
-\item	The system interconnect forwards the cacheline to CPU~0's and~1's
+\item
+系统互连将cache line转发到CPU~0和~1的互连，
+	如\cref{fig:cpu:Lifetime of a Simple Store}的E行所示。
+
+The system interconnect forwards the cacheline to CPU~0's and~1's
 	interconnect, as shown in row~E of
 	\cref{fig:cpu:Lifetime of a Simple Store}.
-\item	CPU~0's and~1's interconnect forwards the cacheline to CPU~1,
+\item
+CPU~0和~1的互连将cache line转发给CPU~1，
+	如\cref{fig:cpu:Lifetime of a Simple Store}的F行所示。
+
+CPU~0's and~1's interconnect forwards the cacheline to CPU~1,
 	as shown in row~F of
 	\cref{fig:cpu:Lifetime of a Simple Store}.
-\item	The cache line is deposited into CPU~1's cache, as shown in
+\item
+该cache line被存入CPU~1的缓存中，
+	如\cref{fig:cpu:Lifetime of a Simple Store}的G行所示。
+
+The cache line is deposited into CPU~1's cache, as shown in
 	row~G of
 	\cref{fig:cpu:Lifetime of a Simple Store}.
-\item	CPU~1 can now complete the write, updating the relevant portions
+\item
+CPU~1现在可以完成写操作，用之前记录在store buffer中的值
+	更新新到达的cache line的相关部分，
+	如\cref{fig:cpu:Lifetime of a Simple Store}的H行所示。
+
+CPU~1 can now complete the write, updating the relevant portions
 	of the newly arrived cacheline from the value previously
 	recorded in the store buffer, as shown in row~H of
 	\cref{fig:cpu:Lifetime of a Simple Store}.
 \end{enumerate}
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	This is a \emph{simplified} sequence of events?
+\QuickQuizB{这是一个\emph{简化}的事件序列？
+	它怎么\emph{可能}更复杂？
+
+This is a \emph{simplified} sequence of events?
 	How could it \emph{possibly} be any more complex?
-}\QuickQuizAnswerB{
-	This sequence ignored a number of possible complications,
+}\QuickQuizAnswerB{这个序列忽略了许多可能的复杂情况，包括：
+
+This sequence ignored a number of possible complications,
 	including:
 
-	\begin{enumerate}
-	\item	Other CPUs might be concurrently attempting to perform
+\begin{enumerate}
+	\item
+其他CPU可能正在并发地尝试对同一cache line执行
+		内存引用操作。
+
+Other CPUs might be concurrently attempting to perform
 		memory-reference operations involving this same cacheline.
-	\item	The cacheline might have been replicated read-only in
+\item
+该cache line可能已被只读复制到多个CPU的缓存中，
+		在这种情况下，需要从这些缓存中清除。
+
+The cacheline might have been replicated read-only in
 		several CPUs' caches, in which case, it would need to
 		be flushed from their caches.
-	\item	CPU~6 might have been operating on the cache line when
+\item
+当请求到达时，CPU~6可能正在操作该cache line，
+		此时CPU~6可能需要暂缓请求，直到自己的操作完成。
+
+CPU~6 might have been operating on the cache line when
 		the request for it arrived, in which case CPU~6 might
 		need to hold off the request until its own operation
 		completed.
-	\item	CPU~6 might have ejected the cacheline from its cache
+\item
+CPU~6可能已经将该cache line从其缓存中驱逐
+		（例如，为了给其他数据腾出空间），
+		因此当请求到达时，该cache line正在返回内存的途中。
+
+CPU~6 might have ejected the cacheline from its cache
 		(for example, in order to make room for other data),
 		so that by the time that the request arrived, the
 		cacheline was on its way to memory.
-	\item	A correctable error might have occurred in the cacheline,
+\item
+cache line中可能发生了可纠正的错误，
+		需要在数据被使用之前的某个时间点进行纠正。
+
+A correctable error might have occurred in the cacheline,
 		which would then need to be corrected at some point before
 		the data was used.
-	\end{enumerate}
+\end{enumerate}
 
-	Production-quality cache-coherence mechanisms are extremely
+由于这些考虑因素，生产级的缓存一致性机制极其
+	复杂~\cite{Hennessy2026,DavidECuller1999,MiloMKMartin2012scale,DanielJSorin2011MemModel}。
+%
+
+Production-quality cache-coherence mechanisms are extremely
 	complicated due to these sorts of
 	considerations~\cite{Hennessy2026,DavidECuller1999,MiloMKMartin2012scale,DanielJSorin2011MemModel}.
 %
 }\QuickQuizEndB
 %
-\QuickQuizE{
-	Why is it necessary to flush the cacheline from CPU~6's cache?
-}\QuickQuizAnswerE{
-	If the cacheline was not flushed from CPU~6's cache, then
+\QuickQuizE{为什么必须从CPU~6的缓存中清除该cache line？
+
+Why is it necessary to flush the cacheline from CPU~6's cache?
+}\QuickQuizAnswerE{如果不从CPU~6的缓存中清除该cache line，
+	那么CPU~1和~6可能对cache line中同一组变量持有不同的值。
+	这种不一致性会极大地复杂化并行软件，
+	因此明智的硬件架构师会避免这种情况。
+
+If the cacheline was not flushed from CPU~6's cache, then
 	CPUs~1 and~6 might have different values for the same set
 	of variables in the cacheline.
 	This sort of incoherence greatly complicates parallel software,
 	which is why wise hardware architects avoid it.
 }\QuickQuizEndE
 }
+
+这个简化的序列只是一门称为\emph{缓存一致性协议}的
+学科的开端~\cite{Hennessy2026,DavidECuller1999,MiloMKMartin2012scale,DanielJSorin2011MemModel}，
+该协议在\cref{chp:app:whymb:Why Memory Barriers?}中有更详细的讨论\@。
+从一个简单的内存写操作所触发的事件序列可以看出，
+一条指令可能引发大量的协议流量，
+这会显著降低你的并行程序的性能。
 
 This simplified sequence is just the beginning of a discipline called
 \emph{cache-coherency protocols}~\cite{Hennessy2026,DavidECuller1999,MiloMKMartin2012scale,DanielJSorin2011MemModel},
@@ -153,6 +265,12 @@ write operation,
 a single instruction can cause considerable protocol traffic, which
 can significantly degrade your parallel program's performance.
 
+幸运的是，如果某个变量在一段时间内被频繁读取但从未被更新，
+该变量可以被复制到所有CPU的缓存中。
+这种复制使所有CPU都能极快地访问这个\emph{读多写少}的变量。
+\Cref{chp:Deferred Processing}介绍了充分利用这一重要的
+硬件读多写少优化的同步机制。
+
 Fortunately, if a given variable is being frequently read during a time
 interval during which it is never updated, that variable can be replicated
 across all CPUs' caches.
@@ -162,9 +280,66 @@ this \emph{read-mostly} variable.
 mechanisms that take full advantage of this important hardware read-mostly
 optimization.
 
-\subsection{Costs of Operations}
+\subsection{操作开销}
 \label{sec:cpu:Costs of Operations}
 
+\begin{table}
+%\rowcolors{1}{}{lightgray}
+\renewcommand*{\arraystretch}{1.1}
+\centering\small
+\tcresizewidth{
+\begin{tabular}
+  {
+    ll
+    S[table-format = 9.1]
+    S[table-format = 9.1]
+    r
+  }
+	\toprule
+	\multicolumn{2}{l}{操作}
+			& \multicolumn{1}{r}{开销（ns）}
+				   & {\parbox[b]{.7in}{\raggedleft 比率\\（开销/时钟周期）}}
+					    & CPU 编号 \\
+	\midrule
+	\multicolumn{2}{l}{时钟周期}
+			   &   0.5 &    1.0 &		\\
+	\midrule
+	\multicolumn{2}{l}{同 CPU}
+			   &       &        & 0		\\
+		& CAS      &   7.0 &   14.6 &		\\
+		& 锁     &  15.4 &   32.3 &		\\
+	\midrule
+	\multicolumn{2}{l}{核内}
+			   &       &        & 224	\\
+		& Blind CAS&   7.2 &   15.2 &		\\
+		& CAS	   &  18.0 &   37.7 & 		\\
+        \midrule
+	\multicolumn{2}{l}{跨核}
+			   &       &	    & 1--27	\\
+		& Blind CAS&  47.5 &   99.8 & 225--251	\\
+		& CAS	   & 101.9 &  214.0 &		\\
+        \midrule
+	\multicolumn{2}{l}{跨 socket}
+			   &       &        & 28--111	\\
+		& Blind CAS& 148.8 &  312.5 & 252--335	\\
+		& CAS	   & 442.9 &  930.1 &		\\
+        \midrule
+	\multicolumn{2}{l}{跨互连}
+			   &       &        & 112--223	\\
+		& Blind CAS& 336.6 &  706.8 & 336--447	\\
+		& CAS	   & 944.8 & 1984.2 &		\\
+	\midrule
+	\multicolumn{2}{l}{跨系统}
+				&		&	      & \\
+		& 通信网络  &         5 000 &      10 500 & \\
+		& 全局通信  &   195 000 000 & 409 500 000 & \\
+	\bottomrule
+\end{tabular}
+}
+\caption{8 路 Intel Xeon Platinum 8176 @ 2.10\,GHz 系统中 CPU 0 视角的同步机制开销}
+\label{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
+
+\end{table}
 \begin{table}
 %\rowcolors{1}{}{lightgray}
 \renewcommand*{\arraystretch}{1.1}
@@ -218,9 +393,14 @@ optimization.
 	\bottomrule
 \end{tabular}
 }
-\caption{CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs @ 2.10\,GHz}
-\label{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
 \end{table}
+
+一些在并行程序中很重要的常见操作开销如
+\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}所示。
+该系统的时钟周期约为0.5\,ns。
+虽然现代微处理器在每时钟周期执行多条指令并非罕见，
+但在表格的第三列中，操作的开销被归一化到了整个时钟周期，称作``比率''。
+关于这张表，首先需要注意的是各个比率的值都很大。
 
 The overheads of some common operations important to parallel programs are
 displayed in
@@ -232,6 +412,15 @@ nevertheless normalized to a clock period in the third column, labeled
 ``Ratio''.
 The first thing to note about this table is the large values of many of
 the ratios.
+
+同CPU的\acrmf{cas}操作消耗约7纳秒，
+超过14个时钟周期。
+CAS是一种原子操作，硬件将指定内存位置的内容与指定的``旧''值进行比较，
+如果相等，则存储指定的``新''值，此时CAS操作成功。
+如果不相等，则内存位置保持其（意外的）值，CAS操作失败。
+该操作是原子的，因为硬件保证在比较和存储之间
+内存位置不会被更改。
+在x86上，CAS功能由\co{lock;cmpxchg}指令提供。
 
 The same-CPU \acrmf{cas} operation consumes about seven
 nanoseconds, a duration more than ten times that of the clock period.
@@ -245,6 +434,13 @@ The operation is atomic in that the hardware guarantees that the memory
 location will not be changed between the compare and the store.
 CAS functionality is provided by the \co{lock;cmpxchg} instruction on x86.
 
+这里``同CPU''意味着当前对某个变量执行CAS操作的CPU正好是最后一个
+操作该变量的CPU，因此对应的cache line已经在该CPU的缓存中了。
+类似地，同CPU的锁操作（一个包括获取锁和随后释放锁的``往返''对）
+消耗超过15纳秒，即超过30个时钟周期。
+锁操作比CAS更昂贵，是因为锁操作的数据结构中需要两次原子操作，
+一次用于获取，另一次用于释放。
+
 The ``same-CPU'' prefix means that the CPU now performing the CAS operation
 on a given variable was also the last CPU to access this variable, so
 that the corresponding cacheline is already held in that CPU's cache.
@@ -255,10 +451,21 @@ The lock operation is more expensive than CAS because it requires two
 atomic operations on the lock data structure, one for acquisition and
 the other for release.
 
+核内操作涉及共享同一核心的硬件线程之间的交互，
+其开销与同CPU操作大致相同。
+这并不令人惊讶，因为这两个硬件线程也共享完整的缓存层次结构。
+
 On-core operations involving interactions between the hardware threads
 sharing a single core are about the same cost as same-CPU operations.
 This should not be too surprising, given that these two hardware threads
 also share the full cache hierarchy.
+
+在blind CAS的情况下，软件在不查看内存位置的情况下指定旧值。
+这种方法适用于尝试获取锁的场景。
+如果未锁定状态用零表示，锁定状态用值一表示，
+那么对锁执行CAS操作，指定零为旧值、一为新值，
+如果锁尚未被持有，就会获取锁。
+关键在于只有一次对内存位置的访问，即CAS操作本身。
 
 In the case of the blind CAS, the software specifies the old value
 without looking at the memory location.
@@ -269,6 +476,16 @@ that specifies zero for the old value and one for the new value
 will acquire the lock if it is not already held.
 The key point is that there is only one access to the memory
 location, namely the CAS operation itself.
+
+相比之下，普通CAS操作的旧值来自于某个先前的load。
+例如，要实现原子递增，先将共享变量的当前值加载到一个机器寄存器中，
+然后递增以在另一个机器寄存器中产生新值。
+然后在CAS操作中，第一个寄存器被指定为旧值，第二个寄存器被指定为新值。
+如果共享变量的值在此期间没有变化，
+CAS操作将存储新值，从而递增该共享变量。
+然而，如果共享变量的值已经改变，旧值将不匹配，
+导致比较失败，从而使CAS操作失败，不再对该共享变量做进一步更改。
+关键在于现在有两次对内存位置的访问：load和CAS\@。
 
 In contrast, a normal CAS operation's old value is derived from
 some earlier load.
@@ -287,19 +504,35 @@ variable.
 The key point is that there are now two accesses to the memory location,
 the load and the CAS\@.
 
+因此，核内blind CAS只消耗约7纳秒，
+而核内CAS消耗约18纳秒，这并不令人意外。
+非blind情况下额外的load并非免费的。
+也就是说，这些操作的开销与同CPU的CAS和锁分别相似。
+
 Thus, it is not surprising that on-core blind CAS consumes only about
 seven nanoseconds, while on-core CAS consumes about 18 nanoseconds.
 The non-blind case's extra load does not come for free.
 That said, the overhead of these operations are similar to same-CPU
 CAS and lock, respectively.
 
-\QuickQuiz{
-	\Cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
+\QuickQuiz{\Cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
+	显示CPU~0与CPU~224共享一个核心。
+	然而，CPU 0与CPU 1共享一个核心不是更合理吗？
+
+\Cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
 	shows CPU~0 sharing a core with CPU~224.
 	However, isn't it more logical for CPU 0
 	to share a core with CPU 1 instead of CPU 224???
-}\QuickQuizAnswer{
-	It is easy to be sympathetic to this view, but the file
+}\QuickQuizAnswer{对这种看法表示理解是很容易的，但文件
+	\path{/sys/devices/system/cpu/cpu0/cache/index0/shared_cpu_list}
+	中确实包含字符串\co{0,224}。
+	因此，CPU~0的超线程伙伴确实是CPU~224。
+	有人推测这种编号方式能让简单的应用程序和调度器表现更好，
+	理由是在许多工作负载上第二个超线程并不能提供大量额外性能。
+	这种推测假设简单的应用程序和调度器会按数字顺序使用CPU，
+	将较弱的超线程伙伴CPU留到所有核心都在使用时才启用。
+
+It is easy to be sympathetic to this view, but the file
 	\path{/sys/devices/system/cpu/cpu0/cache/index0/shared_cpu_list}
 	really does contain the string \co{0,224}.
 	Therefore, CPU~0's hyperthread twin really is CPU~224.
@@ -311,6 +544,17 @@ CAS and lock, respectively.
 	would utilize CPUs in numerical order, leaving aside the weaker
 	hyperthread twin CPUs until all cores are in use.
 }\QuickQuizEnd
+
+跨核（不同核心但在同一socket上）的blind CAS消耗近50纳秒，
+即近100个时钟周期。
+测量缓存未命中所使用的代码将cache line在一对CPU中来回传递，
+这样可以确保缓存未命中不是来自内存，而是来自其他CPU的缓存。
+非blind CAS操作（如前所述，需要查看变量的旧值并存储新值）
+消耗超过100纳秒，即超过200个时钟周期。
+想想这意味着什么：在执行\emph{一次}CAS操作的时间里，
+CPU本可以执行超过\emph{两百}条普通指令。
+这不仅体现了细粒度锁的局限性，
+也体现了所有依赖细粒度全局一致性的同步机制的局限性。
 
 A blind CAS involving CPUs in different cores but on the same socket
 consumes almost fifty nanoseconds, or almost one hundred clock cycles.
@@ -327,12 +571,23 @@ This should demonstrate the limitations not only of fine-grained locking,
 but of any other synchronization mechanism relying on fine-grained
 global agreement.
 
+如果这对CPU分别在不同的socket上，操作就会昂贵得多。
+一次blind CAS操作消耗近150纳秒，即超过300个时钟周期。
+一次普通CAS操作消耗超过400纳秒，即近\emph{一千}个时钟周期。
+
 If the pair of CPUs are on different sockets, the operations are considerably
 more expensive.
 A blind CAS operation consumes almost 150~nanoseconds, or more than
 three hundred clock cycles.
 A normal CAS operation consumes more than 400~nanoseconds, or almost
 \emph{one thousand} clock cycles.
+
+更糟糕的是，并非所有socket对都是平等的。
+这个特定系统似乎是由一对四socket组件构成的，
+当CPU位于不同组件中时会有额外的延迟惩罚。
+在这种情况下，一次blind CAS操作消耗超过300纳秒，
+即超过700个时钟周期。
+一次CAS操作消耗近一微秒，即近2000个时钟周期。
 
 Worse yet, not all pairs of sockets are created equal.
 This particular system appears to be constructed as a pair of four-socket
@@ -346,23 +601,83 @@ thousand clock cycles.
 \QuickQuizLabelRel{\QspeedOfLightAtoms}{1} % cann't put label inside QQSeries
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	Surely the hardware designers could be persuaded to improve
+\QuickQuizB{硬件设计师难道不能被说服改善这种状况吗？
+	为什么他们对这些单指令操作如此低劣的性能感到满意？
+
+Surely the hardware designers could be persuaded to improve
 	this situation!
 	Why have they been content with such abysmal performance
 	for these single-instruction operations?
-}\QuickQuizAnswerB{
-	The hardware designers \emph{have} been working on this
+}\QuickQuizAnswerB{硬件设计师\emph{一直}在致力于解决这个问题，
+	并且咨询了不亚于已故物理学家Stephen Hawking这样的权威人物。
+	Hawking的观察是，硬件设计师有两个基本
+	问题~\cite{BryanGardiner2007}：
+
+The hardware designers \emph{have} been working on this
 	problem, and have consulted with no less a luminary than
 	the late physicist Stephen Hawking.
 	Hawking's observation was that the hardware designers have
 	two basic problems~\cite{BryanGardiner2007}:
 
-	\begin{enumerate}
-	\item	The finite speed of light, and
-	\item	The atomic nature of matter.
-	\end{enumerate}
+\begin{enumerate}
+	\item
+有限的光速，以及
 
+The finite speed of light, and
+\item
+物质的原子性质。
+
+The atomic nature of matter.
+\end{enumerate}
+
+\begin{table}
+%\rowcolors{1}{}{lightgray}
+\renewcommand*{\arraystretch}{1.1}
+\centering\small
+\begin{tabular}
+  {
+    ll
+    S[table-format = 9.1]
+    S[table-format = 9.1]
+  }
+	\toprule
+	\multicolumn{2}{l}{操作}
+			& \multicolumn{1}{r}{开销（ns）}
+			& {\parbox[b]{.7in}{\raggedleft 比率\\（开销/时钟周期）}} \\
+	\midrule
+	\multicolumn{2}{l}{时钟周期}
+			&           0.4	&           1.0 \\
+        \midrule
+	\multicolumn{2}{l}{同 CPU}
+			&		&		\\
+	& CAS		&          12.2	&          33.8 \\
+	& 锁		&          25.6	&          71.2 \\
+        \midrule
+        \multicolumn{2}{l}{核内}
+			&		&		\\
+	& Blind CAS	&          12.9	&          35.8 \\
+	& CAS		&           7.0	&          19.4 \\
+	\midrule
+        \multicolumn{2}{l}{跨核}
+			&		&		\\
+	& Blind CAS	&          31.2	&          86.6 \\
+	& CAS		&          31.2	&          86.5 \\
+	\midrule
+	\multicolumn{2}{l}{跨 socket}
+			&		&		\\
+	& Blind CAS	&          92.4	&         256.7 \\
+	& CAS		&          95.9	&         266.4 \\
+	\midrule
+	\multicolumn{2}{l}{跨系统}
+			&		&		\\
+	& 通信网络	&       2 600   &       7 220   \\
+	& 全局通信	& 195 000 000	& 542 000 000   \\
+	\bottomrule
+\end{tabular}
+\caption{16 核 2.8\,GHz Intel X5550 (Nehalem) 系统的同步机制性能}
+\label{tab:cpu:Performance of Synchronization Mechanisms on 16-CPU 2.8GHz Intel X5550 (Nehalem) System}
+
+\end{table}
 \begin{table}
 %\rowcolors{1}{}{lightgray}
 \renewcommand*{\arraystretch}{1.1}
@@ -407,17 +722,30 @@ thousand clock cycles.
 	& Global Comms	& 195 000 000	& 542 000 000   \\
 	\bottomrule
 \end{tabular}
-\caption{Performance of Synchronization Mechanisms on 16-CPU 2.8\,GHz Intel X5550 (Nehalem) System}
-\label{tab:cpu:Performance of Synchronization Mechanisms on 16-CPU 2.8GHz Intel X5550 (Nehalem) System}
 \end{table}
 
-	The first problem limits raw speed, and the second limits
+第一个问题限制了原始速度，第二个限制了小型化，
+	而小型化反过来又限制了频率。
+	而且这还没有考虑功耗问题，功耗目前将生产频率
+	限制在远低于10\,GHz。
+
+The first problem limits raw speed, and the second limits
 	miniaturization, which in turn limits frequency.
 	And even this sidesteps the power-consumption issue that
 	is currently limiting production frequencies to well below
 	10\,GHz.
 
-	In addition,
+此外，
+	\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
+	（位于第~\cpageref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}页）
+	代表的是一个相当大的系统，拥有不少于448个硬件线程。
+	更小的系统通常能实现更低的延迟，如
+	\cref{tab:cpu:Performance of Synchronization Mechanisms on 16-CPU 2.8GHz Intel X5550 (Nehalem) System}所示，
+	该表代表一个只有16个硬件线程的小得多的系统。
+	\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
+	中到``跨核''行（含该行）为止的各行也提供了类似的视角。
+
+In addition,
 	\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
 	on
 	\cpageref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
@@ -430,6 +758,49 @@ thousand clock cycles.
 	\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
 	down to and including the two ``Off-Core'' rows.
 
+\begin{table}
+%\rowcolors{1}{}{lightgray}
+\renewcommand*{\arraystretch}{1.1}
+\centering\small
+\tcresizewidth{
+\begin{tabular}
+  {
+    ll
+    S[table-format = 9.1]
+    S[table-format = 9.1]
+    r
+  }
+	\toprule
+	\multicolumn{2}{l}{操作}
+		& \multicolumn{1}{r}{开销（ns）}
+			& {\parbox[b]{.7in}{\raggedleft 比率\\（开销/时钟周期）}}
+			& CPU 编号 \\
+	\midrule
+	\multicolumn{2}{l}{时钟周期}
+				     &   0.5 &    1.0 &			  \\
+        \midrule
+	\multicolumn{2}{l}{同 CPU} &       &        &	0		  \\
+	& CAS			     &   6.2 &   13.6 &			  \\
+	& 锁			     &  13.5 &   29.6 &			  \\
+        \midrule
+	\multicolumn{2}{l}{核内}  &       &        &	6		  \\
+	& Blind CAS		     &   6.5 &   14.3 &			  \\
+	& CAS			     &  16.2 &   35.6 &			  \\
+        \midrule
+	\multicolumn{2}{l}{跨核} &       &        &	1--5		  \\
+	& Blind CAS		     &  22.2 &   48.8 & 7--11		  \\
+	& CAS			     &  53.6 &  117.9 &			  \\
+	\midrule
+	\multicolumn{2}{l}{跨系统}&       &        &		  \\
+	& 通信网络		      & 5 000 & 11 000 &		  \\
+	& 全局通信		      & 195 000 000 & 429 000 000 &	  \\
+	\bottomrule
+\end{tabular}
+}
+\caption{12 核 Intel Core i7-8750H @ 2.20\,GHz 系统中 CPU 0 视角的同步机制开销}
+\label{tab:cpu:CPU 0 View of Synchronization Mechanisms on 12-CPU Intel Core i7-8750H CPU @ 2.20GHz}
+
+\end{table}
 \begin{table}
 %\rowcolors{1}{}{lightgray}
 \renewcommand*{\arraystretch}{1.1}
@@ -469,23 +840,40 @@ thousand clock cycles.
 	\bottomrule
 \end{tabular}
 }
-\caption{CPU 0 View of Synchronization Mechanisms on 12-CPU Intel Core i7-8750H CPU @ 2.20\,GHz}
-\label{tab:cpu:CPU 0 View of Synchronization Mechanisms on 12-CPU Intel Core i7-8750H CPU @ 2.20GHz}
 \end{table}
 
-	Furthermore, newer small-scale single-socket systems such
+此外，较新的小规模单socket系统，
+	如我正在键入本文的这台笔记本电脑，
+	也具有更合理的延迟，如
+	\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 12-CPU Intel Core i7-8750H CPU @ 2.20GHz}所示。
+
+Furthermore, newer small-scale single-socket systems such
 	as the laptop on which I am typing this also have more
 	reasonable latencies, as can be seen in
 	\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 12-CPU Intel Core i7-8750H CPU @ 2.20GHz}.
 
-	Alternatively, a 64-CPU system in the mid 1990s had
+或者换个角度看，1990年代中期的一台64-CPU系统的跨互连延迟
+	超过5微秒，因此即使是
+	\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
+	中所示的那个八socket 448硬件线程的庞然大物，
+	也比其25年前的同类产品改进了五倍以上。
+
+Alternatively, a 64-CPU system in the mid 1990s had
 	cross-interconnect latencies in excess of five microseconds,
 	so even the eight-socket 448-hardware-thread monster shown in
 	\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 8-Socket System With Intel Xeon Platinum 8176 CPUs at 2.10GHz}
 	represents more than a five-fold improvement over its
 	25-years-prior counterparts.
 
-	Integration of hardware threads in a single core and multiple
+将硬件线程集成到单个核心中以及将多个核心集成到单个芯片上
+	已经大大改善了延迟，至少在单个核心或单个芯片的范围内是如此。
+	整个系统的延迟也有所改善，但仅约两倍。
+	不幸的是，在过去几年里，光速和物质的原子性质
+	并没有发生太大变化~\cite{NoBugsHare2016CPUoperations}。
+	因此，空间和时间局部性是并发软件的首要关注点，
+	即使在相对较小的系统上运行也是如此。
+
+Integration of hardware threads in a single core and multiple
 	cores on a die have improved latencies greatly, at least within the
 	confines of a single core or single die.
 	There has been some improvement in overall system latency,
@@ -497,20 +885,35 @@ thousand clock cycles.
 	for concurrent software, even when running on relatively
 	small systems.
 
-	\Cref{sec:cpu:Hardware Free Lunch?}
+\Cref{sec:cpu:Hardware Free Lunch?}
+	将探讨硬件设计师还能做些什么来缓解并行程序员的困境。
+
+\Cref{sec:cpu:Hardware Free Lunch?}
 	looks at what else hardware designers might be
 	able to do to ease the plight of parallel programmers.
 }\QuickQuizEndB
 %
-\QuickQuizE{
-	\Cref{tab:cpu:Performance of Synchronization Mechanisms on 16-CPU 2.8GHz Intel X5550 (Nehalem) System}
+\QuickQuizE{\Cref{tab:cpu:Performance of Synchronization Mechanisms on 16-CPU 2.8GHz Intel X5550 (Nehalem) System}
+	（在第~\cpageref{tab:cpu:Performance of Synchronization Mechanisms on 16-CPU 2.8GHz Intel X5550 (Nehalem) System}页
+	\QuickQuizARef{\QspeedOfLightAtoms}的答案中）
+	显示核内CAS比同CPU的CAS和核内blind CAS都快。
+	这是怎么回事？
+
+\Cref{tab:cpu:Performance of Synchronization Mechanisms on 16-CPU 2.8GHz Intel X5550 (Nehalem) System}
 	in the answer to \QuickQuizARef{\QspeedOfLightAtoms} on
 	\cpageref{tab:cpu:Performance of Synchronization Mechanisms on 16-CPU 2.8GHz Intel X5550 (Nehalem) System}
 	says that on-core CAS is faster than both of same-CPU CAS and
 	on-core blind CAS\@.
 	What is happening there?
-}\QuickQuizAnswerE{
-	I \emph{was} surprised by the data I obtained and did a rigorous
+}\QuickQuizAnswerE{我\emph{确实}对获得的数据感到惊讶，并对其有效性进行了严格验证。
+	我持续得到了相同的结果。
+	一个可能解释该观察结果的理论是：
+	核心中的两个线程能够重叠其访问，
+	而单个CPU必须顺序执行所有操作。
+	遗憾的是，似乎没有公开文档解释Intel X5550 (Nehalem)系统
+	为什么会表现出这种行为。
+
+I \emph{was} surprised by the data I obtained and did a rigorous
 	check of their validity.
 	I got the same result persistently.
 	One theory that might explain the observation would be:
@@ -527,6 +930,24 @@ thousand clock cycles.
 \centering\small
 \begin{tabular}{lrrrrr}
 	\toprule
+	级别 &  作用域 & 行大小 &   组数 & 路数 &    大小 \\
+	\midrule
+	L0    &   核心 &        64 &     64 &    8 &     32K \\
+	L1    &   核心 &        64 &     64 &    8 &     32K \\
+	L2    &   核心 &        64 &   1024 &   16 &   1024K \\
+	L3    & 插槽 &        64 & 57,344 &   11 & 39,424K \\
+	\bottomrule
+\end{tabular}
+\caption{8 路 Intel Xeon Platinum 8176 @ 2.10\,GHz 系统的缓存结构}
+\label{tab:cpu:Cache Geometry for 8-Socket System With Intel Xeon Platinum 8176 CPUs @ 2.10GHz}
+
+\end{table}
+\begin{table}
+\rowcolors{1}{}{lightgray}
+\renewcommand*{\arraystretch}{1.1}
+\centering\small
+\begin{tabular}{lrrrrr}
+	\toprule
 	Level &  Scope & Line Size &   Sets & Ways &    Size \\
 	\midrule
 	L0    &   Core &        64 &     64 &    8 &     32K \\
@@ -535,9 +956,23 @@ thousand clock cycles.
 	L3    & Socket &        64 & 57,344 &   11 & 39,424K \\
 	\bottomrule
 \end{tabular}
-\caption{Cache Geometry for 8-Socket System With Intel Xeon Platinum 8176 CPUs @ 2.10\,GHz}
-\label{tab:cpu:Cache Geometry for 8-Socket System With Intel Xeon Platinum 8176 CPUs @ 2.10GHz}
 \end{table}
+
+不幸的是，核内和socket内通信的高速度并非免费的。
+首先，一个核心内只有两个CPU，一个socket内只有56个，
+而整个系统有448个。
+其次，如
+\cref{tab:cpu:Cache Geometry for 8-Socket System With Intel Xeon Platinum 8176 CPUs @ 2.10GHz}所示，
+核内缓存与socket内缓存相比非常小，
+而socket内缓存与该系统配置的1.4\,TB内存相比又非常小。
+第三，再次参考该表，缓存被组织为硬件哈希表，
+每个桶只能容纳有限数量的条目。
+例如，L3 缓存的原始大小（``大小''）近40\,MB，
+但每个桶（``组数''）只能容纳11个内存块（``路数''），
+每块最多64字节（``行大小''）。
+这意味着只需12字节的内存（当然是精心选择的地址）
+就能使这个40\,MB的缓存溢出。
+另一方面，同样精心选择的地址可能会充分利用整个40\,MB。
 
 Unfortunately, the high speed of within-core and within-socket communication
 does not come for free.
@@ -558,8 +993,22 @@ addresses) are required to overflow this 40\,MB cache.
 On the other hand, equally careful choice of addresses might make good
 use of the entire 40\,MB.
 
+空间局部性显然极其重要，数据在内存中的分散也同样重要。
+
 Spatial locality of reference is clearly extremely important, as is
 spreading the data across memory.
+
+I/O操作的开销更大。
+如``通信网络''行所示，
+高性能（且昂贵！）的通信架构，如InfiniBand或众多专有互连，
+端到端往返延迟约为5微秒，
+在此期间CPU可以执行超过\emph{一万}条指令。
+基于标准的通信网络通常需要某种协议处理，
+这更进一步增加了\IXalt{延迟}{latency}。
+当然，地理距离也会增加延迟，
+光在光纤中绕地球一圈的光速延迟约为195\emph{毫秒}，
+即超过4亿个时钟周期，
+如\cref{tab:cpu:CPU 0 View of Synchronization Mechanisms on 12-CPU Intel Core i7-8750H CPU @ 2.20GHz}的``全局通信''行所示。
 
 I/O operations are even more expensive.
 As shown in the ``Comms Fabric'' row,
@@ -580,44 +1029,84 @@ cycles, as shown in the ``Global Comms'' row of
 %     page 6/76 'Leading Interconnect, Leading Performance'
 % Needs updating...
 
-\QuickQuiz{
-	These numbers are insanely large!
+\QuickQuiz{这些数字大得离谱！
+	我怎么可能理解它们？
+
+These numbers are insanely large!
 	How can I possibly get my head around them?
-}\QuickQuizAnswer{
-	Get a roll of toilet paper.
+}\QuickQuizAnswer{拿一卷卫生纸。
+	在美国，每卷通常有大约350--500张。
+	撕下一张代表一个时钟周期，放到一边。
+	现在展开剩下的纸卷。
+
+Get a roll of toilet paper.
 	In the USA, each roll will normally have somewhere around
 	350--500 sheets.
 	Tear off one sheet to represent a single clock cycle, setting it aside.
 	Now unroll the rest of the roll.
 
-	The resulting pile of toilet paper will likely represent a single
+展开的那堆卫生纸大致代表一次\IXacr{cas} 缓存未命中。
+
+The resulting pile of toilet paper will likely represent a single
 	\IXacr{cas} cache miss.
 
-	For the more-expensive inter-system communications latencies,
+对于更昂贵的系统间通信延迟，
+	用几卷（或几箱）卫生纸来代表通信延迟。
+
+For the more-expensive inter-system communications latencies,
 	use several rolls (or multiple cases) of toilet paper to represent
 	the communications latency.
 
-	Important safety tip:
+重要安全提示：
+	在挪用卫生纸时，务必考虑到与你同住的人的需求，
+	特别是在2020年或类似的时期，
+	那时商店货架上的卫生纸和很多其他东西都被抢购一空。
+
+Important safety tip:
 	Make sure to account for the needs of those you live with when
 	appropriating toilet paper, especially
 	in 2020 or during a similar time when store shelves are free of
 	toilet paper and much else besides.
 
-	Furthermore, for those working on kernel code, a CPU disabling
+此外，对于从事内核代码工作的人来说，
+	CPU在缓存未命中期间禁用中断，
+	类似于你在展开一卷卫生纸时屏住呼吸。
+	\emph{你}能在屏住呼吸的同时展开多少卷卫生纸？
+	你可能需要避免在那么多次缓存未命中期间禁用中断。\footnote{
+		感谢Matthew Wilcox提出这个屏住呼吸的类比。\\
+Kudos to Matthew Wilcox for this holding-breath analogy.}
+
+Furthermore, for those working on kernel code, a CPU disabling
 	interrupts across a cache miss is analogous to you holding your
 	breath while unrolling a roll of toilet paper.
 	How many rolls of toilet paper can \emph{you} unroll while holding
 	your breath?
 	You might wish to avoid disabling interrupts across that many
-	cache misses.\footnote{
-		Kudos to Matthew Wilcox for this holding-breath analogy.}
+	cache misses.
 }\QuickQuizEnd
 
-\subsection{Hardware Optimizations}
+\subsection{硬件优化}
 \label{sec:cpu:Hardware Optimizations}
+
+自然会问硬件在这方面提供了什么帮助，答案是``相当多！''
 
 It is only natural to ask how the hardware is helping, and the answer
 is ``Quite a bit!''
+
+一种硬件优化是大容量cache line。
+这可以提供显著的性能提升，特别是当软件顺序访问内存时。
+例如，给定64字节的cache line和软件访问64位变量，
+第一次访问由于光速延迟（如果不是其他原因的话）仍然会很慢，
+但剩余的七次可以非常快。
+然而，这种优化有一个阴暗面，即\IXalt{伪共享}{false sharing}，
+当同一cache line中的不同变量被不同的CPU更新时就会发生，
+导致高缓存未命中率。\footnote{
+	这种情况有时被称为``缓存抖动（cache thrashing）''
+	或``cache line 弹跳（cacheline bouncing）''。\\
+This situation is sometimes referred to as ``cache thrashing''
+	or ``cacheline bouncing''.}
+软件可以使用许多编译器中提供的对齐指令来避免伪共享，
+添加这样的指令是调优并行软件的常见步骤。
 
 One hardware optimization is large cachelines.
 This can provide a big performance boost, especially when software is
@@ -627,12 +1116,18 @@ variables, the first access will still be slow due to speed-of-light
 delays (if nothing else), but the remaining seven can be quite fast.
 However, this optimization has a dark side, namely \IX{false sharing},
 which happens when different variables in the same cacheline are
-being updated by different CPUs, resulting in a high cache-miss rate.\footnote{
-	This situation is sometimes referred to as ``cache thrashing''
-	or ``cacheline bouncing''.}
+being updated by different CPUs, resulting in a high cache-miss rate.
 Software can use the alignment directives available in many compilers
 to avoid false sharing, and adding such directives is a common step
 in tuning parallel software.
+
+第二种相关的硬件优化是缓存预取，
+硬件对连续访问做出反应，预取后续的cache line，
+从而避免这些后续cache line的光速延迟。
+当然，硬件必须使用简单的启发式方法来确定何时预取，
+而这些启发式方法可能被许多应用程序复杂的数据访问模式所欺骗。
+幸运的是，一些CPU系列为此提供了特殊的预取指令。
+不幸的是，这些指令在一般情况下的有效性仍然存在争议。
 
 A second related hardware optimization is cache prefetching, in which
 the hardware reacts to consecutive accesses by prefetching subsequent
@@ -646,12 +1141,29 @@ prefetch instructions.
 Unfortunately, the effectiveness of these instructions in the general
 case is the subject of some dispute.
 
+第三种硬件优化是store buffer，
+它允许一串store指令快速执行，
+即使这些store指向非连续地址且所需的cache line
+都不在CPU的缓存中。
+这种优化的阴暗面是内存乱序，
+详见\cref{chp:Advanced Synchronization: Memory Ordering}。
+
 A third hardware optimization is the store buffer, which allows a string
 of store instructions to execute quickly even when the stores are to
 non-consecutive addresses and when none of the needed cachelines are
 present in the CPU's cache.
 The dark side of this optimization is memory misordering, for which see
 \cref{chp:Advanced Synchronization: Memory Ordering}.
+
+第四种硬件优化是推测执行，
+它可以让硬件充分利用store buffer而不导致内存乱序。
+这种优化的阴暗面可能是能源效率低下和
+当推测执行出错需要回滚重试时性能降低。
+更糟糕的是，Spectre和Meltdown~\cite{JannHorn2018MeltdownSpectre}
+的出现表明，硬件推测还可能使侧信道攻击成为可能，
+这些攻击能击败内存保护硬件，
+使无特权进程读取它们不应访问的内存。
+显然，推测执行与云计算的结合需要相当多的改进！
 
 A fourth hardware optimization is speculative execution, which can
 allow the hardware to make good use of the store buffers without
@@ -667,6 +1179,14 @@ processes to read memory that they should not have access to.
 It is clear that the combination of speculative execution and cloud
 computing needs more than a bit of rework!
 
+有人可能会争辩说，如果人们能合理行事，
+侧信道攻击的缓解措施就不是必需的。
+然而，远程可访问的计算机系统确实经常受到
+有组织犯罪和国家行为体的攻击，
+更不用说无聊的青少年了。
+有句老话说``少数人就能搞砸所有人的事''，
+但现实是远程可访问的计算机系统必须被积极地防御攻击。
+
 One could argue that if people would act reasonably, mitigations for
 side-channel attacks would not be necessary.
 However, remotely accessible computer systems really are often under
@@ -676,12 +1196,23 @@ There is an old saying ``It only takes a few to spoil things for
 everyone'', but the reality is that remotely accessible computer systems
 must be actively defended from attack.
 
+第五种硬件优化是大容量缓存，
+允许单个CPU在更大的数据集上操作而不产生昂贵的缓存未命中。
+虽然大容量缓存可能会降低\IXalth{能效}{energy}{efficiency}和
+\IXalth{缓存未命中延迟}{cache-miss}{latency}，
+但生产微处理器上不断增长的缓存大小证明了这种优化的强大。
+
 A fifth hardware optimization is large caches, allowing individual
 CPUs to operate on larger datasets without incurring expensive cache
 misses.
 Although large caches can degrade both \IXh{energy}{efficiency} and
 \IXh{cache-miss} {latency}, the ever-growing cache sizes on production
 microprocessors attests to the power of this optimization.
+
+最后一种硬件优化是读多写少的复制，
+其中被频繁读取但很少更新的数据存在于所有CPU的缓存中。
+这种优化允许极其高效地访问读多写少的数据，
+是\cref{chp:Deferred Processing}的主题。
 
 A final hardware optimization is read-mostly replication, in which
 data that is frequently read but rarely updated is present in all
@@ -693,10 +1224,18 @@ exceedingly efficiently, and is the subject of
 \begin{figure}
 \centering
 \resizebox{3in}{!}{\includegraphics{cartoons/Data-chasing-light-wave}}
-\caption{Hardware and Software:
-				On Same Side}
+\caption{硬件与软件：并肩作战}
 \ContributedBy{fig:cpu:Hardware and Software: On Same Side}{Melissa Broussard}
 \end{figure}
+
+简而言之，硬件工程师和软件工程师其实都在同一个战壕里战斗，
+让计算机在物理定律允许的范围内跑得更快，
+如\cref{fig:cpu:Hardware and Software: On Same Side}
+中异想天开地描绘的那样，其中我们的数据流正竭尽全力超越光速，
+还受到非零原子大小的进一步阻碍。
+下一节将讨论硬件工程师可能（也可能无法）做的一些额外事项，
+这取决于近期研究转化为实践的程度。
+软件对这一崇高目标的贡献将在本书其余章节中概述。
 
 In short, hardware and software engineers are really on the same side,
 with both trying to make computers go fast despite the best efforts of

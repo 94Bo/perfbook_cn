@@ -2,13 +2,29 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\QuickQuizChapter{chp:Data Ownership}{Data Ownership}{qqzowned}
+\QuickQuizChapter{chp:Data Ownership}{数据所有权（data ownership）}{qqzowned}
 %
-\Epigraph{It is mine, I tell you.
+\Epigraph{那是我的，我告诉你。
+	  我自己的。
+	  我的宝贝。
+	  是的，我的宝贝。\\
+It is mine, I tell you.
 	  My own.
 	  My precious.
-	  Yes, my precious.}
-	 {Gollum in \emph{The Fellowship of the Ring}, J.R.R.~Tolkien}
+	  Yes, my precious.}{Gollum，出自\emph{《魔戒：护戒使者》}，J.R.R.~Tolkien\\
+Gollum in \emph{The Fellowship of the Ring}, J.R.R.~Tolkien}
+
+避免加锁（locking）带来的同步开销的最简单方法之一，是在各个线程（thread）之间
+（或者对于内核来说，各个CPU之间）分配数据，
+以便让每一份数据仅由一个线程访问和修改。
+有趣的是，数据所有权涵盖了三大并行设计技术中的每一种：
+它在各个线程（或CPU，视情况而定）之间进行分区，
+它将所有本地操作进行批处理，
+而它对同步操作的消除则是弱化策略的逻辑极端。
+因此，数据所有权被大量使用就不足为奇了：
+甚至新手凭借本能也会如此使用。
+由于这个模式被大量使用，本章不会引入任何新的示例，
+而是重复利用之前章节中的例子。
 
 One of the simplest ways to avoid the synchronization overhead that
 comes with locking is to parcel the data out among the threads (or,
@@ -26,15 +42,34 @@ Even novices use it almost instinctively.
 In fact, it is so heavily used that this chapter will not introduce any
 new examples, but will instead refer back to those of previous chapters.
 
-\QuickQuiz{
-	What form of data ownership is extremely difficult
+\QuickQuiz{在使用C或C++创建共享内存（shared-memory）并行程序
+	（例如使用pthreads）时，哪种形式的数据所有权
+	极其难以避免？
+
+What form of data ownership is extremely difficult
 	to avoid when creating shared-memory parallel programs
 	(for example, using pthreads) in C or C++?
-}\QuickQuizAnswer{
-	Use of auto variables in functions.
+}\QuickQuizAnswer{函数中auto变量的使用。
+	默认情况下，这些变量是执行当前函数的线程的私有变量。
+
+Use of auto variables in functions.
 	By default, these are private to the thread executing the
 	current function.
 }\QuickQuizEnd
+
+数据所有权的方法有很多。
+\Cref{sec:owned:Multiple Processes}介绍了数据所有权的极端情况，
+即每个线程拥有自己的私有地址空间。
+\Cref{sec:owned:Partial Data Ownership and pthreads}介绍了
+另一方向的极端，即数据完全共享，但不同的线程拥有对数据的不同访问权限。
+\Cref{sec:owned:Function Shipping}描述了功能转移（function shipping），
+这是一种允许其他线程间接访问特定线程所拥有数据的方法。
+\Cref{sec:owned:Designated Thread}描述了如何为指定线程
+分配特定功能及其相关数据的所有权。
+\Cref{sec:owned:Privatization}讨论了如何通过将共享数据的算法
+转换为使用数据所有权来提升性能。
+最后，\cref{sec:owned:Other Uses of Data Ownership}列举了
+几个将数据所有权视为头等公民的软件环境。
 
 There are a number of approaches to data ownership.
 \Cref{sec:owned:Multiple Processes} presents the logical extreme
@@ -54,10 +89,15 @@ Finally, \cref{sec:owned:Other Uses of Data Ownership} lists
 a few software environments that feature data ownership as a
 first-class citizen.
 
-\section{Multiple Processes}
+\section{多进程}
 \label{sec:owned:Multiple Processes}
 %
-\epigraph{A man's home is his castle}{Ancient Laws of England}
+\epigraph{一个人的家就是他的城堡\\
+A man's home is his castle}{英格兰古法\\
+Ancient Laws of England}
+
+\Cref{sec:toolsoftrade:Scripting Languages}
+介绍了以下示例：
 
 \Cref{sec:toolsoftrade:Scripting Languages}
 introduced the following example:
@@ -70,6 +110,13 @@ cat compute_it.1.out
 cat compute_it.2.out
 \end{VerbatimN}
 
+此示例并行运行两个\co{compute_it}程序实例，
+因为进程之间不共享内存。
+因此，进程中的数据都由该进程拥有，
+上面例子中几乎全部数据都归一个进程所有。
+这种方法几乎完全消除了同步开销。
+这种极度简单和最佳性能的组合显然是相当有吸引力的。
+
 This example runs two instances of the \co{compute_it} program in
 parallel, as separate processes that do not share memory.
 Therefore, all data in a given process is owned by that process,
@@ -79,63 +126,124 @@ The resulting combination of extreme simplicity and optimal performance
 is obviously quite attractive.
 
 \QuickQuizSeries{%
-\QuickQuizB{
-	What synchronization remains in the example shown in
+\QuickQuizB{在\cref{sec:owned:Multiple Processes}所示的示例中
+	还残留着什么同步？
+
+What synchronization remains in the example shown in
 	\cref{sec:owned:Multiple Processes}?
-}\QuickQuizAnswerB{
-	The creation of the threads via the \co{sh} \co{&} operator
+}\QuickQuizAnswerB{通过\co{sh}的\co{&}操作符创建线程，
+	以及通过\co{sh}的\co{wait}命令汇合线程。
+
+The creation of the threads via the \co{sh} \co{&} operator
 	and the joining of thread via the \co{sh} \co{wait}
 	command.
 
-	Of course, if the processes explicitly share memory, for
+当然，如果进程显式地共享内存，
+	例如使用\co{shmget()}或\co{mmap()}系统调用，
+	那么在访问或更新共享内存时很可能需要显式的同步。
+	进程还可以使用以下任何进程间通信机制进行同步：
+
+Of course, if the processes explicitly share memory, for
 	example, using the \co{shmget()} or \co{mmap()} system
 	calls, explicit synchronization might well be needed when
 	acccessing or updating the shared memory.
 	The processes might also synchronize using any of the following
 	interprocess communications mechanisms:
-	\begin{enumerate}
-	\item	System V semaphores.
-	\item	System V message queues.
-	\item	UNIX-domain sockets.
-	\item	Networking protocols, including TCP/IP, UDP, and a whole
+\begin{enumerate}
+	\item
+System V信号量。
+
+System V semaphores.
+\item
+System V消息队列。
+
+System V message queues.
+\item
+UNIX域套接字。
+
+UNIX-domain sockets.
+\item
+网络协议，包括TCP/IP、UDP以及大量其他协议。
+
+Networking protocols, including TCP/IP, UDP, and a whole
 		host of others.
-	\item	File locking.
-	\item	Use of the \co{open()} system call with the
+\item
+文件锁定。
+
+File locking.
+\item
+使用带有\co{O_CREAT}和\co{O_EXCL}标志的
+		\co{open()}系统调用。
+
+Use of the \co{open()} system call with the
 		\co{O_CREAT} and \co{O_EXCL} flags.
-	\item	Use of the \co{rename()} system call.
-	\end{enumerate}
-	A complete list of possible synchronization mechanisms is left
+\item
+使用\co{rename()}系统调用。
+
+Use of the \co{rename()} system call.
+\end{enumerate}
+完整列出所有可能的同步机制留作读者的练习，
+	在此提醒读者这将是一个极其冗长的列表。
+	数量惊人的看似普通的系统调用都可以被用作同步机制。
+
+A complete list of possible synchronization mechanisms is left
 	as an exercise to the reader, who is warned that it will be
 	an extremely long list.
 	A surprising number of unassuming system calls can be pressed
 	into service as synchronization mechanisms.
 }\QuickQuizEndB
 %
-\QuickQuizE{
-	Is there any shared data in the example shown in
-	\cref{sec:owned:Multiple Processes}?
-}\QuickQuizAnswerE{
-	That is a philosophical question.
+\QuickQuizE{在\cref{sec:owned:Multiple Processes}所示的示例中
+	存在共享数据吗？
 
-	Those wishing the answer ``no'' might argue that processes by
+Is there any shared data in the example shown in
+	\cref{sec:owned:Multiple Processes}?
+}\QuickQuizAnswerE{这是一个哲学问题。
+
+That is a philosophical question.
+
+希望答案是"否"的人可能会争辩说，
+	按照定义，进程不共享内存。
+
+Those wishing the answer ``no'' might argue that processes by
 	definition do not share memory.
 
-	Those wishing to answer ``yes'' might list a large number of
+希望回答"是"的人可能会列出大量不需要共享内存的同步机制，
+	指出内核会有一些共享状态，
+	甚至可能会争辩说进程ID（PID）的分配构成了共享数据。
+
+Those wishing to answer ``yes'' might list a large number of
 	synchronization mechanisms that do not require shared memory,
 	note that the kernel will have some shared state, and perhaps
 	even argue that the assignment of process IDs (PIDs) constitute
 	shared data.
 
-	Such arguments are excellent intellectual exercise, and are
+这样的争论是很好的智力锻炼，
+	也是展示聪明才智和在无助的同学或同事面前得分的好方法，
+	但基本上只是一种避免做任何有用事情的方式。
+
+Such arguments are excellent intellectual exercise, and are
 	also a wonderful way of feeling intelligent and scoring points
 	against hapless classmates or colleagues, but are mostly a way
 	of avoiding getting anything useful done.
 }\QuickQuizEndE
 }
 
+这种模式既可以用C语言实现，也可以用\co{sh}实现，如
+\cref{lst:toolsoftrade:Using the fork() Primitive,%
+lst:toolsoftrade:Using the wait() Primitive}所示。
+
 This same pattern can be written in C as well as in \co{sh}, as illustrated by
 \cref{lst:toolsoftrade:Using the fork() Primitive,%
 lst:toolsoftrade:Using the wait() Primitive}.
+
+值得再次强调的是，这些简单的并行形式绝不是投机取巧或逃避责任，
+而是使代码运行更快的简单而优雅的方法。
+它速度快、可扩展性好、容易编程、容易维护，而且能完成任务。
+此外，采用这种方法（在适用的情况下）可以让开发者有更多的时间
+专注于其他事情，无论这些事情是对\co{compute_it}应用复杂的
+单线程优化，还是对这种方法不适用的代码部分应用复杂的并行编程模式。
+有什么理由不喜欢呢？
 
 It bears repeating that these trivial forms of parallelism are not in
 any way cheating or ducking responsibility, but are rather simple and
@@ -149,14 +257,23 @@ on the one hand, or applying sophisticated parallel-programming patterns
 to portions of the code where this approach is inapplicable.
 What is not to like?
 
+\Cref{sec:owned:Partial Data Ownership and pthreads}将讨论在
+共享内存并行程序中使用数据所有权。
+
 The next section discusses the use of data ownership in shared-memory
 parallel programs.
 
-\section{Partial Data Ownership and pthreads}
+\section{部分数据所有权与pthreads}
 \label{sec:owned:Partial Data Ownership and pthreads}
 %
-\epigraph{Give thy mind more to what thou hast than to what thou hast not.}
-	 {Marcus Aurelius Antoninus}
+\epigraph{与其关注你没有的，不如多关注你已拥有的。\\
+Give thy mind more to what thou hast than to what thou hast not.}{Marcus Aurelius Antoninus}
+
+并发计数（见\cref{chp:Counting}）大量使用了数据所有权，
+但做了一点改变。
+不允许线程修改其他线程拥有的数据，
+但允许线程读取这些数据。
+总之，共享内存的使用允许更细粒度的所有权和访问权限概念。
 
 Concurrent counting (see \cref{chp:Counting}) uses data ownership heavily,
 but adds a twist.
@@ -164,6 +281,15 @@ Threads are not allowed to modify data owned by other threads,
 but they are permitted to read it.
 In short, the use of shared memory allows more nuanced notions
 of ownership and access rights.
+
+例如，考虑
+\cref{lst:count:Per-Thread Statistical Counters}（位于
+\cpageref{lst:count:Per-Thread Statistical Counters}）
+中所示的每线程统计计数器（per-thread statistical counter）实现。
+其中\co{inc_count()}只更新相应线程实例的
+\co{counter}，
+而\co{read_count()}访问但不修改所有
+线程的\co{counter}实例。
 
 For example, consider the per-thread statistical counter implementation
 shown in
@@ -174,12 +300,21 @@ instance of \co{counter},
 while \co{read_count()} accesses, but does not modify, all
 threads' instances of \co{counter}.
 
-\QuickQuiz{
-	Does it ever make sense to have partial data ownership where
+\QuickQuiz{是否有这样的部分数据所有权场景：
+	每个线程只读取自己的每线程变量实例，
+	但写入其他线程的实例？
+
+Does it ever make sense to have partial data ownership where
 	each thread reads only its own instance of a per-thread variable,
 	but writes to other threads' instances?
-}\QuickQuizAnswer{
-	Amazingly enough, yes.
+}\QuickQuizAnswer{令人惊讶的是，确实有。
+	一个例子是简单的消息传递系统，其中线程将消息发送到
+	其他线程的邮箱中，每个线程负责在其发送的消息
+	被处理后将其删除。
+	实现这样一个算法留作读者的练习，
+	识别具有类似所有权模式的其他算法也是如此。
+
+Amazingly enough, yes.
 	One example is a simple message-passing system where threads post
 	messages to other threads' mailboxes, and where each thread
 	is responsible for removing any message it sent once that message
@@ -188,6 +323,16 @@ threads' instances of \co{counter}.
 	the reader, as is identifying other algorithms with similar
 	ownership patterns.
 }\QuickQuizEnd
+
+部分数据所有权在Linux内核中也很常见。
+例如，某个CPU可能只有在禁用中断的情况下才被允许读取自己的
+一组per-CPU变量，另一个CPU只有在持有相应的per-CPU锁时
+才被允许读取第一个CPU的同一组per-CPU变量。
+然后，该CPU在同时禁用中断并持有其per-CPU锁的情况下，
+才被允许更新这组自己的per-CPU变量。
+这种安排可以被看作一种读写锁（reader-writer lock），它允许每个CPU
+以非常低的开销访问自己的一组per-CPU变量。
+这个主题有很多变体。
 
 Partial data ownership is also common within the Linux kernel.
 For example, a given CPU might be permitted to read a given set of its
@@ -201,6 +346,12 @@ This arrangement can be thought of as a reader-writer lock that allows
 each CPU very low-overhead access to its own set of per-CPU variables.
 There are a great many variations on this theme.
 
+纯粹的数据所有权也既常见又有用，
+例如在\cref{sec:SMPdesign:Resource Allocator Caches}
+（从\cpageref{sec:SMPdesign:Resource Allocator Caches}开始）
+中讨论的每线程内存分配器缓存。
+在这个算法中，每个线程的缓存完全归该线程所有。
+
 For its own part, pure data ownership is also both common and useful,
 for example, the per-thread memory-allocator caches discussed in
 \cref{sec:SMPdesign:Resource Allocator Caches}
@@ -209,18 +360,34 @@ starting on
 In this algorithm, each thread's cache is completely private to that
 thread.
 
-\section{Function Shipping}
+\section{功能转移}
 \label{sec:owned:Function Shipping}
 %
-\epigraph{If the mountain will not come to Muhammad, then Muhammad must
-	  go to the mountain.}
-	 {\emph{Essays}, Francis Bacon}
+\epigraph{如果山不向穆罕默德走来，那么穆罕默德就必须走向山。\\
+If the mountain will not come to Muhammad, then Muhammad must
+	  go to the mountain.}{\emph{《随笔集》}，Francis Bacon\\
+\emph{Essays}, Francis Bacon}
+
+上一节描述了一种数据所有权的弱形式，其中线程需要更改
+其他线程的数据。
+这可以认为是将数据带给需要它的函数。
+另一种方法是将函数发送给数据。
 
 The previous section described a weak form of data ownership where
 threads reached out to other threads' data.
 This can be thought of as bringing the data to the functions that
 need it.
 An alternative approach is to send the functions to the data.
+
+这种方法的示例见
+\cref{sec:count:Signal-Theft Limit Counter Design}
+（从\cpageref{sec:count:Signal-Theft Limit Counter Design}开始），
+特别是
+\cref{lst:count:Signal-Theft Limit Counter Value-Migration Functions}
+（位于
+\cpageref{lst:count:Signal-Theft Limit Counter Value-Migration Functions}）
+中的\co{flush_local_count_sig()}和
+\co{flush_local_count()}函数。
 
 Such an approach is illustrated in
 \cref{sec:count:Signal-Theft Limit Counter Design}
@@ -231,6 +398,17 @@ in particular the \co{flush_local_count_sig()} and
 \cref{lst:count:Signal-Theft Limit Counter Value-Migration Functions}
 on
 \cpageref{lst:count:Signal-Theft Limit Counter Value-Migration Functions}.
+
+\co{flush_local_count_sig()}函数是一个信号处理函数，
+这里作为被转移的函数。
+\co{flush_local_count()}中的\co{pthread_kill()}函数
+发送信号——送出函数——然后等待被转移的函数执行完毕。
+这个被转移的函数因为要与并发执行的\co{add_count()}
+或\co{sub_count()}函数交互，增加了一些复杂度（见
+\cref{lst:count:Signal-Theft Limit Counter Add Function}，
+位于\cpageref{lst:count:Signal-Theft Limit Counter Add Function}，
+以及\cref{lst:count:Signal-Theft Limit Counter Subtract Function}，
+位于\cpageref{lst:count:Signal-Theft Limit Counter Subtract Function}）。
 
 The \co{flush_local_count_sig()} function is a signal handler that
 acts as the shipped function.
@@ -247,31 +425,57 @@ on
 on
 \cpageref{lst:count:Signal-Theft Limit Counter Subtract Function}).
 
-\QuickQuiz{
-	What mechanisms other than POSIX signals may be used for function
+\QuickQuiz{除了POSIX信号之外，还有哪些机制可以用于功能转移？
+
+What mechanisms other than POSIX signals may be used for function
 	shipping?
-}\QuickQuizAnswer{
-	There is a very large number of such mechanisms, including:
-	\begin{enumerate}
-	\item	System V message queues.
-	\item	Shared-memory dequeue (see
+}\QuickQuizAnswer{此类机制数量非常庞大，包括：
+
+There is a very large number of such mechanisms, including:
+\begin{enumerate}
+	\item
+System V消息队列。
+
+System V message queues.
+\item
+共享内存双端队列（见
+		\cref{sec:SMPdesign:Double-Ended Queue}）。
+
+Shared-memory dequeue (see
 		\cref{sec:SMPdesign:Double-Ended Queue}).
-	\item	Shared-memory mailboxes.
-	\item	UNIX-domain sockets.
-	\item	TCP/IP or UDP, possibly augmented by any number of
+\item
+共享内存邮箱。
+
+Shared-memory mailboxes.
+\item
+UNIX域套接字。
+
+UNIX-domain sockets.
+\item
+TCP/IP或UDP，可能辅以任何数量的高级协议，
+		包括RPC、HTTP、XML、SOAP等等。
+
+TCP/IP or UDP, possibly augmented by any number of
 		higher-level protocols, including RPC, HTTP,
 		XML, SOAP, and so on.
-	\end{enumerate}
-	Compilation of a complete list is left as an exercise to
+\end{enumerate}
+编制完整列表留给足够专注的读者作为练习，
+	同时提醒他们将会非常冗长。
+
+Compilation of a complete list is left as an exercise to
 	sufficiently single-minded readers, who are warned that the
 	list will be extremely long.
 }\QuickQuizEnd
 
-\section{Designated Thread}
+\section{指定线程}
 \label{sec:owned:Designated Thread}
 %
-\epigraph{Let a man practice the profession which he best knows.}
-	 {Cicero}
+\epigraph{让一个人从事他最擅长的职业。\\
+Let a man practice the profession which he best knows.}{Cicero}
+
+前面几节描述了允许每个线程保留自己的数据副本或部分数据副本的方法。
+相比之下，本节描述了一种分解功能的方法，
+其中特定的指定线程拥有完成其工作所需数据的权限。
 
 The earlier sections describe ways of allowing each thread to keep its
 own copy or its own portion of the data.
@@ -279,6 +483,15 @@ In contrast, this section describes a functional-decomposition approach,
 where a special designated thread owns the rights to the data
 that is required to do its job.
 \begin{fcvref}[ln:count:count_stat_eventual:whole:eventual]
+\cref{sec:count:Eventually Consistent Implementation}中描述的
+最终一致性计数器实现提供了一个例子。
+该实现有一个运行\co{eventual()}函数的指定线程，
+如\cref{lst:count:Array-Based Per-Thread Eventually Consistent Counters}
+的\clnrefrange{b}{e}所示。
+这个\co{eventual()}线程周期性地将每线程计数值
+拉入全局计数器，从而如其名称所示，
+最终将全局计数器收敛于实际值。
+
 The eventually consistent counter implementation described in
 \cref{sec:count:Eventually Consistent Implementation} provides an example.
 This implementation has a designated thread that runs the
@@ -289,43 +502,68 @@ into the global counter, so that accesses to the global counter will,
 as the name says, eventually converge on the actual value.
 \end{fcvref}
 
-\QuickQuiz{
-	\begin{fcvref}[ln:count:count_stat_eventual:whole:eventual]
-	But none of the data in the \co{eventual()} function shown on
+\QuickQuiz{\begin{fcvref}[ln:count:count_stat_eventual:whole:eventual]
+但是\cref{lst:count:Array-Based Per-Thread Eventually Consistent Counters}
+	的\clnrefrange{b}{e}所示的\co{eventual()}函数中的数据
+	实际上都不归\co{eventual()}线程所有！
+	这到底算什么数据所有权？？？
+
+But none of the data in the \co{eventual()} function shown on
 	\clnrefrange{b}{e} of
 	\cref{lst:count:Array-Based Per-Thread Eventually Consistent Counters}
 	is actually owned by the \co{eventual()} thread!
 	In just what way is this data ownership???
-	\end{fcvref}
-}\QuickQuizAnswer{
-	\begin{fcvref}[ln:count:count_stat_eventual:whole]
-	The key phrase is ``owns the rights to the data''.
+\end{fcvref}
+}\QuickQuizAnswer{\begin{fcvref}[ln:count:count_stat_eventual:whole]
+关键短语是"拥有对数据的权限"。
+	在这种情况下，所讨论的权限是访问在该列表
+	\clnref{per_thr_cnt}定义的每线程\co{counter}变量的权限。
+	这种情况类似于
+	\cref{sec:owned:Partial Data Ownership and pthreads}中描述的情况。
+
+The key phrase is ``owns the rights to the data''.
 	In this case, the rights in question are the rights to access
 	the per-thread \co{counter} variable defined on \clnref{per_thr_cnt}
 	of the listing.
 	This situation is similar to that described in
 	\cref{sec:owned:Partial Data Ownership and pthreads}.
 
-	However, there really is data that is owned by the \co{eventual()}
+然而，确实有归\co{eventual()}线程所有的数据，
+	即在该列表\clnref{t,sum}定义的\co{t}和\co{sum}变量。
+
+However, there really is data that is owned by the \co{eventual()}
 	thread, namely the \co{t} and \co{sum} variables defined on
 	\clnref{t,sum} of the listing.
 
-	For other examples of designated threads, look at the kernel
+有关指定线程的其他示例，请查看Linux内核中的内核线程，
+	例如由\co{kthread_create()}和\co{kthread_run()}创建的那些。
+
+For other examples of designated threads, look at the kernel
 	threads in the Linux kernel, for example, those created by
 	\co{kthread_create()} and \co{kthread_run()}.
-	\end{fcvref}
+\end{fcvref}
 }\QuickQuizEnd
 
-\section{Privatization}
+\section{私有化}
 \label{sec:owned:Privatization}
 %
-\epigraph{There is, of course, a difference between what a man seizes
-	  and what he really possesses.}
-	 {Pearl S.~Buck}
+\epigraph{当然，一个人所夺取的和他真正拥有的之间是有区别的。\\
+There is, of course, a difference between what a man seizes
+	  and what he really possesses.}{Pearl S.~Buck}
+
+对于共享内存并行程序，一种提升性能和可扩展性的方法是
+将共享数据转换为由特定线程拥有的私有数据。
 
 One way of improving the performance and scalability of a shared-memory
 parallel program is to transform it so as to convert shared data to
 private data that is owned by a particular thread.
+
+一个很好的例子见于\cref{sec:SMPdesign:Dining Philosophers Problem}
+中一道快速测验的答案，
+该答案使用私有化解决哲学家就餐问题，
+这种方法具有比标准教科书解法更好的性能和可扩展性。
+原来的问题是五位哲学家围坐在桌旁，
+每对相邻哲学家之间有一把叉子，至多允许两位哲学家同时进餐。
 
 An excellent example of this is shown in the answer to one of the
 Quick Quizzes in
@@ -337,10 +575,27 @@ The original problem has five philosophers sitting around the table
 with one fork between each adjacent pair of philosophers, which permits
 at most two philosophers to eat concurrently.
 
+我们可以通过提供额外的五把叉子来简单地私有化这个问题，
+这样每位哲学家都有自己的私人叉子。
+这允许所有五位哲学家同时进餐，
+也大大减少了传播某些类型疾病的机会。
+
 We can trivially privatize this problem by providing an additional five
 forks, so that each philosopher has his or her own private pair of forks.
 This allows all five philosophers to eat concurrently, and also offers
 a considerable reduction in the spread of certain types of disease.
+
+在其他情况下，私有化会带来开销。
+例如，考虑
+\cref{lst:count:Simple Limit Counter Add; Subtract; and Read}（位于
+\cpageref{lst:count:Simple Limit Counter Add; Subtract; and Read}）
+中所示的简单限值计数器（limit counter）。
+在这个算法的例子中，线程可以读取彼此的数据，
+但只允许更新自己的数据。
+我们快速回顾一遍算法，唯一的跨线程访问只在
+\co{read_count()}的求和循环中。
+如果去除这个循环，这里将变成更高效的纯数据所有权模式，
+但代价是\co{read_count()}的结果不太准确。
 
 In other cases, privatization imposes costs.
 For example, consider the simple limit counter shown in
@@ -354,25 +609,45 @@ If this loop is eliminated, we move to the more-efficient pure
 data ownership, but at the cost of a less-accurate result
 from \co{read_count()}.
 
-\QuickQuiz{
-	Is it possible to obtain greater accuracy while still
+\QuickQuiz{是否可以在保持每线程数据完全私有的同时
+	获得更高的精度？
+
+Is it possible to obtain greater accuracy while still
 	maintaining full privacy of the per-thread data?
-}\QuickQuizAnswer{
-	Yes.
+}\QuickQuizAnswer{是的。
+	一种方法是让\co{read_count()}加上其自身每线程变量的值。
+	这保持了完全的所有权和性能，但精度只有轻微的提升，
+	特别是在线程数量非常大的系统上。
+
+Yes.
 	One approach is for \co{read_count()} to add the value
 	of its own per-thread variable.
 	This maintains full ownership and performance, but only
 	a slight improvement in accuracy, particularly on systems
 	with very large numbers of threads.
 
-	Another approach is for \co{read_count()} to use function
+另一种方法是让\co{read_count()}使用功能转移，
+	例如以每线程信号的形式。
+	这大大提高了精度，但\co{read_count()}的性能成本显著。
+
+Another approach is for \co{read_count()} to use function
 	shipping, for example, in the form of per-thread signals.
 	This greatly improves accuracy, but at a significant performance
 	cost for \co{read_count()}.
 
-	However, both of these methods have the advantage of eliminating
+然而，这两种方法都有一个优点，
+	即消除了更新计数器这一常见情况下的缓存抖动。
+
+However, both of these methods have the advantage of eliminating
 	cache thrashing for the common case of updating counters.
 }\QuickQuizEnd
+
+部分私有化也是可能的，有一些同步要求，
+但比完全共享的情况要少。
+\cref{sec:toolsoftrade:Avoiding Data Races}中探讨了
+一些部分私有化的可能性。
+\Cref{chp:Deferred Processing}将通过提供安全地将公共数据结构
+变为私有的方法，为数据所有权引入时间维度。
 
 Partial privatization is also possible, with some synchronization
 requirements, but less than in the fully shared case.
@@ -382,42 +657,90 @@ Some partial-privatization possibilities were explored in
 to data ownership by providing ways of safely taking public data
 structures private.
 
+总之，在并行程序员的工具箱中，私有化是一个强大的工具，
+但必须小心使用。
+就像其他每一个同步原语一样，它有可能带来复杂性，
+同时降低性能和可扩展性。
+
 In short, privatization is a powerful tool in the parallel programmer's
 toolbox, but it must nevertheless be used with care.
 Just like every other synchronization primitive, it has the potential
 to increase complexity while decreasing performance and scalability.
 
-\section{Other Uses of Data Ownership}
+\section{数据所有权的其他用途}
 \label{sec:owned:Other Uses of Data Ownership}
 %
-\epigraph{Everything comes to us that belongs to us if we create the
-	  capacity to receive it.}
-	 {Rabindranath Tagore}
+\epigraph{如果我们能创造接纳的能力，
+	  属于我们的一切都会来到我们身边。\\
+Everything comes to us that belongs to us if we create the
+	  capacity to receive it.}{Rabindranath Tagore}
+
+当数据可以被分割，使得很少或没有需要跨线程访问或更新的地方时，
+数据所有权效果最好。
+幸运的是，这种情况很常见，并且在各种并行编程环境中都存在。
 
 Data ownership works best when the data can be partitioned so that there
 is little or no need for cross thread access or update.
 Fortunately, this situation is reasonably common, and in a wide variety
 of parallel-programming environments.
 
+数据所有权的示例如下：
+
 Examples of data ownership include:
 
 \begin{enumerate}
-\item	All message-passing environments, such as MPI~\cite{MPIForum2008}
+\item
+所有消息传递环境，如MPI~\cite{MPIForum2008}
+	和BOINC~\cite{BOINC2008}。
+
+All message-passing environments, such as MPI~\cite{MPIForum2008}
 	and BOINC~\cite{BOINC2008}.
-\item	Map-reduce~\cite{MapReduce2008MIT}.
-\item	Client-server systems, including RPC, web services, and
+\item
+Map-reduce~\cite{MapReduce2008MIT}。
+
+Map-reduce~\cite{MapReduce2008MIT}.
+\item
+客户端-服务器系统，包括RPC、Web服务，
+	以及几乎所有带有后端数据库服务器的系统。
+
+Client-server systems, including RPC, web services, and
 	pretty much any system with a back-end database server.
-\item	Shared-nothing database systems.
-\item	Fork-join systems with separate per-process address spaces.
-\item	Process-based parallelism, such as the Erlang language.
-\item	Private variables, for example, C-language on-stack auto variables,
+\item
+无共享（shared-nothing）数据库系统。
+
+Shared-nothing database systems.
+\item
+具有独立每进程地址空间的Fork-join系统。
+
+Fork-join systems with separate per-process address spaces.
+\item
+基于进程的并行，例如Erlang语言。
+
+Process-based parallelism, such as the Erlang language.
+\item
+私有变量，例如在线程环境中的C语言栈上auto变量。
+
+Private variables, for example, C-language on-stack auto variables,
 	in threaded environments.
-\item	Many parallel linear-algebra algorithms, especially those
-	well-suited for GPGPUs.\footnote{
-		But note that a great many other classes of applications
+\item
+许多并行线性代数算法，尤其是那些非常适合GPGPU的算法。\footnote{
+		但请注意，大量其他类别的应用程序也已被移植到
+		GPGPU上~\cite{NormMatloff2017ParProcBook,AMD2020ROCm,NVidia2017GPGPU,NVidia2017GPGPU-university}。\\
+But note that a great many other classes of applications
 		have also been ported to
 		GPGPUs~\cite{NormMatloff2017ParProcBook,AMD2020ROCm,NVidia2017GPGPU,NVidia2017GPGPU-university}.}
-\item	Operating-system kernels adapted for networking, where each connection
+
+Many parallel linear-algebra algorithms, especially those
+	well-suited for GPGPUs.
+\item
+为网络应用而改造的操作系统内核，其中每个连接
+	（也称为\emph{流}~\cite{Shenker89,ZhangPhD,McKenney90}）
+	被分配给特定的线程。
+	这种方法的一个近期例子是IX操作系统~\cite{Belay:2016:IOS:3014162.2997641}。
+	IX确实有一些共享数据结构，它们使用将在
+	\cref{sec:defer:Read-Copy Update (RCU)}中描述的同步机制。
+
+Operating-system kernels adapted for networking, where each connection
 	(also called \emph{flow}~\cite{Shenker89,ZhangPhD,McKenney90})
 	is assigned to a specific thread.
 	One recent example of this approach is the IX operating
@@ -426,6 +749,13 @@ Examples of data ownership include:
 	mechanisms to be described in
 	\cref{sec:defer:Read-Copy Update (RCU)}.
 \end{enumerate}
+
+数据所有权也许是最不起眼的同步机制。
+当使用得当时，它能提供无与伦比的简洁性、性能和可扩展性。
+也许正是它的简洁性使它没有得到应有的尊重。
+希望对数据所有权的微妙之处和威力的认识，
+能够带来更多的尊重，更不用说那些由于复杂性的降低
+而带来的性能和可扩展性的提升。
 
 Data ownership is perhaps the most underappreciated synchronization
 mechanism in existence.

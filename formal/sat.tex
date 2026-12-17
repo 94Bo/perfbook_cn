@@ -2,10 +2,23 @@
 % mainfile: ../perfbook.tex
 % SPDX-License-Identifier: CC-BY-SA-3.0
 
-\section{SAT Solvers}
+\section{SAT 求解器}
 \label{sec:formal:SAT Solvers}
 %
-\epigraph{Live by the heuristic, die by the heuristic.}{Unknown}
+\epigraph{靠启发式而活，因启发式而死。\\
+Live by the heuristic, die by the heuristic.}{佚名\\
+Unknown}
+
+任何具有有界循环和递归的有限程序都可以被转换为一个逻辑表达式，
+该表达式可以用输入来表达程序的断言。
+给定这样的逻辑表达式，如果能知道是否存在某种输入组合会触发其中一个断言，
+那将非常有趣。
+如果输入被表示为布尔变量的组合，
+这就是所谓的 SAT，也称为可满足性问题。
+硬件验证广泛使用 SAT 求解器，这推动了巨大的进步。
+20世纪90年代初的世界级 SAT 求解器也许只能处理具有100个不同布尔变量的逻辑表达式，
+但到21世纪10年代初，能处理百万变量的 SAT 求解器已经
+随处可得~\cite{Kroening:2008:DPA:1391237}。
 
 Any finite program with bounded loops and recursion can be converted
 into a logic expression, which might express that program's assertions
@@ -25,9 +38,20 @@ available~\cite{Kroening:2008:DPA:1391237}.
 \begin{figure}
 \centering
 \resizebox{2in}{!}{\includegraphics{formal/cbmc}}
-\caption{\IXacr{cbmc} Processing Flow}
+\caption{\IXacr{cbmc} 处理流程}
 \label{fig:formal:CBMC Processing Flow}
 \end{figure}
+
+此外，SAT 求解器的前端程序可以自动将 C 代码翻译为逻辑表达式，
+同时考虑断言并为数组越界等错误条件生成断言。
+一个例子是 \IXacrl{cbmc}，即 \co{cbmc}，
+它作为许多 Linux 发行版的一部分提供。
+这个工具非常易于使用，只需 \co{cbmc test.c} 即可验证 \path{test.c}，
+其处理流程如\cref{fig:formal:CBMC Processing Flow}所示。
+这种易用性极其重要，因为它为将形式化验证纳入回归测试框架
+打开了大门。
+相比之下，那些需要非平凡地翻译到专用语言的传统工具
+只能用于设计时验证。
 
 In addition, front-end programs for SAT solvers can automatically translate
 C code into logic expressions, taking assertions into account and generating
@@ -42,6 +66,18 @@ to formal verification being incorporated into regression-testing
 frameworks.
 In contrast, the traditional tools that require non-trivial translation
 to a special-purpose language are confined to design-time verification.
+
+近年来，出现了能处理并行代码的 SAT 求解器。
+这些求解器通过将输入代码转换为静态单赋值（SSA）形式，
+然后生成所有允许的访问顺序来工作。
+这种方法看起来很有前景，但它在实践中的效果如何还有待观察。
+一个令人鼓舞的迹象是2016年将 \co{cbmc} 应用于 Linux 内核
+RCU 的工作~\cite{LihaoLiang2016VerifyTreeRCU,Liang:2018:VTB,LanceRoy2017CBMC-SRCU}。
+这项工作使用了 RCU 的最小配置，并使用少量线程验证了各种场景，
+但仍然成功地读入了 Linux 内核的 C 代码并产生了有用的结果。
+从 C 代码生成的逻辑表达式具有多达9000万个变量、4.5亿个子句，
+占用数十 GB 的内存，
+并且 SAT 求解器需要多达80小时的 CPU 时间才能产生正确的结果。
 
 More recently, SAT solvers have appeared that handle parallel code.
 These solvers operate by converting the input code into single static
@@ -58,6 +94,21 @@ variables, 450~million clauses, occupied tens of gigabytes of memory,
 and required up to 80~hours of CPU time for the SAT solver to produce
 the correct result.
 
+然而，一个 Linux 内核黑客对于声称其代码已被自动验证的说法
+可能有理由持怀疑态度，
+而且这样的黑客会发现，几十年来有许多人和他们一样
+持怀疑态度~\cite{DeMillo:1979:SPP:359104.359106}。
+表达这种怀疑的一种有效方式是提供据称已验证的代码的注入 bug 版本。
+如果形式化验证工具能找到所有注入的 bug，我们的黑客
+可能会对该工具的能力增加一些信心。
+当然，能找到黑客尚未察觉的有效 bug 的工具
+很可能会进一步增强这种信心。
+正因如此，存在一个包含20个分支变异集的 \co{git} 归档，
+每个分支都可能包含一个注入到 Linux 内核 RCU 中的
+bug~\cite{PaulEMcKenney2017VerificationChallenge6}。
+我们诚挚邀请任何拥有形式化验证工具的人
+在这组验证挑战上试用他们的工具。
+
 Nevertheless, a Linux-kernel hacker might be justified in feeling skeptical
 of a claim that his or her code had been automatically verified, and
 such hackers would find many fellow skeptics going back
@@ -73,6 +124,12 @@ of mutations, with each branch potentially containing a bug injected
 into Linux-kernel RCU~\cite{PaulEMcKenney2017VerificationChallenge6}.
 Anyone with a formal-verification tool is cordially invited to try that
 tool out on this set of verification challenges.
+
+目前，\co{cbmc} 能够找到一些注入的 bug，
+但它尚未能找到 RCU 维护者
+之前不知道的 bug。
+尽管如此，仍有理由期望 SAT 求解器有朝一日
+能有助于发现并行代码中的并发 bug。
 
 Currently, \co{cbmc} is able to find a number of injected bugs,
 however, it has not yet been able to locate a bug that RCU's
