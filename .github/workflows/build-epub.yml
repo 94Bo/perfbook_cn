@@ -1,0 +1,112 @@
+name: Build full-book EPUB
+
+# Build the complete book as an EPUB 3 file.  The workflow can be dispatched
+# on its own and is also called as a reusable workflow by build.yml, which
+# includes the EPUB in the rolling release.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build-epub:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install distribution packages
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            make zip unzip xz-utils gawk \
+            ghostscript librsvg2-bin librsvg2-common \
+            fig2dev graphviz poppler-utils \
+            latexml libimage-magick-perl imagemagick \
+            fonts-noto-cjk fonts-lmodern fonts-linuxlibertine fonts-texgyre \
+            fonts-dejavu-core fonts-liberation fonts-freefont-ttf
+
+      - name: Set up Java 21 for EPUBCheck
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install TinyTeX and TeX packages
+        run: |
+          wget -qO- "https://yihui.org/tinytex/install-bin-unix.sh" | sh
+          export PATH="$HOME/.TinyTeX/bin/x86_64-linux:$PATH"
+          echo "$HOME/.TinyTeX/bin/x86_64-linux" >> "$GITHUB_PATH"
+          for i in 1 2 3; do
+            tlmgr install tcolorbox collection-latexextra collection-langchinese \
+              collection-xetex collection-mathscience collection-fontsrecommended \
+              collection-pictures lm newtx libertine tex-gyre latexpand \
+              pstricks pst-node pst-eps pst-tools multido && break
+            sleep 10
+          done
+          mkdir -p "$HOME/.local/share/fonts/texlive"
+          for f in lm libertine tex-gyre; do
+            if [ -d "$HOME/.TinyTeX/texmf-dist/fonts/opentype/public/$f" ]; then
+              cp -r "$HOME/.TinyTeX/texmf-dist/fonts/opentype/public/$f" \
+                "$HOME/.local/share/fonts/texlive/"
+            fi
+          done
+          fc-cache -f
+
+      - name: Install EPUBCheck 5.4.0
+        run: |
+          mkdir -p "$HOME/.local/opt/epubcheck-5.4.0"
+          curl -fsSL -o /tmp/epubcheck-5.4.0.zip \
+            https://github.com/w3c/epubcheck/releases/download/v5.4.0/epubcheck-5.4.0.zip
+          unzip -q -o /tmp/epubcheck-5.4.0.zip -d "$HOME/.local/opt/epubcheck-5.4.0"
+
+      - name: Install Ghostscript EPS crop shim
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          chmod +x epub-spike/gs-epub.sh
+          ln -sf "$PWD/epub-spike/gs-epub.sh" "$HOME/.local/bin/gs"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Patch LaTeXML 0.8.8 resource copy bug
+        run: |
+          source epub-spike/env.sh
+          sudo env "PATH=$PATH" python3 epub-spike/patch-latexml.py
+
+      - name: Build full-book EPUB
+        run: |
+          source epub-spike/env.sh
+          ./epub-spike/build-epub.sh
+
+      - name: Stage EPUB outputs
+        if: always()
+        run: |
+          mkdir -p dist
+          if [ -f epub-spike/out/perfbook.epub ]; then
+            cp epub-spike/out/perfbook.epub dist/
+          fi
+          if [ -f epub-spike/out/perfbook.epub.epubcheck.txt ]; then
+            cp epub-spike/out/perfbook.epub.epubcheck.txt dist/
+          fi
+
+      - name: Upload EPUB artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perfbook-epub
+          path: |
+            dist/perfbook.epub
+            dist/perfbook.epub.epubcheck.txt
+          if-no-files-found: warn
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perfbook-epub-logs
+          path: |
+            epub-spike/build/latexml-book/run.stderr
+            epub-spike/build/latexml-book/run.stdout
+          if-no-files-found: warn

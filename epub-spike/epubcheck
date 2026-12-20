@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Run EPUBCheck with the Java runtime found in PATH.
+#
+# The jar defaults to the EPUBCheck 5.4.0 distribution installed as described
+# in epub-spike/README.md.  Override the location with EPUBCHECK_JAR.
+set -euo pipefail
+
+jar="${EPUBCHECK_JAR:-$HOME/.local/opt/epubcheck-5.4.0/epubcheck-5.4.0/epubcheck.jar}"
+if [ ! -f "$jar" ]; then
+  echo "EPUBCheck jar not found: $jar" >&2
+  echo "Install EPUBCheck 5.4.0 or set EPUBCHECK_JAR." >&2
+  exit 127
+fi
+exec java -jar "$jar" "$@"

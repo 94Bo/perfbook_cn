@@ -1,0 +1,172 @@
+/*
+ * Stylesheet for the perfbook EPUB samples built with the LaTeXML route.
+ * Injected by repair-latexml-epub.py; the file is added to the OPF manifest.
+ */
+
+body {
+  font-family: "Noto Serif CJK SC", "Source Han Serif SC", "Noto Serif", serif;
+  line-height: 1.6;
+  margin: 0 0.4em;
+  color: #111;
+}
+h1, h2, h3, h4, h5, h6 { line-height: 1.25; }
+.ltx_page_main { padding: 0.6em 0.4em !important; }
+
+/* Inline links
+   The book has thousands of cross-references, citations and listing line
+   numbers.  Browser-default blue underlined links make those pages noisy.
+   Keep quiet links in the text colour.  The only passive affordance is the
+   normal tap/hover feedback; on hover/focus a thin underline appears so a
+   mouse or keyboard user can still see what is clickable.  External URLs
+   stay slightly tinted so they remain distinguishable from page references. */
+a, a.ltx_ref, a.ltx_url, a.ltx_href {
+  color: inherit;
+  text-decoration: none;
+}
+a.ltx_url, a.ltx_href { color: #31506a; }
+a:hover, a:focus { text-decoration: underline; text-underline-offset: 0.16em; }
+a:active { background-color: #ebeae5; }
+
+/* Code listings, modelled on the print book (fancyvrb/fvextra in
+   perfbook-lt.tex):
+     * VerbatimL/LL are the caption-bearing listings: no frame at all, only
+       line numbers in the left margin (like the PDF's numbers=left,
+       numbersep=5pt, xleftmargin=9pt).
+     * VerbatimN/U/T carry frame=single in print, so only those get a thin
+       hairline frame here.  A shaded/rounded "code card" is deliberately
+       not used anywhere.
+     * Code lines are not broken mid-token any more: the PDF never wraps
+       code, so long lines scroll horizontally instead.
+   The font stack follows the PDF's Latin Modern Mono and degrades to the
+   typewriter fonts normally present on Windows/macOS/Android. */
+pre.epub-listing {
+  font-family: "Latin Modern Mono", "LM Mono 10", "CMU Typewriter Text",
+               "Courier New", Courier, "Liberation Mono", "DejaVu Sans Mono",
+               "Noto Sans Mono CJK SC", monospace;
+  font-size: 0.74em;
+  line-height: 1.22;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0.1em 0;
+  margin: 0.5em 0 0.4em;
+  text-align: left;
+  tab-size: 8;
+  -moz-tab-size: 8;
+  max-width: 100%;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+/* The single framebox of VerbatimN/U/T (frame=single in the PDF). */
+pre.epub-listing-n, pre.epub-listing-u, pre.epub-listing-t {
+  border: 0.5pt solid #222;
+  padding: 0.28em 0.4em 0.28em 0.22em;
+}
+.epub-line {
+  display: block;
+  /* keep truly empty source lines visible in unnumbered listings */
+  min-height: 1.22em;
+  padding-left: 2.8em;
+  text-indent: -2.8em;
+  white-space: pre;
+}
+.epub-lnum {
+  display: inline-block;
+  width: 2.07em;
+  padding-right: 0.45em;
+  text-indent: 0;
+  text-align: right;
+  color: #222;
+  font-weight: normal;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* VerbatimT's line numbers are \rmfamily\tiny in the PDF (see
+   \theFancyVerbLine in perfbook-lt.tex).  The wider em width compensates
+   for the smaller type so the code still starts at the same column. */
+.epub-listing-t .epub-lnum {
+  font-family: "Latin Modern Roman", "Times New Roman", Times, serif;
+  font-size: 0.72em;
+  width: 2.95em;
+  padding-right: 0.55em;
+}
+.epub-ln-anchor { display: inline; }
+.epub-line:target { background-color: #fff3b0; }
+a.epub-lineref {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: none;
+}
+a.epub-lineref:hover, a.epub-lineref:focus { text-decoration: underline; }
+.epub-unresolved-ref { color: #b00020; }
+
+/* Listing floats use LaTeX's "ruled" float style: a rule, the bold label
+   and caption, a second rule, the code, and a closing rule. */
+figure.ltx_float_listing {
+  display: block;
+  margin: 0.9em 0 0.75em;
+  padding: 0;
+  border-top: 0.5pt solid #222;
+  border-bottom: 0.5pt solid #222;
+}
+figure.ltx_float_listing > figcaption {
+  margin: 0;
+  padding: 0.12em 0 0.2em;
+  border-bottom: 0.5pt solid #222;
+  text-align: left;
+  font-size: 0.93em;
+  line-height: 1.4;
+}
+figure.ltx_float_listing pre.epub-listing {
+  margin-top: 0.3em;
+  margin-bottom: 0.2em;
+}
+/* Some listing floats wrap their code in LaTeXML's flex layout (the
+   multi-part VerbatimT listings); let the code use the full measure. */
+.ltx_float_listing .ltx_flex_figure { width: 100%; max-width: 100%; }
+.ltx_float_listing .ltx_flex_cell { max-width: 100%; }
+pre.epub-listing { min-width: 0; }
+/* Inline \co{...} and \verb|...| use the same typewriter face as the
+   listings, as they do in the PDF (lmtt). */
+.ltx_font_typewriter, .ltx_lstlisting, .ltx_verb {
+  font-family: "Latin Modern Mono", "LM Mono 10", "CMU Typewriter Text",
+               "Courier New", Courier, "Liberation Mono", "DejaVu Sans Mono",
+               "Noto Sans Mono CJK SC", monospace;
+}
+
+/* LaTeXML sizes figures/tables with CSS transforms inside fixed boxes.
+   repair-latexml-epub.py removes that machinery; these rules make the
+   remaining wide tables/labels scrollable inside a reflowable page. */
+.epub-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.epub-reflow-inner { display: block; }
+.ltx_flex_figure {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.ltx_figure img.ltx_graphics { max-width: 100%; height: auto; }
+.ltx_figure figcaption { margin-top: 0.3em; }
+.ltx_missing_label, .ltx_missing_citation,
+.ltx_url, .ltx_path, .ltx_bibblock {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Quick Quiz boxes rebuilt from the tcolorbox marker paragraphs
+   (qqz.sty: colback=black!5, boxrule=0.5pt, top/bottom=1pt). */
+.epub-quiz {
+  border: 0.5pt solid #8a8a8a;
+  background: #f4f4f2;
+  padding: 0.3em 0.55em;
+  margin: 0.6em 0;
+  border-radius: 3px;
+}
+.epub-quiz > .ltx_para { margin: 0.25em 0; }
+.epub-quiz p { margin: 0.2em 0; }
